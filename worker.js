@@ -49,7 +49,8 @@ var worker_default = {
     const up = await fetch(destinoUrl, {
       method: req.method,
       headers: range ? { Range: range } : {},
-      cf: {
+      // cacheEverything answers a Range request with the whole cached file (200), so a Range request skips it
+      cf: range ? {} : {
         cacheTtlByStatus: { "200-299": pagina ? 60 : 3600, "404": 0, "500-599": 0 },
         cacheEverything: true
       }
