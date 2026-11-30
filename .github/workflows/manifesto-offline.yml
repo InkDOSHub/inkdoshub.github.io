@@ -35,6 +35,11 @@ jobs:
           git fetch -q origin main cloudflare
           git checkout -q -B cf origin/cloudflare
           git checkout origin/main -- .
+          # Cloudflare Workers refuses assets over 25 MiB (the whole deploy fails). Any such file goes into
+          # .assetsignore here, by itself; worker.js then serves it from GitHub Pages (any asset 404 falls back there).
+          find . -path ./.git -prune -o -type f -size +25M -print | sed 's#^\./##' | while read -r f; do
+            grep -qxF "$f" .assetsignore || { echo "$f" >> .assetsignore; echo "::warning::$f is over 25 MiB: added to .assetsignore on the cloudflare branch (served from GitHub Pages)"; }
+          done
           git add -A
           if git diff --cached --quiet; then echo "cloudflare already matches main"; exit 0; fi
           git commit -m "Sync cloudflare with main"
