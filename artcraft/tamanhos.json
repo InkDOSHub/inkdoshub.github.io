@@ -1,14 +1,14 @@
 {
  "deckcraft": {
-  "wasm": "deckcraft-web-f863e8c546b80fd1_bg.wasm",
-  "bytes": 33159566
+  "wasm": "deckcraft-web-27935687ad1ad1bb_bg.wasm",
+  "bytes": 38636178
  },
  "gridcraft": {
-  "wasm": "gridcraft-web-fdc723373f2aa0d8_bg.wasm",
-  "bytes": 26298748
+  "wasm": "gridcraft-web-1e8d4f6cb124dea7_bg.wasm",
+  "bytes": 38855681
  },
  "wordcraft": {
-  "wasm": "wordcraft-web-bc9cdbc0b42827ee_bg.wasm",
-  "bytes": 60994261
+  "wasm": "wordcraft-web-cbf2749e5f9ce197_bg.wasm",
+  "bytes": 71109056
  }
 }

@@ -63,6 +63,14 @@
       }
       localStorage.setItem("inkdoshub-padrao-v7", "1");
     }
+    // v8 (2026-12-02): the Linux terminal (InkShell) is shown and InkOS is hidden on every device
+    // (iPhone, iPad, computer, XeOS, Windows/Linux app); Customize can still change it.
+    if (!localStorage.getItem("inkdoshub-padrao-v8")) {
+      escondidos = escondidos.filter(function (id) { return id !== "terminal"; });
+      if (escondidos.indexOf("inkos") < 0) escondidos.push("inkos");
+      salvar(K_ESC, escondidos);
+      localStorage.setItem("inkdoshub-padrao-v8", "1");
+    }
   } catch (_) {}
   var meus = ler(K_APPS).filter(function (a) { return a && /^https?:\/\//.test(a.url); });
 
