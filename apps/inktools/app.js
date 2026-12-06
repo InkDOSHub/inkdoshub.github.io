@@ -67,6 +67,20 @@
   const GROUPS = [['pdf', ['merge', 'split', 'pages', 'rotate', 'smaller', 'info', '*pdf']], ['img', ['img2pdf', 'convert', 'resize']],
     ['zip', ['browse', 'zip', '7z', 'extract', 'list']], ['sec', ['check', 'sanitize', 'lock', 'unlock', 'unrestrict', 'perms', 'nometa', 'scans']], ['cmd', ['cmd']]];
   const pdfRoute = (id) => (SAME[id] ? SAME[id] : 'pdf/' + id);
+  // one color per tool (Hub icon style: rounded square, light-to-deep gradient, white symbol), like Apple Settings
+  const C = { blue: ['#5aa9ff', '#0a64d8'], indigo: ['#7d7aff', '#4b44d6'], teal: ['#3fd0c9', '#0f8f8a'], orange: ['#ffad4d', '#f07400'],
+    green: ['#5fd37a', '#25a244'], gray: ['#a7adb7', '#6b7280'], red: ['#ff7a7e', '#d92d33'], pink: ['#ff7fae', '#e0336f'],
+    purple: ['#c08cff', '#8b3fe0'], cyan: ['#5cd3f5', '#0a93c4'], amber: ['#ffd25a', '#e59a00'], brown: ['#c9a17a', '#8c6239'],
+    slate: ['#8ea2bd', '#4a5b74'], sec: ['#4fbf84', '#2f8f5b'], navy: ['#4f7cff', '#1e3fae'], yellow: ['#ffe066', '#e0b000'], black: ['#4a4f57', '#16181c'] };
+  const COL = { '': 'blue', merge: 'blue', split: 'indigo', pages: 'teal', rotate: 'orange', smaller: 'green', info: 'gray', '*pdf': 'red',
+    img2pdf: 'pink', convert: 'purple', resize: 'cyan', browse: 'amber', zip: 'brown', '7z': 'slate', extract: 'green', list: 'gray',
+    check: 'sec', sanitize: 'purple', lock: 'navy', unlock: 'orange', unrestrict: 'yellow', perms: 'gray', nometa: 'pink', scans: 'teal', cmd: 'black' };
+  const CATCOL = ['indigo', 'red', 'orange', 'purple', 'blue', 'sec', 'cyan', 'green']; // BentoPDF tools: by category (PDF.CATS order)
+  const CATI = {}; PDF.CATS.forEach(([, , ids], i) => ids.forEach((id) => { CATI[id] = i; }));
+  function color(route) {
+    const n = COL[route] || (route.startsWith('pdf/') ? (CATI[route.slice(4)] != null ? CATCOL[CATI[route.slice(4)] % CATCOL.length] : 'red') : 'blue');
+    return '--c1:' + C[n][0] + ';--k:' + C[n][1];
+  }
   function info(route) {
     if (route === '*pdf') return { k: 'pdf', ic: 'grid', name: 'All PDF tools', tip: PDF.ALL.length + ' tools' };
     if (route === '') return { k: 'top', ic: 'home', name: 'Start', tip: '' };
@@ -77,7 +91,7 @@
   // ---------- center: tiles ----------
   function tile(route, small) {
     const t = info(route), a = document.createElement('a');
-    a.className = 'xt-tile k-' + t.k + (small ? ' small' : ''); a.href = '#' + (route === '*pdf' ? 'pdf' : route);
+    a.className = 'xt-tile' + (small ? ' small' : ''); a.style.cssText = color(route); a.href = '#' + (route === '*pdf' ? 'pdf' : route);
     a.innerHTML = '<span class="xt-chip">' + svg(t.ic) + '</span><span class="xt-tt"><b></b>' + (small ? '' : '<small></small>') + '</span>';
     a.querySelector('b').textContent = t.name; if (!small) a.querySelector('small').textContent = t.tip;
     return a;
@@ -85,7 +99,7 @@
   function grid(routes, small) { const g = document.createElement('div'); g.className = 'xt-grid' + (small ? ' small' : ''); routes.forEach((r) => g.appendChild(tile(r, small))); return g; }
   function buildCenter() {
     POPULAR.forEach((r) => $('popular').appendChild(tile(r)));
-    $('c-ic').innerHTML = svg('grid'); $('c-sub').textContent = PDF.ALL.length + ' tools by category: sign, compress, convert, OCR, forms and more.';
+    $('c-ic').innerHTML = svg('grid'); $('c-ic').parentNode.style.cssText = color('*pdf'); $('c-sub').textContent = PDF.ALL.length + ' tools by category: sign, compress, convert, OCR, forms and more.';
     PDF.CATS.forEach(([, en, ids], i) => {
       const d = document.createElement('details'); d.className = 'xt-box'; d.open = i === 0;
       d.innerHTML = '<summary><b></b><small></small></summary>';
@@ -99,7 +113,7 @@
   // ---------- left: the tool list (search filters it, and finds the BentoPDF tools too) ----------
   function item(route) {
     const t = info(route), a = document.createElement('a');
-    a.className = 'xt-item k-' + t.k; a.href = '#' + (route === '*pdf' ? 'pdf' : route); a.dataset.r = route;
+    a.className = 'xt-item'; a.style.cssText = color(route); a.href = '#' + (route === '*pdf' ? 'pdf' : route); a.dataset.r = route;
     a.innerHTML = '<span class="xt-ico">' + svg(t.ic) + '</span><span class="xt-nm"></span><svg class="xt-gt" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
     a.querySelector('.xt-nm').textContent = t.name;
     return a;
@@ -173,7 +187,7 @@
     cur = h; mark();
     if (t.frame) return frame(t.frame, t.name);
     op = t.id; view('tool'); bar(t.name);
-    $('tool').className = 'xt-tool k-' + t.k;
+    $('tool').className = 'xt-tool'; $('tool').style.cssText = color(t.id);
     $('t-ic').innerHTML = svg(t.ic); $('t-title').textContent = t.name; $('t-sub').textContent = t.sub;
     $('drop-what').textContent = op === 'cmd' ? 'Drop the files the command uses' : 'Drop ' + t.what + ' here';
     $('fi').accept = t.accept || '';
