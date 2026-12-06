@@ -267,6 +267,16 @@
   'use strict';
   var volta = '/inkdos/apps/pdf/';
   try { volta = sessionStorage.getItem('inkdos-return') || volta; } catch (_) {}
+  // ?embed=1: shown inside InkTools, which has the bar; links to the tool list go back to InkTools
+  if (/[?&]embed=1(&|$)/.test(location.search)) {
+    var es = document.createElement('style'); es.textContent = '[data-simple-nav],[data-simple-footer],#back-to-tools{display:none!important}';
+    (document.head || document.documentElement).appendChild(es);
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[href="/visualizadores/bentopdf/"],a[href="/visualizadores/bentopdf/index.html"],a[href="/"]');
+      if (a) { e.preventDefault(); window.top.location.hash = ''; }
+    }, true);
+    return;
+  }
   if (/\/bentopdf\/(index\.html)?$/.test(location.pathname)) { location.replace(volta); return; }
   var head = document.head || document.documentElement;
   try { var tema = localStorage.getItem('inkdoshub-tema'); if (tema === 'light' || tema === 'dark') document.documentElement.dataset.theme = tema; } catch (_) {}
