@@ -1,6 +1,19 @@
 // InkDOS: WebKit (iPhone, iPad, Safari, XeOS) closes a page that uses too much memory, so the tools there draw small
 // thumbnails and compress long documents more lightly (build.py patches read window.__inkdosLowMem); Chromium keeps
 // the original behaviour (owner, 2026-10-10)
+// InkDOS Hub: in the Hub (a language chosen there, or framed with ?embed=1) the tools speak the Hub's language
+// ("inkdoshub-idioma", English by default) instead of the device's, read by BentoPDF's i18next as "i18nextLng"
+(function () {
+  try {
+    var h = localStorage.getItem('inkdoshub-idioma');
+    if (!h && !/[?&]embed=1/.test(location.search)) return;
+    h = (h || 'en').toLowerCase();
+    var ok = ['en', 'ar', 'fr', 'es', 'de', 'zh', 'zh-tw', 'vi', 'tr', 'id', 'it', 'pt', 'nl', 'be', 'da', 'ko', 'sv', 'ru', 'ja', 'uk', 'sk'];
+    var c = ok.indexOf(h) >= 0 ? h : h.split('-')[0];
+    if (ok.indexOf(c) < 0) c = 'en';
+    localStorage.setItem('i18nextLng', c === 'zh-tw' ? 'zh-TW' : c);
+  } catch (e) {}
+})();
 (function () {
   var ua = navigator.userAgent || '';
   window.__inkdosLowMem = /AppleWebKit\//.test(ua) && !/(Chrome|Chromium|Edg)\//.test(ua);
