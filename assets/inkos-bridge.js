@@ -12,7 +12,7 @@
   window.__inkosBridge = true;
 
   var allowed = function (o) {
-    return o === location.origin || o === "https://inkos-5k7.pages.dev" || /^https:\/\/[a-z0-9-]+\.inkos-5k7\.pages\.dev$/.test(o);
+    return o === location.origin || o === "https://inkdoshub.github.io" || o === "https://hub.inkdos.workers.dev" || o === "https://inkos-5k7.pages.dev" || /^https:\/\/[a-z0-9-]+\.inkos-5k7\.pages\.dev$/.test(o);
   };
 
   function applyTheme(theme) {
