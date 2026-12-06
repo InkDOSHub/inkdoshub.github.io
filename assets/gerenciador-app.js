@@ -11,6 +11,7 @@
     { id: "terminal", nome: "Linux terminal", url: "InkShell/" },
     { id: "wine", nome: "InkSoC", url: "apps/inksoc/" },
     { id: "inkos", nome: "InkOS", url: "InkOS/" },
+    { id: "inktools", nome: "InkTools", url: "apps/inktools/" },
     { id: "zip", nome: "Zip", url: "apps/zip/" },
     { id: "jogos", nome: "Games", url: "InkArcade/" },
     { id: "ia", nome: "AI Chat", url: "InkMind/" },
