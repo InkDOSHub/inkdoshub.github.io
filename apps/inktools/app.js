@@ -268,14 +268,25 @@
     $('st').className = 'xt-st'; $('st').textContent = 'Working…'; $('go').disabled = true;
     $('res').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     const t0 = performance.now(); let bad = 0, made = 0;
+    // INKTOOLS-PROGRESS: % of the input read, MB written and seconds, refreshed every second, so a long run never looks stuck
+    let pg = null, step = '', dl = false;
+    const mb = (n) => n >= 1073741824 ? (n / 1073741824).toFixed(1) + ' GB' : Math.round(n / 1048576) + ' MB';
+    const show = () => {
+      if (dl) return;
+      const sec = Math.round((performance.now() - t0) / 1000);
+      $('st').textContent = 'Working' + step + '…' + (pg && pg[1] ? ' ' + Math.round(100 * pg[0] / pg[1]) + '%' : '') + (pg && pg[2] >= 1048576 ? ' · ' + mb(pg[2]) + ' written' : '') + ' · ' + sec + ' s';
+    };
+    const tick = setInterval(show, 1000);
     try {
       const input = {}; for (const f of files) input[f.name] = f;
       const list = jobs();
       for (let i = 0; i < list.length; i++) {
         const [prog, args, label] = list[i];
         $('bar').hidden = false; $('bar').firstChild.style.width = Math.round(100 * i / list.length) + '%';
-        const r = await InkTools.run(prog, args, { files: input, onProgress: (g, t) => { $('st').textContent = 'Downloading ' + prog + ' (once) ' + Math.round(100 * g / t) + '%'; } });
-        $('st').textContent = 'Working…';
+        pg = null; step = list.length > 1 ? ' ' + (i + 1) + '/' + list.length : ''; show();
+        const r = await InkTools.run(prog, args, { files: input,
+          onProgress: (g, t) => { dl = g < t; $('st').textContent = 'Downloading ' + prog + ' (once) ' + Math.round(100 * g / t) + '%'; },
+          onRun: (d, t, o) => { pg = [d, t, o || 0]; show(); if (t) $('bar').firstChild.style.width = Math.round(100 * (i + d / t) / list.length) + '%'; } });
         const text = (r.stdout + r.stderr).trim();
         if (label || op === 'cmd' || r.code) { $('log').hidden = false; $('log').textContent += (label ? label + ': ' : '$ ' + prog + ' ' + args.map((a) => a.replace(/^(-p|--(?:user-|owner-)?password=).+/, '$1***')).join(' ') + '\n') + (text || (r.code ? '' : 'ok')) + (r.code ? ' [error ' + r.code + ']' : '') + '\n'; }
         if (r.code && !(op === 'info' && r.code === 3)) bad++; // qpdf --check: 3 = warnings only
@@ -286,7 +297,7 @@
       $('st').classList.add(bad ? 'bad' : 'ok');
     } catch (e) {
       $('st').textContent = String(e && e.message || e); $('st').classList.add('bad');
-    } finally { $('go').disabled = !files.length && op !== 'cmd'; setTimeout(() => { $('bar').hidden = true; }, 600); }
+    } finally { clearInterval(tick); $('go').disabled = !files.length && op !== 'cmd'; setTimeout(() => { $('bar').hidden = true; }, 600); }
   }
 
   // ---------- events ----------
