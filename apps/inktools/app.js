@@ -7,7 +7,8 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const PDF = window.InkToolsPdf || { TAGS: [], CATS: [], ICONS: {}, ALL: [] };
-  const BENTO = (id) => '../../visualizadores/bentopdf/' + id + '.html?embed=1';
+  // no ".html": hub.inkdos.workers.dev answers *.html with a 307 to the bare name, and iPhone Safari left the frame blank
+  const BENTO = (id) => '../../visualizadores/bentopdf/' + id + '?embed=1';
 
   // stroke icons (24 px grid)
   const IC = {
@@ -45,7 +46,7 @@
     { id: '7z', k: 'zip', ic: 'z7', name: 'Make .7z', tip: 'Smaller, hidden names', sub: 'One .7z with every file in the list (smaller than .zip). With a password the file names are hidden too.', what: 'files', kw: 'compress archive 7zip' },
     { id: 'extract', k: 'zip', ic: 'extract', name: 'Extract', tip: '.zip .7z .rar .tar and more', sub: 'Unpack .zip, .7z, .rar, .tar, .gz, .xz and more into a folder "extracted". Type the password if the archive has one.', what: 'archives', kw: 'unzip unpack rar' },
     { id: 'list', k: 'zip', ic: 'list', name: 'List contents', tip: 'Without unpacking', sub: 'What is inside each archive, without unpacking it.', what: 'archives', kw: 'view' },
-    { id: 'check', k: 'sec', ic: 'shield', name: 'Check a PDF', tip: 'Antivirus-style report', sub: '', frame: '../seguranca/pdf.html?embed=1', kw: 'antivirus malware scan javascript security' },
+    { id: 'check', k: 'sec', ic: 'shield', name: 'Check a PDF', tip: 'Antivirus-style report', sub: '', frame: '../seguranca/pdf?embed=1', kw: 'antivirus malware scan javascript security' },
     { id: 'sanitize', k: 'sec', ic: 'sanitize', name: 'Sanitize a PDF', tip: 'Remove scripts and actions', sub: '', frame: BENTO('sanitize-pdf'), kw: 'clean javascript attachments' },
     { id: 'lock', k: 'sec', ic: 'lock', name: 'Add a password', tip: 'AES-256', sub: 'The PDF asks for this password to open (AES-256).', accept: '.pdf', what: 'PDF files', kw: 'encrypt protect' },
     { id: 'unlock', k: 'sec', ic: 'unlock', name: 'Remove a password', tip: 'You type the password', sub: 'Type the PDF password; the copy opens without it.', accept: '.pdf', what: 'PDF files', kw: 'decrypt' },
@@ -268,14 +269,25 @@
     $('st').className = 'xt-st'; $('st').textContent = 'Working…'; $('go').disabled = true;
     $('res').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     const t0 = performance.now(); let bad = 0, made = 0;
+    // INKTOOLS-PROGRESS: % of the input read, MB written and seconds, refreshed every second, so a long run never looks stuck
+    let pg = null, step = '', dl = false;
+    const mb = (n) => n >= 1073741824 ? (n / 1073741824).toFixed(1) + ' GB' : Math.round(n / 1048576) + ' MB';
+    const show = () => {
+      if (dl) return;
+      const sec = Math.round((performance.now() - t0) / 1000);
+      $('st').textContent = 'Working' + step + '…' + (pg && pg[1] ? ' ' + Math.round(100 * pg[0] / pg[1]) + '%' : '') + (pg && pg[2] >= 1048576 ? ' · ' + mb(pg[2]) + ' written' : '') + ' · ' + sec + ' s';
+    };
+    const tick = setInterval(show, 1000);
     try {
       const input = {}; for (const f of files) input[f.name] = f;
       const list = jobs();
       for (let i = 0; i < list.length; i++) {
         const [prog, args, label] = list[i];
         $('bar').hidden = false; $('bar').firstChild.style.width = Math.round(100 * i / list.length) + '%';
-        const r = await InkTools.run(prog, args, { files: input, onProgress: (g, t) => { $('st').textContent = 'Downloading ' + prog + ' (once) ' + Math.round(100 * g / t) + '%'; } });
-        $('st').textContent = 'Working…';
+        pg = null; step = list.length > 1 ? ' ' + (i + 1) + '/' + list.length : ''; show();
+        const r = await InkTools.run(prog, args, { files: input,
+          onProgress: (g, t) => { dl = g < t; $('st').textContent = 'Downloading ' + prog + ' (once) ' + Math.round(100 * g / t) + '%'; },
+          onRun: (d, t, o) => { pg = [d, t, o || 0]; show(); if (t) $('bar').firstChild.style.width = Math.round(100 * (i + d / t) / list.length) + '%'; } });
         const text = (r.stdout + r.stderr).trim();
         if (label || op === 'cmd' || r.code) { $('log').hidden = false; $('log').textContent += (label ? label + ': ' : '$ ' + prog + ' ' + args.map((a) => a.replace(/^(-p|--(?:user-|owner-)?password=).+/, '$1***')).join(' ') + '\n') + (text || (r.code ? '' : 'ok')) + (r.code ? ' [error ' + r.code + ']' : '') + '\n'; }
         if (r.code && !(op === 'info' && r.code === 3)) bad++; // qpdf --check: 3 = warnings only
@@ -286,7 +298,7 @@
       $('st').classList.add(bad ? 'bad' : 'ok');
     } catch (e) {
       $('st').textContent = String(e && e.message || e); $('st').classList.add('bad');
-    } finally { $('go').disabled = !files.length && op !== 'cmd'; setTimeout(() => { $('bar').hidden = true; }, 600); }
+    } finally { clearInterval(tick); $('go').disabled = !files.length && op !== 'cmd'; setTimeout(() => { $('bar').hidden = true; }, 600); }
   }
 
   // ---------- events ----------
