@@ -21,14 +21,12 @@ The Hub is the home screen and the editing apps. Larger standalone apps live in 
 |---|---|---|---|
 | <img src="assets/inkdoshub-icone.svg" width="28"> | **[inkdoshub.github.io](https://github.com/InkDOSHub/inkdoshub.github.io)** (this one) | Home screen, documents, PDF, spreadsheets, presentations, photos, video, music, recorder, whiteboard, code, transfer | [hub.inkdos.workers.dev](https://hub.inkdos.workers.dev/) |
 | <img src="assets/icones-inkdos/wine.svg" width="28"> | **[InkSoC](https://github.com/InkDOSHub/InkSoC)** | Our engine to run Windows programs in the browser (x86-64 JIT + Wine); opens straight into Command Prompt | [/InkSoC/](https://hub.inkdos.workers.dev/InkSoC/) |
-| <img src="assets/icones-inkdos/inkos.png" width="28"> | **[InkOS](https://github.com/InkDOSHub/InkOS)** | Web desktop (Rust/WebAssembly): windows, dock, Finder; opens the Hub apps, InkShell and InkSoC in its windows | [inkos-5k7.pages.dev](https://inkos-5k7.pages.dev/) |
-| <img src="assets/icones-inkdos/terminal.svg" width="28"> | **[InkShell](https://github.com/InkDOSHub/InkShell)** | Linux terminal: Alpine Linux on InkSoC | [/InkShell/](https://hub.inkdos.workers.dev/InkShell/) |
+| <img src="assets/icones-inkdos/inkos.png" width="28"> | **[InkOS](https://github.com/InkDOSHub/InkOS)** | Web desktop (Rust/WebAssembly): becomes the visual part of InkSoC; not a Hub app any more (2026-12-06) | [inkos-5k7.pages.dev](https://inkos-5k7.pages.dev/) |
+| <img src="assets/icones-inkdos/terminal.svg" width="28"> | **[InkShell](https://github.com/InkDOSHub/InkShell)** | Linux terminal: Alpine Linux on unkernel (Linux in WebAssembly) with the WebAssembly tool catalog | [/InkShell/](https://hub.inkdos.workers.dev/InkShell/) |
 | <img src="assets/icones-inkdos/webcam.svg" width="28"> | **[InkCam](https://github.com/InkDOSHub/InkCam)** | iPhone camera as a PC webcam, plus the Windows virtual camera | [/InkCam/](https://hub.inkdos.workers.dev/InkCam/) |
-| <img src="assets/icones-inkdos/ia.svg" width="28"> | **[InkMind](https://github.com/InkDOSHub/InkMind)** | AI chat with small models running on the device | [/InkMind/](https://hub.inkdos.workers.dev/InkMind/) |
-| <img src="assets/icones-inkdos/jogos.svg" width="28"> | **[InkArcade](https://github.com/InkDOSHub/InkArcade)** | Retro games (PS1, SNES, N64, NES, GBA) with EmulatorJS | [/InkArcade/](https://hub.inkdos.workers.dev/InkArcade/) |
 | <img src="assets/inkdoshub-icone.svg" width="28"> | **[InkBench](https://github.com/InkDOSHub/InkBench)** | Browser benchmark and browser tests | [/InkBench/](https://hub.inkdos.workers.dev/InkBench/?bench) |
 
-The old addresses (`apps/webcam/`, `apps/ia/`, `apps/jogos/`, `terminal/`, `apps/alpine/`, `apps/inksoc/`, `apps/xeos-tests/`) redirect to the new ones.
+The old addresses (`apps/webcam/`, `terminal/`, `apps/alpine/`, `apps/inksoc/`, `apps/xeos-tests/`) redirect to the new ones. Removed on 2026-12-06 (owner): InkMind (AI chat), InkArcade (games), Whiteboard, the InkOS card, shortcuts to other sites ("Add webapp"); the Wasm Build converter is no longer on the home screen (its page `apps/wasm/` and the GitHub workflow stay).
 
 ## Apps
 
@@ -44,11 +42,8 @@ The old addresses (`apps/webcam/`, `apps/ia/`, `apps/jogos/`, `terminal/`, `apps
 | Recorder | Records computer audio, microphone or screen sound; each recording downloads automatically and shows up in Music | `apps/gravador/` |
 | Webcam | Turns the iPhone camera into a PC webcam over WebRTC (up to 4K 60 fps), paired by QR code with [PeerJS](https://github.com/peers/peerjs) (its free public server is used only for pairing). On Windows, OBS Studio or the native receiver turns it into a virtual camera | [InkCam](https://github.com/InkDOSHub/InkCam) |
 | Transfer | Sends files between the phone and a Windows PC over the local network (WebRTC), no internet needed, with connection diagnostics | `apps/transferir/` |
-| Whiteboard | [Excalidraw](https://github.com/excalidraw/excalidraw) (MIT), saved in IndexedDB | `apps/quadro/` |
 | Code | [VS Code for the web](https://github.com/Felx-B/vscode-web) (MIT), with a folder stored in the browser | `apps/codigo/` |
-| Linux terminal | Alpine Linux on InkSoC (experimental) | [InkShell](https://github.com/InkDOSHub/InkShell) |
-| AI Chat | Small models (Qwen, Llama) on the device with wllama | [InkMind](https://github.com/InkDOSHub/InkMind) |
-| Games | PS1, SNES, N64, NES, GBA with EmulatorJS | [InkArcade](https://github.com/InkDOSHub/InkArcade) |
+| Linux terminal | Alpine Linux on unkernel (Linux in WebAssembly) with WebAssembly tools (qpdf, ImageMagick, 7-Zip, python3...) | [InkShell](https://github.com/InkDOSHub/InkShell) |
 
 The home screen is an app drawer (icon and name, like Launchpad) with search, a folder button that opens any file in the right app, and the ☰ menu with theme, language, Offline mode, Customize (hide apps, drag to reorder) and the default Office app (InkDOS, fast, or ArtCraft, full). Each tool opens only when asked and manages its own memory. All pages share the same top bar and light/dark theme (`assets/barra.css`, `assets/tema.js`).
 

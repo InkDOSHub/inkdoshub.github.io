@@ -10,10 +10,6 @@ var EXTERNOS = {
   "/apps/gravador/modelos/ggml-tiny-q5_1.bin": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin",
   "/apps/gravador/modelos/ggml-base-q5_1.bin": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin",
   "/apps/gravador/modelos/ggml-small-q5_1.bin": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
-  // AI Chat models (same reason)
-  "/InkMind/modelos/qwen2.5-0.5b-instruct-q4_k_m.gguf": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf",
-  "/InkMind/modelos/Llama-3.2-1B-Instruct-Q4_K_M.gguf": "https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
-  "/InkMind/modelos/qwen2.5-1.5b-instruct-q4_k_m.gguf": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
   // GridCraft Wasm (> 25 MiB limit in Workers assets -> resolved from origin)
   "/artcraft/gridcraft/gridcraft-web-fdc723373f2aa0d8_bg.wasm": `${ORIGEM}/artcraft/gridcraft/gridcraft-web-fdc723373f2aa0d8_bg.wasm`
 };
