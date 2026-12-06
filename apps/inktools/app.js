@@ -88,26 +88,12 @@
     return BY[route];
   }
 
-  // ---------- center: tiles ----------
-  function tile(route, small) {
-    const t = info(route), a = document.createElement('a');
-    a.className = 'xt-tile' + (small ? ' small' : ''); a.style.cssText = color(route); a.href = '#' + (route === '*pdf' ? 'pdf' : route);
-    a.innerHTML = '<span class="xt-chip">' + svg(t.ic) + '</span><span class="xt-tt"><b></b>' + (small ? '' : '<small></small>') + '</span>';
-    a.querySelector('b').textContent = t.name; if (!small) a.querySelector('small').textContent = t.tip;
-    return a;
-  }
-  function grid(routes, small) { const g = document.createElement('div'); g.className = 'xt-grid' + (small ? ' small' : ''); routes.forEach((r) => g.appendChild(tile(r, small))); return g; }
+  // ---------- center ----------
   function buildCenter() {
-    POPULAR.forEach((r) => $('popular').appendChild(tile(r)));
-    $('c-ic').innerHTML = svg('grid'); $('c-ic').parentNode.style.cssText = color('*pdf'); $('c-sub').textContent = PDF.ALL.length + ' tools by category: sign, compress, convert, OCR, forms and more.';
-    PDF.CATS.forEach(([, en, ids], i) => {
-      const d = document.createElement('details'); d.className = 'xt-box'; d.open = i === 0;
-      d.innerHTML = '<summary><b></b><small></small></summary>';
-      d.querySelector('b').textContent = en; d.querySelector('small').textContent = ids.length + ' tools';
-      const fill = () => { if (d.open && !d.querySelector('.xt-grid')) d.appendChild(grid(ids.map(pdfRoute), true)); };
-      d.addEventListener('toggle', fill); fill();
-      $('boxes').appendChild(d);
-    });
+    $('popular').appendChild(group('Most used', POPULAR));
+    $('c-ic').innerHTML = svg('grid'); $('c-ic').parentNode.style.cssText = color('*pdf');
+    $('c-sub').textContent = PDF.ALL.length + ' tools by category: sign, compress, convert, OCR, forms and more.';
+    PDF.CATS.forEach(([, en, ids]) => $('boxes').appendChild(group(en, ids.map(pdfRoute))));
   }
 
   // ---------- left: the tool list (search filters it, and finds the BentoPDF tools too) ----------
@@ -172,20 +158,28 @@
     if (which !== 'framewrap' && $('frame').getAttribute('src')) { $('frame').removeAttribute('src'); $('frame').src = 'about:blank'; } // frees the page's memory
     $('pane').scrollTop = 0;
   }
-  function frame(src, title) {
-    view('framewrap'); bar(title);
-    if ($('frame').getAttribute('src') !== src) $('frame').setAttribute('src', src);
+  // a Hub page inside the app: the same header as the app's own tools; BentoPDF pages get the tool's color (&ac=)
+  // and hide their own title (bento-carry.js); their subtitle is copied into the header
+  function frame(src, route, t) {
+    view('framewrap'); bar(t.name);
+    $('f-head').style.cssText = color(route); $('f-ic').innerHTML = svg(t.ic); $('f-title').textContent = t.name; $('f-sub').textContent = t.sub || t.tip || '';
+    if (route.startsWith('pdf/') || /bentopdf/.test(src)) src += '&ac=' + color(route).split('--k:#')[1];
+    if ($('frame').getAttribute('src') !== src) $('frame').setAttribute('src', src); else sub();
   }
+  function sub() {
+    try { const p = $('frame').contentDocument.querySelector('#back-to-tools ~ h1 + p'); if (p && p.textContent.trim()) $('f-sub').textContent = p.textContent.trim(); } catch (_) {}
+  }
+  $('frame').addEventListener('load', () => { sub(); setTimeout(sub, 400); });
   function route() {
     let h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
     if (h.startsWith('pdf/') && SAME[h.slice(4)]) h = SAME[h.slice(4)];
     op = null;
     if (h === 'pdf') { cur = '*pdf'; view('catalog'); bar('All PDF tools'); return mark(); }
-    if (h.startsWith('pdf/') && NAME[h.slice(4)]) { cur = h; frame(BENTO(h.slice(4)), NAME[h.slice(4)]); return mark(); }
+    if (h.startsWith('pdf/') && NAME[h.slice(4)]) { cur = h; frame(BENTO(h.slice(4)), h, info(h)); return mark(); }
     const t = BY[h];
     if (!t) { cur = ''; view('home'); bar(); return mark(); }
     cur = h; mark();
-    if (t.frame) return frame(t.frame, t.name);
+    if (t.frame) return frame(t.frame, h, t);
     op = t.id; view('tool'); bar(t.name);
     $('tool').className = 'xt-tool'; $('tool').style.cssText = color(t.id);
     $('t-ic').innerHTML = svg(t.ic); $('t-title').textContent = t.name; $('t-sub').textContent = t.sub;

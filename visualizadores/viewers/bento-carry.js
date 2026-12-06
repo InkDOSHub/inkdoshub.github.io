@@ -269,7 +269,22 @@
   try { volta = sessionStorage.getItem('inkdos-return') || volta; } catch (_) {}
   // ?embed=1: shown inside InkTools, which has the bar; links to the tool list go back to InkTools
   if (/[?&]embed=1(&|$)/.test(location.search)) {
-    var es = document.createElement('style'); es.textContent = '[data-simple-nav],[data-simple-footer],#back-to-tools{display:none!important}';
+    try { var tm = localStorage.getItem('inkdoshub-tema'); if (tm === 'light' || tm === 'dark') document.documentElement.dataset.theme = tm; } catch (_) {}
+    // InkTools look: no own title (InkTools shows it), no outer card, InkTools surfaces and the tool's color (&ac=)
+    var ac = (location.search.match(/[?&]ac=([0-9a-fA-F]{6})(&|$)/) || [])[1];
+    var es = document.createElement('style');
+    es.textContent = '[data-simple-nav],[data-simple-footer],#back-to-tools,#back-to-tools~h1:first-of-type,#back-to-tools~h1:first-of-type+p{display:none!important}' +
+      ':root{--ink-bg:#f2f5f8;--ink-card:#fff;--ink-border:#e3e8ef}html[data-theme="dark"]{--ink-bg:#11161c;--ink-card:#1c222a;--ink-border:#323c49}' +
+      '.min-h-screen:has(#back-to-tools){min-height:0!important;padding:4px 16px 32px!important}' +
+      '.rounded-xl:has(>#back-to-tools){background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;max-width:688px!important}' +
+      '.rounded-xl:has(>#back-to-tools) .border-dashed{background:var(--ink-card)!important;border-radius:12px!important}' +
+      (ac ? ':root,html[data-theme="dark"]{--color-indigo-300:#' + ac + ';--color-indigo-400:#' + ac + ';--color-indigo-500:#' + ac + ';--color-indigo-600:#' + ac + ';--color-indigo-700:#' + ac + '}' : '');
+    // the exact surfaces of the InkTools page around it (the Hub theme can differ from the skin's defaults)
+    try {
+      var pc = getComputedStyle(window.parent.document.body), v = function (n) { return pc.getPropertyValue(n).trim(); };
+      if (window.parent !== window && v('--bg')) es.textContent += 'html:root:root{--ink-bg:' + v('--bg') + ';--ink-card:' + v('--card') + ';--ink-border:' + v('--border') +
+        ';--ink-text:' + v('--text') + ';--ink-muted:' + v('--muted') + '}html,body{background:' + v('--bg') + '!important}';
+    } catch (_) {}
     (document.head || document.documentElement).appendChild(es);
     document.addEventListener('click', function (e) {
       var a = e.target.closest && e.target.closest('a[href="/visualizadores/bentopdf/"],a[href="/visualizadores/bentopdf/index.html"],a[href="/"]');

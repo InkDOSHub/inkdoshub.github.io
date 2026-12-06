@@ -28,7 +28,7 @@ html[data-theme="dark"] main.xt{--side:#161b22;--sel:#0a84ff}
 
 /* center: the chosen tool */
 .xt-pane{flex:1;min-width:0;overflow:auto;padding:20px 24px calc(32px + env(safe-area-inset-bottom));box-sizing:border-box;-webkit-overflow-scrolling:touch}
-main.xt.framed .xt-pane{overflow:hidden;padding:0;display:flex}
+main.xt.framed .xt-pane{overflow:hidden;padding:0;display:flex;flex-direction:column}
 .xt-home,.xt-tool{max-width:900px;margin:0 auto}
 .xt-tool{max-width:720px}
 
@@ -79,8 +79,8 @@ main.xt.framed .xt-pane{overflow:hidden;padding:0;display:flex}
 .xt-head .xt-chip svg{width:32px;height:32px}
 .xt-head h1{margin:0;font-size:22px;letter-spacing:-.01em}
 .xt-head p{margin:3px 0 0;color:var(--muted);font-size:14px;line-height:1.4}
-.xt-card{border:1px solid var(--border);border-radius:14px;background:var(--card);padding:14px;margin-bottom:12px}
-.xt-drop{border:1.5px dashed var(--border);cursor:pointer;transition:border-color .15s,background .15s}
+.xt-card{border:0;border-radius:12px;background:var(--card);box-shadow:0 0 0 .5px var(--border);padding:14px 16px;margin-bottom:14px}
+.xt-drop{box-shadow:none;border:1.5px dashed var(--border);cursor:pointer;transition:border-color .15s,background .15s}
 .xt-drop.has{border-style:solid;cursor:default}
 .xt-drop.on{border-color:var(--k);background:var(--btn)}
 .xt-drop-in{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 8px;text-align:center}
@@ -119,7 +119,8 @@ main.xt.framed .xt-pane{overflow:hidden;padding:0;display:flex}
 .xt-more .xt-h{margin-top:26px}
 
 /* a Hub page inside the app */
-.xt-frame-wrap{flex:1;display:flex;min-height:0}
+.xt-frame-wrap{flex:1;display:flex;flex-direction:column;min-height:0}
+.xt-frame-wrap .xt-head{width:100%;max-width:720px;margin:20px auto 4px;padding:0 16px;box-sizing:border-box}
 .xt-frame{flex:1;width:100%;border:0;background:var(--bg)}
 
 .xt-list{background:var(--card);border-radius:12px;overflow:hidden;box-shadow:0 0 0 .5px var(--border)}
@@ -151,3 +152,10 @@ main.xt.framed .xt-pane{overflow:hidden;padding:0;display:flex}
   .xt-field>span{min-width:0;width:100%}
 }
 #boxes{grid-template-columns:1fr}
+
+/* Start and All PDF tools: the same grouped lists as the left column, two columns when there is room */
+.xt-cols{columns:2 300px;column-gap:18px}
+.xt-cols .xt-group{break-inside:avoid;-webkit-column-break-inside:avoid;padding-bottom:6px}
+.xt-pane .xt-gh{padding-left:16px}
+.xt-pane .xt-item:hover{background:var(--btn)}
+.xt-cols .xt-group .xt-gh{padding-top:6px}.xt-cols .xt-group{padding-bottom:14px}
