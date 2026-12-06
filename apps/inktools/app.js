@@ -165,12 +165,18 @@
     view('framewrap'); bar(t.name);
     $('f-head').style.cssText = color(route); $('f-ic').innerHTML = svg(t.ic); $('f-title').textContent = t.name; $('f-sub').textContent = t.sub || t.tip || '';
     if (route.startsWith('pdf/') || /bentopdf/.test(src)) src += '&ac=' + color(route).split('--k:#')[1];
-    if ($('frame').getAttribute('src') !== src) $('frame').setAttribute('src', src); else sub();
+    const f = $('frame');
+    if (f.dataset.src !== src) {
+      // location.replace: a tool change adds no history entry inside the frame, so Safari's Back leaves the tool in one tap;
+      // hidden until loaded, so the tool's page does not flash before it takes the app's look
+      f.dataset.src = src; f.style.visibility = 'hidden';
+      try { f.contentWindow.location.replace(new URL(src, location.href).href); } catch (_) { f.src = src; }
+    } else sub();
   }
   function sub() {
     try { const p = $('frame').contentDocument.querySelector('#back-to-tools ~ h1 + p'); if (p && p.textContent.trim()) $('f-sub').textContent = p.textContent.trim(); } catch (_) {}
   }
-  $('frame').addEventListener('load', () => { sub(); setTimeout(sub, 400); });
+  $('frame').addEventListener('load', () => { sub(); setTimeout(() => { sub(); $('frame').style.visibility = ''; }, 250); setTimeout(sub, 600); });
   function route() {
     let h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
     if (h.startsWith('pdf/') && SAME[h.slice(4)]) h = SAME[h.slice(4)];
