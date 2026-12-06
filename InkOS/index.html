@@ -3,15 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>InkOS</title>
+<title>InkSoC</title>
 <link rel="icon" href="../assets/icones-inkdos/inkos.png">
-<!-- InkOS lives in its own repository (InkDOSHub/InkOS) and is published at
-     inkos-5k7.pages.dev. The Hub only links to it: nothing of InkOS is copied here.
-     Query and hash go along (?open=cmdexe opens an app on start). -->
+<!-- InkOS was merged into InkSoC (2026-12-06): the desktop is the InkSoC app screen, served at
+     /InkSoC/desktop/. Old links land there. Query and hash go along (?open=cmdexe opens an app on start). -->
 <script>
   (function () {
-    var dest = "https://inkos-5k7.pages.dev/" + location.search + location.hash;
-    // InkOS opens Hub apps inside its windows; the Hub's InkOS link in there must not nest InkOS.
+    var dest = "../InkSoC/desktop/" + location.search + location.hash;
+    // The desktop opens Hub apps inside its windows; a link in there must not nest the desktop.
     if (window.top === window.self) location.replace(dest);
     else document.addEventListener("DOMContentLoaded", function () { document.getElementById("go").target = "_blank"; });
   })();
@@ -22,6 +21,6 @@
 </style>
 </head>
 <body>
-<p><a id="go" href="https://inkos-5k7.pages.dev/">Open InkOS</a></p>
+<p><a id="go" href="../InkSoC/desktop/">Open InkSoC</a></p>
 </body>
 </html>

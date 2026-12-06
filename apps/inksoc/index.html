@@ -1,6 +1,11 @@
 <!doctype html><meta charset="utf-8"><title>InkSoC</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- InkSoC: straight to the engine page, which starts cmd.exe at once (no start screen).
-     Inside InkOS, CMD/EXE opens the same page in an InkOS window. -->
-<script>location.replace("/InkSoC/" + location.search + location.hash);</script>
+<!-- InkSoC: the desktop (windows, dock, Finder; formerly InkOS) is the app screen and opens
+     Command Prompt at start. With a query (?run=, ?file=) or inside a frame it goes straight to the engine page. -->
+<script>
+  (function () {
+    var plain = !location.search && !location.hash && window.top === window.self;
+    location.replace(plain ? "/InkSoC/desktop/?open=cmdexe" : "/InkSoC/" + location.search + location.hash);
+  })();
+</script>
 <a href="/InkSoC/">InkSoC</a>
