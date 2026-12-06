@@ -7,7 +7,8 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const PDF = window.InkToolsPdf || { TAGS: [], CATS: [], ICONS: {}, ALL: [] };
-  const BENTO = (id) => '../../visualizadores/bentopdf/' + id + '.html?embed=1';
+  // no ".html": hub.inkdos.workers.dev answers *.html with a 307 to the bare name, and iPhone Safari left the frame blank
+  const BENTO = (id) => '../../visualizadores/bentopdf/' + id + '?embed=1';
 
   // stroke icons (24 px grid)
   const IC = {
@@ -45,7 +46,7 @@
     { id: '7z', k: 'zip', ic: 'z7', name: 'Make .7z', tip: 'Smaller, hidden names', sub: 'One .7z with every file in the list (smaller than .zip). With a password the file names are hidden too.', what: 'files', kw: 'compress archive 7zip' },
     { id: 'extract', k: 'zip', ic: 'extract', name: 'Extract', tip: '.zip .7z .rar .tar and more', sub: 'Unpack .zip, .7z, .rar, .tar, .gz, .xz and more into a folder "extracted". Type the password if the archive has one.', what: 'archives', kw: 'unzip unpack rar' },
     { id: 'list', k: 'zip', ic: 'list', name: 'List contents', tip: 'Without unpacking', sub: 'What is inside each archive, without unpacking it.', what: 'archives', kw: 'view' },
-    { id: 'check', k: 'sec', ic: 'shield', name: 'Check a PDF', tip: 'Antivirus-style report', sub: '', frame: '../seguranca/pdf.html?embed=1', kw: 'antivirus malware scan javascript security' },
+    { id: 'check', k: 'sec', ic: 'shield', name: 'Check a PDF', tip: 'Antivirus-style report', sub: '', frame: '../seguranca/pdf?embed=1', kw: 'antivirus malware scan javascript security' },
     { id: 'sanitize', k: 'sec', ic: 'sanitize', name: 'Sanitize a PDF', tip: 'Remove scripts and actions', sub: '', frame: BENTO('sanitize-pdf'), kw: 'clean javascript attachments' },
     { id: 'lock', k: 'sec', ic: 'lock', name: 'Add a password', tip: 'AES-256', sub: 'The PDF asks for this password to open (AES-256).', accept: '.pdf', what: 'PDF files', kw: 'encrypt protect' },
     { id: 'unlock', k: 'sec', ic: 'unlock', name: 'Remove a password', tip: 'You type the password', sub: 'Type the PDF password; the copy opens without it.', accept: '.pdf', what: 'PDF files', kw: 'decrypt' },

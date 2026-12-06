@@ -43,7 +43,7 @@ function daRedeOuCopia(req) {
   return fetch(req).catch(function (erro) {
     // the offline copy or the language pack ("inkdoshub-idioma" cache, from assets/idioma.js)
     var k = chave(req.url || req);
-    return caches.open(CACHE).then(function (c) { return c.match(k); }).then(function (r) {
+    return caches.open(CACHE).then(function (c) { return c.match(k).then(function (r) { return r || (/\/[^\/.]+$/.test(k) ? c.match(k + ".html") : r); }); }).then(function (r) {
       return r || caches.open("inkdoshub-idioma").then(function (c) { return c.match(k); });
     }).then(function (r) {
       if (r) return r;
@@ -60,7 +60,7 @@ function daCopiaOuRede(req) {
   return caches.open(CACHE).then(function (c) {
     return c.match(MARCA).then(function (instalado) {
       if (!instalado) return daRedeOuCopia(req);
-      return c.match(k).then(function (r) { return r || daRedeOuCopia(req); });
+      return c.match(k).then(function (r) { return r || (/\/[^\/.]+$/.test(k) ? c.match(k + ".html") : r); }).then(function (r) { return r || daRedeOuCopia(req); });
     });
   });
 }
