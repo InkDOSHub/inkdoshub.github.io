@@ -88,8 +88,14 @@ def choose(exts, what, many=True):
             return [fs[i] for i in idx]
         except ValueError: print("Please type a number from the list.")
 
+def here(f):
+    # InkShell sets INK_OUT (~/Output, the folder its "files" key opens): results go there instead of next to the input
+    o = os.environ.get("INK_OUT")
+    if not o: return f
+    os.makedirs(o, exist_ok=True); return os.path.join(o, os.path.basename(f))
+
 def out_name(f, tag, ext=None):
-    b, e = os.path.splitext(f); ext = ext or e
+    b, e = os.path.splitext(here(f)); ext = ext or e
     o = "%s%s%s" % (b, (" (%s)" % tag) if tag else "", ext)
     n = 2
     while os.path.exists(o): o = "%s (%s %d)%s" % (b, tag or "copy", n, ext); n += 1
@@ -174,7 +180,7 @@ def pdf_merge(P):
 
 def pdf_split(P):
     for f in choose(PDF, "PDFs"):
-        r = reader(f, P); d = os.path.splitext(f)[0] + " (pages)"; os.makedirs(d, exist_ok=True)
+        r = reader(f, P); d = os.path.splitext(here(f))[0] + " (pages)"; os.makedirs(d, exist_ok=True)
         for i, p in enumerate(r.pages, 1):
             w = P.PdfWriter(); w.add_page(p); write(w, os.path.join(d, "page %03d.pdf" % i))
         print("  %s -> %d files in '%s'" % (f, len(r.pages), d))
@@ -256,7 +262,7 @@ def pdf_from_images():
 
 def pdf_images(P):
     for f in choose(PDF, "PDFs"):
-        r = reader(f, P); d = os.path.splitext(f)[0] + " (images)"; os.makedirs(d, exist_ok=True); n = 0
+        r = reader(f, P); d = os.path.splitext(here(f))[0] + " (images)"; os.makedirs(d, exist_ok=True); n = 0
         for i, p in enumerate(r.pages, 1):
             try: ims = p.images
             except Exception: continue
@@ -422,7 +428,7 @@ def pdf_to_jpg(P):
     try: from PIL import Image
     except ImportError: Image = None
     for f in choose(PDF, "PDFs"):
-        r = reader(f, P); d = os.path.splitext(f)[0] + " (JPG)"; n = 0; vector = 0
+        r = reader(f, P); d = os.path.splitext(here(f))[0] + " (JPG)"; n = 0; vector = 0
         for i, p in enumerate(r.pages, 1):
             try: ims = list(p.images)
             except Exception: ims = []
@@ -624,7 +630,7 @@ def csv_to_xlsx():
 
 def office_images():
     for f in choose([".docx", ".xlsx", ".pptx", ".docm", ".xlsm", ".pptm"], "Office files"):
-        d = os.path.splitext(f)[0] + " (images)"; n = 0
+        d = os.path.splitext(here(f))[0] + " (images)"; n = 0
         with zipfile.ZipFile(f) as z:
             for name in z.namelist():
                 if "/media/" in name and not name.endswith("/"):
