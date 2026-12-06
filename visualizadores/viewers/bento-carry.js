@@ -278,7 +278,13 @@
       '.min-h-screen:has(#back-to-tools){min-height:0!important;padding:4px 16px 32px!important}' +
       '.rounded-xl:has(>#back-to-tools){background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;max-width:688px!important}' +
       '.rounded-xl:has(>#back-to-tools) .border-dashed{background:var(--ink-card)!important;border-radius:12px!important}' +
-      (ac ? ':root,html[data-theme="dark"]{--color-indigo-300:#' + ac + ';--color-indigo-400:#' + ac + ';--color-indigo-500:#' + ac + ';--color-indigo-600:#' + ac + ';--color-indigo-700:#' + ac + '}' : '');
+      // inner panels, fields and file rows: InkTools cards (white, hairline, 12 px), buttons 10 px
+      '.rounded-xl:has(>#back-to-tools) .bg-gray-800,#tool-uploader~* .bg-gray-800{background:var(--ink-card)!important;border-color:transparent!important;box-shadow:0 0 0 .5px var(--ink-border)!important;border-radius:12px!important}' +
+      '.bg-gray-700{background:var(--ink-card)!important;box-shadow:0 0 0 .5px var(--ink-border)}' +
+      'select,textarea,input:is([type=text],[type=number],[type=password],[type=search],:not([type])){background-color:var(--ink-card)!important;border:1px solid var(--ink-border)!important;border-radius:10px!important}' +
+      '.btn-gradient,button[class*="bg-indigo-"],button[class*="bg-red-"]{border-radius:10px!important}' +
+      (ac ? 'html:root:root{--color-indigo-300:#' + ac + ';--color-indigo-400:#' + ac + ';--color-indigo-500:#' + ac + ';--color-indigo-600:#' + ac + ';--color-indigo-700:#' + ac + '}' +
+        'input[type=checkbox],input[type=radio],input[type=range]{accent-color:#' + ac + '}' : '');
     // the exact surfaces of the InkTools page around it (the Hub theme can differ from the skin's defaults)
     try {
       var pc = getComputedStyle(window.parent.document.body), v = function (n) { return pc.getPropertyValue(n).trim(); };
