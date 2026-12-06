@@ -1,6 +1,13 @@
 /* Common bar: "‹ InkDOS Hub" on the left, app symbol + name in the center, buttons on the right.
    On the phone the buttons go into a ☰ menu. */
 (function () {
+  // ?embed=1: the page is shown inside another app (InkTools), which has its own bar
+  if (/[?&]embed=1(&|$)/.test(location.search)) {
+    document.documentElement.classList.add("ink-embed");
+    var es = document.createElement("style"); es.textContent = ".ink-bar,.embed-esconde{display:none!important}";
+    (document.head || document.documentElement).appendChild(es);
+    return;
+  }
   function montar() {
     var bar = document.querySelector(".ink-bar");
     if (!bar || bar.dataset.montada) return;
