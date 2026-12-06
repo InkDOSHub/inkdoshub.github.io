@@ -2,8 +2,11 @@
   "name": "hub",
   "main": "worker.js",
   "compatibility_date": "2026-11-03",
+  // the whole repository is the site; .assetsignore leaves out the repo-only folders and the files over 25 MB
   "assets": {
-    "directory": "./public",
+    "directory": ".",
     "binding": "ASSETS"
-  }
+  },
+  // needed by `wrangler preview` (Workers Builds on non-production branches); empty = same settings as production
+  "previews": {}
 }
