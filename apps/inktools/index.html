@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="../../assets/barra.css?v=5">
 <script src="../../assets/barra.js?v=6" defer></script>
 <script src="../../assets/icones.js?v=2" defer></script>
-<link rel="stylesheet" href="inktools.css?v=2">
+<link rel="stylesheet" href="inktools.css?v=3">
 </head>
 <body class="ink-app" data-idioma data-simbolo="../../assets/icones-inkdos/inktools.svg">
 <header class="ink-bar">
@@ -24,16 +24,24 @@
   <details class="i solto"><summary title="About" aria-label="About">i</summary><div class="pop"><p>Every PDF, image, archive and security tool of the InkDOS Hub in one app. Everything runs on this device (WebAssembly): your files are never uploaded. PDF: merge, split, pick pages, rotate, make smaller, info, and 100+ more (sign, compress, OCR, convert). Images: to PDF, convert, resize. Archives: browse, .zip and .7z with an optional password, extract, list. Security: check and sanitize a PDF, passwords, restrictions, metadata, and folder and drive scans for Windows, Linux and macOS. Advanced: type a qpdf, magick or 7zz command. The first use of each engine downloads it once (2 to 7 MB); then it works offline. Free software: qpdf (Apache-2.0), ImageMagick (ImageMagick License), 7-Zip (LGPL-2.1 + BSD), BentoPDF (AGPL-3.0, separate pages).</p></div></details>
 </header>
 <main class="xt" id="main">
-  <!-- home: search, most used, then one section per kind of tool -->
+  <!-- left: every tool, each with its own colored symbol (like Settings on the iPad); center: the chosen tool -->
+  <nav class="xt-side" id="side" aria-label="Tools">
+    <label class="xt-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input type="search" id="q" placeholder="Search 130 tools" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Search tools"></label>
+    <div id="side-list"></div>
+  </nav>
+  <section class="xt-pane" id="pane">
   <div class="xt-home" id="home">
     <section class="xt-hero">
       <img class="xt-hero-ic" src="../../assets/icones-inkdos/inktools.svg" alt="">
       <div class="xt-hero-txt"><h1>InkTools</h1><p>PDF, image, archive and security tools. Everything runs on this device: nothing is uploaded.</p></div>
     </section>
-    <label class="xt-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-      <input type="search" id="q" placeholder="Search 130 tools" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Search tools"></label>
-    <div id="found" hidden><h2 class="xt-h">Results</h2><div class="xt-grid" id="found-grid"></div><p class="xt-empty" id="found-none" hidden>No tool matches.</p></div>
-    <div id="sections"></div>
+    <h2 class="xt-h">Most used</h2>
+    <div class="xt-grid" id="popular"></div>
+  </div>
+  <div class="xt-home" id="catalog" hidden>
+    <section class="xt-head k-pdf"><span class="xt-chip" id="c-ic"></span><div><h1>All PDF tools</h1><p id="c-sub"></p></div></section>
+    <div id="boxes" class="xt-boxes"></div>
   </div>
 
   <!-- a tool that runs here (qpdf, ImageMagick, 7-Zip) -->
@@ -68,15 +76,15 @@
       <ul class="xt-files" id="out"></ul>
       <pre class="xt-log" id="log" hidden></pre>
     </div>
-    <div class="xt-more" id="more" hidden><h2 class="xt-h">Related</h2><div class="xt-grid" id="more-grid"></div></div>
   </div>
 
   <!-- a tool page shown inside the app (BentoPDF tools, archive browser, folder scans, PDF check) -->
   <div class="xt-frame-wrap" id="framewrap" hidden><iframe class="xt-frame" id="frame" title="Tool"></iframe></div>
+  </section>
 </main>
 <input type="file" id="fi" multiple hidden>
 <script src="../../InkShell/inktools/inktools.js?v=2"></script>
 <script src="catalog.js?v=1"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

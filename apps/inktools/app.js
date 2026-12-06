@@ -22,7 +22,8 @@
     lock: 'M5.5 11h13v10h-13zM8.5 11V7.5a3.5 3.5 0 017 0V11', unlock: 'M5.5 11h13v10h-13zM8.5 11V7.5a3.5 3.5 0 016.8-1.2',
     key: 'M8 13a4 4 0 110 8 4 4 0 010-8zM11 15.5l8.5-8.5M16.5 10l2 2M14.5 12l1.5 1.5', tag: 'M3 12V4h8l10 10-8 8zM7.5 7.5h.01',
     sliders: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4', scan: 'M3 6h6l2 2h10v4M3 6v13h8M16.5 20a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM21 22l-2-2',
-    term: 'M4 5h16v14H4zM7.5 10l2.5 2-2.5 2M12.5 14.5h4', doc: 'M6 3h8l4 4v14H6zM14 3v4h4',
+    term: 'M4 5h16v14H4zM7.5 10l2.5 2-2.5 2M12.5 14.5h4', grid: 'M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z',
+    home: 'M4 11l8-7 8 7M6 9.5V20h4.5v-5h3v5H18V9.5', doc: 'M6 3h8l4 4v14H6zM14 3v4h4',
   };
   const svg = (k) => IC[k] ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + IC[k] + '"/></svg>'
     : '<svg class="ph" viewBox="0 0 256 256" aria-hidden="true">' + (PDF.ICONS[k] || '') + '</svg>';
@@ -63,88 +64,115 @@
   const CAT = {}; PDF.CATS.forEach(([, en, ids]) => ids.forEach((id) => { CAT[id] = en; }));
   const POPULAR = ['merge', 'pdf/compress-pdf', 'pdf/edit-pdf', 'pdf/sign-pdf', 'pdf/pdf-to-docx', 'img2pdf', 'browse', 'check'];
 
-  // ---------- tiles ----------
-  function tile(route, small) {
-    const a = document.createElement('a');
-    let k, ic, name, tip;
-    if (route.startsWith('pdf/')) { const id = route.slice(4); k = 'pdf'; ic = PDF.ICONS[id] ? id : 'doc'; name = NAME[id] || id; tip = small ? '' : (CAT[id] || 'PDF'); }
-    else { const t = BY[route]; k = t.k; ic = t.ic; name = t.name; tip = small ? '' : t.tip; }
-    a.className = 'xt-tile k-' + k + (small ? ' small' : ''); a.href = '#' + route;
-    a.innerHTML = '<span class="xt-chip">' + svg(ic) + '</span><span class="xt-tt"><b></b>' + (tip ? '<small></small>' : '') + '</span>';
-    a.querySelector('b').textContent = name; if (tip) a.querySelector('small').textContent = tip;
-    return a;
-  }
+  const GROUPS = [['pdf', ['merge', 'split', 'pages', 'rotate', 'smaller', 'info', '*pdf']], ['img', ['img2pdf', 'convert', 'resize']],
+    ['zip', ['browse', 'zip', '7z', 'extract', 'list']], ['sec', ['check', 'sanitize', 'lock', 'unlock', 'unrestrict', 'perms', 'nometa', 'scans']], ['cmd', ['cmd']]];
   const pdfRoute = (id) => (SAME[id] ? SAME[id] : 'pdf/' + id);
-  function grid(routes, small) { const g = document.createElement('div'); g.className = 'xt-grid' + (small ? ' small' : ''); routes.forEach((r) => g.appendChild(tile(r, small))); return g; }
-  function section(title, kind, routes, extra) {
-    const s = document.createElement('section'); s.className = 'xt-sec k-' + kind;
-    const h = document.createElement('h2'); h.className = 'xt-h'; h.innerHTML = '<i></i><span></span>'; h.lastChild.textContent = title;
-    s.append(h, grid(routes)); if (extra) s.appendChild(extra);
-    $('sections').appendChild(s);
-  }
-  function buildHome() {
-    section('Most used', 'top', POPULAR);
-    const boxes = document.createElement('div'); boxes.className = 'xt-boxes';
-    const all = document.createElement('div'); all.className = 'xt-sub-h'; all.textContent = 'All PDF tools · ' + PDF.ALL.length;
-    PDF.CATS.forEach(([, en, ids]) => {
-      const d = document.createElement('details'); d.className = 'xt-box';
-      d.innerHTML = '<summary><b></b><small></small></summary>';
-      d.querySelector('b').textContent = en; d.querySelector('small').textContent = ids.length + ' tools';
-      d.addEventListener('toggle', () => { if (d.open && !d.querySelector('.xt-grid')) d.appendChild(grid(ids.map(pdfRoute), true)); });
-      boxes.appendChild(d);
-    });
-    const wrap = document.createElement('div'); wrap.append(all, boxes);
-    section('PDF', 'pdf', ['merge', 'split', 'pages', 'rotate', 'smaller', 'info'], wrap);
-    section('Images', 'img', ['img2pdf', 'convert', 'resize']);
-    section('Archives', 'zip', ['browse', 'zip', '7z', 'extract', 'list']);
-    section('Security', 'sec', ['check', 'sanitize', 'lock', 'unlock', 'unrestrict', 'perms', 'nometa', 'scans']);
-    section('Advanced', 'cmd', ['cmd']);
-  }
-  // search: the app's tools first, then the BentoPDF tools it does not have
-  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const PT = Object.fromEntries(PDF.TAGS.map(([id, pt]) => [id, pt]));
-  function search() {
-    const q = norm($('q').value.trim()), on = !!q;
-    $('found').hidden = !on; $('sections').hidden = on;
-    if (!on) return;
-    const words = q.split(/\s+/), hit = (s) => words.every((w) => norm(s).includes(w));
-    const r = TOOLS.filter((t) => hit(t.name + ' ' + t.tip + ' ' + t.sub + ' ' + (t.kw || '') + ' ' + KINDS[t.k])).map((t) => t.id);
-    PDF.ALL.forEach(([id, n]) => { if (!SAME[id] && hit(n + ' ' + id + ' ' + (PT[id] || ''))) r.push('pdf/' + id); });
-    const g = $('found-grid'); g.textContent = ''; r.slice(0, 60).forEach((x) => g.appendChild(tile(x)));
-    $('found-none').hidden = r.length > 0;
+  function info(route) {
+    if (route === '*pdf') return { k: 'pdf', ic: 'grid', name: 'All PDF tools', tip: PDF.ALL.length + ' tools' };
+    if (route === '') return { k: 'top', ic: 'home', name: 'Start', tip: '' };
+    if (route.startsWith('pdf/')) { const id = route.slice(4); return { k: 'pdf', ic: PDF.ICONS[id] ? id : 'doc', name: NAME[id] || id, tip: CAT[id] || 'PDF' }; }
+    return BY[route];
   }
 
-  // ---------- bar: "‹ InkDOS Hub" on the home screen, "‹ InkTools" inside a tool ----------
+  // ---------- center: tiles ----------
+  function tile(route, small) {
+    const t = info(route), a = document.createElement('a');
+    a.className = 'xt-tile k-' + t.k + (small ? ' small' : ''); a.href = '#' + (route === '*pdf' ? 'pdf' : route);
+    a.innerHTML = '<span class="xt-chip">' + svg(t.ic) + '</span><span class="xt-tt"><b></b>' + (small ? '' : '<small></small>') + '</span>';
+    a.querySelector('b').textContent = t.name; if (!small) a.querySelector('small').textContent = t.tip;
+    return a;
+  }
+  function grid(routes, small) { const g = document.createElement('div'); g.className = 'xt-grid' + (small ? ' small' : ''); routes.forEach((r) => g.appendChild(tile(r, small))); return g; }
+  function buildCenter() {
+    POPULAR.forEach((r) => $('popular').appendChild(tile(r)));
+    $('c-ic').innerHTML = svg('grid'); $('c-sub').textContent = PDF.ALL.length + ' tools by category: sign, compress, convert, OCR, forms and more.';
+    PDF.CATS.forEach(([, en, ids], i) => {
+      const d = document.createElement('details'); d.className = 'xt-box'; d.open = i === 0;
+      d.innerHTML = '<summary><b></b><small></small></summary>';
+      d.querySelector('b').textContent = en; d.querySelector('small').textContent = ids.length + ' tools';
+      const fill = () => { if (d.open && !d.querySelector('.xt-grid')) d.appendChild(grid(ids.map(pdfRoute), true)); };
+      d.addEventListener('toggle', fill); fill();
+      $('boxes').appendChild(d);
+    });
+  }
+
+  // ---------- left: the tool list (search filters it, and finds the BentoPDF tools too) ----------
+  function item(route) {
+    const t = info(route), a = document.createElement('a');
+    a.className = 'xt-item k-' + t.k; a.href = '#' + (route === '*pdf' ? 'pdf' : route); a.dataset.r = route;
+    a.innerHTML = '<span class="xt-ico">' + svg(t.ic) + '</span><span class="xt-nm"></span><svg class="xt-gt" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+    a.querySelector('.xt-nm').textContent = t.name;
+    return a;
+  }
+  function group(title, routes) {
+    const g = document.createElement('div'); g.className = 'xt-group';
+    if (title) { const h = document.createElement('div'); h.className = 'xt-gh'; h.textContent = title; g.appendChild(h); }
+    const box = document.createElement('div'); box.className = 'xt-list'; routes.forEach((r) => box.appendChild(item(r))); g.appendChild(box);
+    return g;
+  }
+  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const PT = Object.fromEntries(PDF.TAGS.map(([id, pt]) => [id, pt]));
+  function side() {
+    const L = $('side-list'); L.textContent = '';
+    const q = norm($('q').value.trim());
+    if (!q) {
+      L.appendChild(group('', ['']));
+      GROUPS.forEach(([k, routes]) => L.appendChild(group(KINDS[k], routes)));
+    } else {
+      const words = q.split(/\s+/), hit = (s) => words.every((w) => norm(s).includes(w));
+      const r = TOOLS.filter((t) => hit(t.name + ' ' + t.tip + ' ' + t.sub + ' ' + (t.kw || '') + ' ' + KINDS[t.k])).map((t) => t.id);
+      PDF.ALL.forEach(([id, n]) => { if (!SAME[id] && hit(n + ' ' + id + ' ' + (PT[id] || '') + ' ' + (CAT[id] || ''))) r.push('pdf/' + id); });
+      if (r.length) L.appendChild(group(r.length + ' found', r.slice(0, 80)));
+      else { const p = document.createElement('p'); p.className = 'xt-empty'; p.textContent = 'No tool matches.'; L.appendChild(p); }
+    }
+    mark();
+  }
+  let cur = '';
+  function mark() {
+    const items = $('side-list').querySelectorAll('.xt-item');
+    let on = Array.prototype.find.call(items, (a) => a.dataset.r === cur);
+    if (!on && cur.startsWith('pdf/')) on = Array.prototype.find.call(items, (a) => a.dataset.r === '*pdf');
+    for (const a of items) a.classList.toggle('on', a === on);
+    if (on && on.scrollIntoView && !narrow()) { const r = on.getBoundingClientRect(), s = $('side').getBoundingClientRect(); if (r.top < s.top || r.bottom > s.bottom) on.scrollIntoView({ block: 'nearest' }); }
+  }
+
+  // ---------- bar: on a phone the list is the first screen and a tool opens over it ("‹ InkTools" goes back) ----------
   const homeA = document.querySelector('.ink-home'), titleEl = document.querySelector('.ink-title');
-  function bar(inTool, title) {
+  const mq = window.matchMedia('(max-width: 700px)'), narrow = () => mq.matches;
+  function bar(title) {
+    const inTool = narrow() && !!cur;
     homeA.setAttribute('href', inTool ? '#' : '../../');
     let tn = Array.prototype.find.call(homeA.childNodes, (n) => n.nodeType === 3 && n.nodeValue.trim());
     if (!tn) { tn = document.createTextNode(''); homeA.appendChild(tn); }
     tn.nodeValue = inTool ? 'InkTools' : 'InkDOS Hub';
-    titleEl.textContent = title || 'InkTools';
-    document.title = (title ? title + ' · ' : '') + 'InkTools · InkDOS Hub';
+    titleEl.textContent = (cur && title) || 'InkTools';
+    document.title = (cur && title ? title + ' · ' : '') + 'InkTools · InkDOS Hub';
   }
 
-  // ---------- routes ----------
+  // ---------- routes: "" start, "#merge" a tool, "#pdf" all PDF tools, "#pdf/sign-pdf" a BentoPDF tool ----------
   let op = null;
   function view(which) {
-    $('home').hidden = which !== 'home'; $('tool').hidden = which !== 'tool'; $('framewrap').hidden = which !== 'frame';
-    $('main').classList.toggle('framed', which === 'frame');
-    if (which !== 'frame' && $('frame').getAttribute('src')) $('frame').removeAttribute('src'), $('frame').src = 'about:blank'; // frees the page's memory
-    $('main').scrollTop = 0;
+    for (const v of ['home', 'catalog', 'tool', 'framewrap']) $(v).hidden = v !== which;
+    $('main').classList.toggle('framed', which === 'framewrap');
+    $('main').classList.toggle('open', !!cur);
+    if (which !== 'framewrap' && $('frame').getAttribute('src')) { $('frame').removeAttribute('src'); $('frame').src = 'about:blank'; } // frees the page's memory
+    $('pane').scrollTop = 0;
   }
   function frame(src, title) {
-    view('frame'); bar(true, title);
+    view('framewrap'); bar(title);
     if ($('frame').getAttribute('src') !== src) $('frame').setAttribute('src', src);
   }
   function route() {
     let h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
     if (h.startsWith('pdf/') && SAME[h.slice(4)]) h = SAME[h.slice(4)];
-    if (h.startsWith('pdf/') && NAME[h.slice(4)]) { op = null; return frame(BENTO(h.slice(4)), NAME[h.slice(4)]); }
+    op = null;
+    if (h === 'pdf') { cur = '*pdf'; view('catalog'); bar('All PDF tools'); return mark(); }
+    if (h.startsWith('pdf/') && NAME[h.slice(4)]) { cur = h; frame(BENTO(h.slice(4)), NAME[h.slice(4)]); return mark(); }
     const t = BY[h];
-    if (!t) { op = null; view('home'); bar(false); return; }
-    if (t.frame) { op = null; return frame(t.frame, t.name); }
-    op = t.id; view('tool'); bar(true, t.name);
+    if (!t) { cur = ''; view('home'); bar(); return mark(); }
+    cur = h; mark();
+    if (t.frame) return frame(t.frame, t.name);
+    op = t.id; view('tool'); bar(t.name);
     $('tool').className = 'xt-tool k-' + t.k;
     $('t-ic').innerHTML = svg(t.ic); $('t-title').textContent = t.name; $('t-sub').textContent = t.sub;
     $('drop-what').textContent = op === 'cmd' ? 'Drop the files the command uses' : 'Drop ' + t.what + ' here';
@@ -153,8 +181,6 @@
     $('o-pass').placeholder = /^(zip|7z|extract)$/.test(op) ? 'optional' : 'required';
     $('o-pass-l').textContent = op === 'unlock' ? 'PDF password' : 'Password';
     $('res').hidden = true;
-    const rel = TOOLS.filter((x) => x.k === t.k && x.id !== t.id).map((x) => x.id);
-    $('more').hidden = !rel.length; $('more-grid').textContent = ''; rel.forEach((r) => $('more-grid').appendChild(tile(r, true)));
     show();
   }
 
@@ -256,9 +282,10 @@
   }
 
   // ---------- events ----------
-  buildHome();
-  $('q').addEventListener('input', search);
-  $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const a = $('found-grid').querySelector('a'); if (a) location.hash = a.getAttribute('href'); } });
+  buildCenter(); side();
+  $('q').addEventListener('input', side);
+  $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const a = $('side-list').querySelector('.xt-item'); if (a) location.hash = a.getAttribute('href'); } });
+  mq.addEventListener ? mq.addEventListener('change', route) : mq.addListener(route);
   for (const s of document.querySelectorAll('.xt-seg')) s.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; for (const x of s.children) x.classList.toggle('on', x === b); });
   $('pick').onclick = (e) => { e.stopPropagation(); $('fi').click(); };
   $('drop').addEventListener('click', (e) => { if (!files.length && !e.target.closest('button')) $('fi').click(); });
