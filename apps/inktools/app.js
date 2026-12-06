@@ -13,9 +13,21 @@
     img2pdf: ['Images to PDF', 'One PDF with one image per page, in the order of the list.'],
     convert: ['Convert', 'Images to JPG, PNG, WebP or PDF.'],
     resize: ['Resize', 'Smaller images (the proportions are kept).'],
+    zip: ['Make .zip', 'One .zip with every file in the list. A password is optional (anyone with it can open the .zip).'],
+    '7z': ['Make .7z', 'One .7z with every file in the list (smaller than .zip). With a password the file names are hidden too.'],
+    extract: ['Extract', 'Unpack .zip, .7z, .rar, .tar, .gz, .xz and more into a folder "extracted". Type the password if the archive has one.'],
+    list: ['List contents', 'What is inside each archive, without unpacking it.'],
+    check: ['Check a PDF', 'An antivirus-style report for one PDF: scripts, auto-run actions, launches, attachments.'],
+    sanitize: ['Sanitize a PDF', 'Remove scripts, actions and attachments from a PDF.'],
+    lock: ['Add a password', 'The PDF asks for this password to open (AES-256).'],
+    unlock: ['Remove a password', 'Type the PDF password; the copy opens without it.'],
+    unrestrict: ['Remove restrictions', 'Remove printing, copying and editing limits (owner password only).'],
+    nometa: ['Remove metadata', 'Remove the author, software and dates stored in the PDF.'],
     cmd: ['Command', 'Run qpdf, magick or 7zz with the files above as they are named in the list.'],
   };
+  const FRAMES = { check: '../seguranca/pdf.html', sanitize: '../../visualizadores/bentopdf/sanitize-pdf.html', nometa: '../../visualizadores/bentopdf/remove-metadata.html' };
   let op = 'merge', files = [], urls = [];
+  const isArc = (n) => /\.(zip|7z|rar|tar|gz|tgz|xz|txz|bz2|tbz2|zst|lz|lzma|cab|iso|wim|cpio|arj|lzh)$/i.test(n);
   const fmt = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
   const isPdf = (n) => /\.pdf$/i.test(n), isImg = (n) => /\.(jpe?g|png|gif|webp|bmp|tiff?|heic|heif|avif)$/i.test(n);
   const base = (n) => n.replace(/\.[^.]*$/, '');
@@ -24,7 +36,9 @@
     op = o;
     for (const b of $('side').querySelectorAll('button')) b.classList.toggle('on', b.dataset.op === o);
     $('op-title').textContent = OPS[o][0]; $('op-sub').textContent = OPS[o][1];
-    for (const f of document.querySelectorAll('.xt-field')) f.hidden = f.dataset.for !== o;
+    for (const f of document.querySelectorAll('.xt-field')) f.hidden = !f.dataset.for.split(' ').includes(o);
+    const fr = FRAMES[o]; $('frame').hidden = !fr; $('drop').hidden = $('opts').hidden = !!fr; if (fr) $('res').hidden = true;
+    if (fr && $('frame').getAttribute('src') !== fr) $('frame').setAttribute('src', fr);
     show();
   }
   function add(list) {
@@ -65,6 +79,12 @@
       case 'img2pdf': return [['magick', [...need(img, 'images'), 'images.pdf']]];
       case 'convert': { const x = $('o-fmt').value; return need(img, 'images').map((p) => ['magick', [p, ...(x === 'jpg' || x === 'webp' ? ['-quality', '85'] : []), base(p) + '.' + x]]); }
       case 'resize': return need(img, 'images').map((p) => ['magick', [p, '-resize', $('o-size').value, base(p) + '-small' + (p.match(/\.[^.]*$/) || ['.jpg'])[0]]]);
+      case 'zip': case '7z': { const pw = $('o-pass').value; return [['7zz', ['a', '-t' + op, ...(pw ? ['-p' + pw] : []), ...(pw && op === '7z' ? ['-mhe=on'] : []), 'files.' + op, ...need(names, 'files')]]]; }
+      case 'extract': { const pw = $('o-pass').value; return need(names.filter(isArc), 'an archive').map((p) => ['7zz', ['x', '-y', '-p' + pw, '-oextracted/' + base(p), p]]); }
+      case 'list': return need(names.filter(isArc), 'an archive').map((p) => ['7zz', ['l', p], p]);
+      case 'lock': { const pw = $('o-pass').value; if (!pw) throw new Error('Type the password first.'); return need(pdf, 'a PDF').map((p) => ['qpdf', ['--encrypt', '--user-password=' + pw, '--owner-password=' + pw, '--bits=256', '--', p, base(p) + '-locked.pdf']]); }
+      case 'unlock': { const pw = $('o-pass').value; if (!pw) throw new Error('Type the PDF password first.'); return need(pdf, 'a PDF').map((p) => ['qpdf', ['--password=' + pw, '--decrypt', p, base(p) + '-unlocked.pdf']]); }
+      case 'unrestrict': return need(pdf, 'a PDF').map((p) => ['qpdf', ['--decrypt', p, base(p) + '-unrestricted.pdf']]);
       default: { const w = words($('o-cmd').value); if (!w.length) throw new Error('Type a command.'); return [[w[0], w.slice(1)]]; }
     }
   }
@@ -93,7 +113,7 @@
         const r = await InkTools.run(prog, args, { files: input, onProgress: (g, t) => { $('st').textContent = 'Downloading ' + prog + ' (once) ' + Math.round(100 * g / t) + '%'; } });
         $('st').textContent = 'Working…';
         const text = (r.stdout + r.stderr).trim();
-        if (label || op === 'cmd' || r.code) $('log').textContent += (label ? label + ': ' : '$ ' + prog + ' ' + args.join(' ') + '\n') + (text || (r.code ? '' : 'ok')) + (r.code ? ' [error ' + r.code + ']' : '') + '\n';
+        if (label || op === 'cmd' || r.code) $('log').textContent += (label ? label + ': ' : '$ ' + prog + ' ' + args.map((a) => a.replace(/^(-p|--(?:user-|owner-)?password=).+/, '$1***')).join(' ') + '\n') + (text || (r.code ? '' : 'ok')) + (r.code ? ' [error ' + r.code + ']' : '') + '\n';
         if (r.code && !(op === 'info' && r.code === 3)) bad++; // qpdf --check: 3 = warnings only
         for (const [n, b] of Object.entries(r.files)) if (!(n in input)) { result(n, b); made++; }
       }

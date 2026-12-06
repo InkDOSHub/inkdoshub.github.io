@@ -21,7 +21,7 @@
   <a class="ink-home" href="../../" data-icone="voltar">InkDOS Hub</a>
   <span class="ink-title">InkTools</span>
   <span class="ink-spacer"></span>
-  <details class="i solto"><summary title="About" aria-label="About">i</summary><div class="pop"><p>PDF and image tools that run on this device (WebAssembly): your files are never uploaded. PDF: merge, split, pick pages, rotate, make smaller, info (qpdf). Images: to PDF, convert, resize (ImageMagick). Advanced: type a qpdf, magick or 7zz command. The first use of each tool downloads it once (2 to 7 MB); then it works offline. Free software: qpdf (Apache-2.0), ImageMagick (ImageMagick License), 7-Zip (LGPL-2.1 + BSD), built by InkShell.</p></div></details>
+  <details class="i solto"><summary title="About" aria-label="About">i</summary><div class="pop"><p>PDF and image tools that run on this device (WebAssembly): your files are never uploaded. PDF: merge, split, pick pages, rotate, make smaller, info (qpdf). Images: to PDF, convert, resize (ImageMagick). Archives: .zip and .7z with an optional password, extract, list (7-Zip). Security: check and sanitize a PDF, add or remove a password, remove restrictions or metadata. Advanced: type a qpdf, magick or 7zz command. The first use of each tool downloads it once (2 to 7 MB); then it works offline. Free software: qpdf (Apache-2.0), ImageMagick (ImageMagick License), 7-Zip (LGPL-2.1 + BSD), built by InkShell.</p></div></details>
 </header>
 <main class="ink-main xt">
   <nav class="xt-side" id="side" aria-label="Tools">
@@ -36,6 +36,19 @@
     <button data-op="img2pdf"><i class="xt-ic img"></i>Images to PDF</button>
     <button data-op="convert"><i class="xt-ic img"></i>Convert</button>
     <button data-op="resize"><i class="xt-ic img"></i>Resize</button>
+    <div class="xt-group">Archives</div>
+    <button data-op="zip"><i class="xt-ic zip"></i>Make .zip</button>
+    <button data-op="7z"><i class="xt-ic zip"></i>Make .7z</button>
+    <button data-op="extract"><i class="xt-ic zip"></i>Extract</button>
+    <button data-op="list"><i class="xt-ic zip"></i>List contents</button>
+    <div class="xt-group">Security</div>
+    <button data-op="check"><i class="xt-ic sec"></i>Check a PDF</button>
+    <button data-op="sanitize"><i class="xt-ic sec"></i>Sanitize a PDF</button>
+    <button data-op="lock"><i class="xt-ic sec"></i>Add a password</button>
+    <button data-op="unlock"><i class="xt-ic sec"></i>Remove a password</button>
+    <button data-op="unrestrict"><i class="xt-ic sec"></i>Remove restrictions</button>
+    <button data-op="nometa"><i class="xt-ic sec"></i>Remove metadata</button>
+    <a class="xt-link" href="../seguranca/#pastas"><i class="xt-ic sec"></i>Folder and drive scans</a>
     <div class="xt-group">Advanced</div>
     <button data-op="cmd"><i class="xt-ic cmd"></i>Command</button>
   </nav>
@@ -43,6 +56,7 @@
     <h1 id="op-title">Merge</h1>
     <p class="xt-sub" id="op-sub">Join PDFs into one, in the order of the list.</p>
 
+    <iframe class="xt-frame" id="frame" title="Tool" hidden></iframe>
     <div class="xt-card xt-drop" id="drop">
       <div class="xt-drop-in">
         <strong>Drop files here</strong>
@@ -60,6 +74,7 @@
         <select id="o-fmt"><option>jpg</option><option>png</option><option>webp</option><option>pdf</option></select></label>
       <label class="xt-field" data-for="resize" hidden>Size
         <select id="o-size"><option value="50%">50%</option><option value="25%">25%</option><option value="1920x1920&gt;">At most 1920 px</option><option value="1080x1080&gt;">At most 1080 px</option></select></label>
+      <label class="xt-field" data-for="zip 7z extract lock unlock" hidden>Password <input type="password" id="o-pass" autocomplete="new-password" placeholder="optional for archives"></label>
       <label class="xt-field" data-for="cmd" hidden>Command <input type="text" id="o-cmd" placeholder='qpdf --show-npages "my file.pdf"' autocapitalize="off" autocorrect="off" spellcheck="false"></label>
       <div class="xt-row"><button type="button" class="xt-btn xt-go" id="go" disabled>Run</button><button type="button" class="xt-btn" id="clear">Clear</button></div>
     </div>
@@ -73,7 +88,7 @@
   </section>
 </main>
 <input type="file" id="fi" multiple hidden>
-<script src="../../InkShell/inktools/inktools.js?v=1"></script>
-<script src="app.js?v=1"></script>
+<script src="../../InkShell/inktools/inktools.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
