@@ -26,6 +26,7 @@ def pick(what="folder", stay=True):
         except EOFError: p = ""
         p = p.strip().strip("'\"").replace("\\ ", " ")
         p = os.path.abspath(os.path.expanduser(p)) if p else before
+        if os.path.isfile(p): os.environ["INK_PICKED"] = os.path.basename(p); p = os.path.dirname(p) # a file (InkShell "file" key / drop): its folder, that file first
         if not os.path.isdir(p): print("Folder not found: " + p); sys.exit(1)
     os.chdir(p if stay else before)
     show = p
@@ -37,6 +38,7 @@ def pick(what="folder", stay=True):
 
 def pick_file(exts, what="file"):
     fs = sorted(f for f in os.listdir(".") if os.path.isfile(f) and f.lower().endswith(tuple(exts)))
+    if os.environ.get("INK_PICKED") in fs: print("File: " + os.environ["INK_PICKED"]); return os.environ.pop("INK_PICKED")
     if not fs: print("No %s here (%s)." % (what, ", ".join(exts))); sys.exit(1)
     if len(fs) == 1: print("File: " + fs[0]); return fs[0]
     for i, f in enumerate(fs, 1): print("%3d  %s" % (i, f))
