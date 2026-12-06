@@ -1,3 +1,0 @@
-Excalidraw 0.18.1 (MIT) https://github.com/excalidraw/excalidraw
-npm @excalidraw/excalidraw@0.18.1 with react@18.3.1, bundled with esbuild from src/main.jsx
-(see tools/build_apps.sh at the site root). The fonts in fonts/ come from dist/prod/fonts unmodified.

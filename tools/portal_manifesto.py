@@ -18,11 +18,9 @@ GRUPOS = [
     ("inicio", "Home screen", ["inicio", "assets", "idiomas", "index.html", "manifest.webmanifest", "sw-portal.js"]),
     ("zip", "Zip", ["apps/zip"]),
     ("seguranca", "Security", ["apps/seguranca"]),
-    ("wasm", "Wasm Build", ["apps/wasm"]),
     ("foto", "Photos", ["apps/foto"]),
     ("video", "Video", ["apps/video"]),
     ("codigo", "Code", ["apps/codigo"]),
-    ("quadro", "Whiteboard", ["apps/quadro"]),
     ("musica", "Music", ["apps/musica"]),
     ("gravador", "Recorder", ["apps/gravador"]),
     ("transferir", "Transfer", ["apps/transferir"]),
@@ -41,10 +39,8 @@ FORA_EXT = (".md", ".txt", ".map")
 
 # language packs: the name each tool uses -> InkDOS Hub code
 PACOTES = ["pt-BR", "es", "de", "fr", "zh-CN", "ja", "ru"]
-EXCALIDRAW = {"en": "en", "pt-BR": "pt-BR", "es-ES": "es", "de-DE": "de", "fr-FR": "fr", "zh-CN": "zh-CN", "ja-JP": "ja", "ru-RU": "ru"}
 REGRAS = [
     (re.compile(r"^idiomas/([A-Za-z-]+)\.json$"), lambda x: x if x in PACOTES else "outro"),
-    (re.compile(r"^apps/quadro/assets/([a-z]{2,3}(?:-[A-Z]{2,3})?)-[A-Z0-9]{8}-[A-Z0-9]{8}\.js$"), lambda x: EXCALIDRAW.get(x, "outro")),
     (re.compile(r"^inkdos/shared/localization/locales/([A-Za-z-]+)\.js$"), lambda x: x if x in PACOTES else "outro"),
 ]
 
