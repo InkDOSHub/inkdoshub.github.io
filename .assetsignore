@@ -14,11 +14,11 @@ visualizadores/bentopdf/libreoffice-wasm/soffice.wasm.gz
 apps/video/cortar/ffmpeg-core-mt/ffmpeg-core.wasm
 apps/wine/x64/maquina/qemu-system-x86_64.wasm
 artcraft/gridcraft/*_bg.wasm
-artcraft/gridcraft/gridcraft-web-fdc723373f2aa0d8_bg.wasm
-artcraft/gridcraft/gridcraft-web-1e8d4f6cb124dea7_bg.wasm
 artcraft/wordcraft/wordcraft-web-bc9cdbc0b42827ee_bg.wasm
-artcraft/wordcraft/wordcraft-web-cbf2749e5f9ce197_bg.wasm
 artcraft/wordcraft/wordcraft-web-d5f8e062bd3e686e_bg.wasm
+artcraft/wordcraft/wordcraft-web-cbf2749e5f9ce197_bg.wasm
 artcraft/deckcraft/deckcraft-web-27935687ad1ad1bb_bg.wasm
-artcraft/deckcraft/deckcraft-web-a2bd294f193b235a_bg.wasm
 artcraft/deckcraft/deckcraft-web-f863e8c546b80fd1_bg.wasm
+artcraft/deckcraft/deckcraft-web-a2bd294f193b235a_bg.wasm
+artcraft/gridcraft/gridcraft-web-1e8d4f6cb124dea7_bg.wasm
+artcraft/gridcraft/gridcraft-web-fdc723373f2aa0d8_bg.wasm
