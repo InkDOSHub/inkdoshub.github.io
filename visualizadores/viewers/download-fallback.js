@@ -17,23 +17,10 @@
   var T = pt ? { ready: 'Arquivo pronto', save: 'Salvar…', open: 'Abrir', close: 'Fechar', failed: 'Não foi possível salvar; use Abrir.', saved: 'Salvo' }
     : { ready: 'File ready', save: 'Save…', open: 'Open', close: 'Close', failed: 'Could not save; use Open.', saved: 'Saved' };
 
-  // keep the files the page makes, so a result is still at hand after the page releases its link
-  var made = new Map();
-  var create = URL.createObjectURL, revoke = URL.revokeObjectURL;
-  URL.createObjectURL = function (object) {
-    var url = create.apply(URL, arguments);
-    if (object instanceof Blob) made.set(url, object);
-    return url;
-  };
-  URL.revokeObjectURL = function (url) {
-    setTimeout(function () { made.delete(url); }, 120000);
-    return revoke.apply(URL, arguments);
-  };
-
-  function blobFor(href) {
-    if (made.has(href)) return Promise.resolve(made.get(href));
-    return fetch(href).then(function (r) { return r.blob(); });
-  }
+  // the file behind a download link: fetched at once, before the page revokes its blob: URL (a fetch started
+  // before the revoke still gets the file); no copy of every file the page makes is kept (memory on iPhone/iPad)
+  function blobFor(href) { return fetch(href).then(function (r) { return r.blob(); }); }
+  var create = URL.createObjectURL;
 
   var click = HTMLAnchorElement.prototype.click;
   function plainDownload(url, name) { // the browser's own download (no panel)
