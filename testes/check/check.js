@@ -39,7 +39,7 @@
       R.push((pula ? 'SKIP ' : 'FAIL ') + nome + ': ' + msg);
     }
   }
-  // HUB-CHECK v6: the iPhone (v5) could not open a new ffmpeg worker right after closing one ("loading the worker",
+  // HUB-CHECK v7: the iPhone (v5) could not open a new ffmpeg worker right after closing one ("loading the worker",
   // 0.0 s), but ran 6 jobs in one worker fine. So each worker is opened once and reused (slot = one per core); a worker
   // that dies is opened again, up to 3 times, 2 s apart. All are ended at the end of the run.
   const fixos = {};
@@ -94,7 +94,7 @@
     R.length = 0;
     corrida = { inicio: Date.now(), passo: '', fim: false }; salvar(corrida);
     const nav = navigator, est = nav.storage && nav.storage.estimate ? await nav.storage.estimate().catch(() => ({})) : {};
-    R.push('HUB-CHECK v6 · ' + new Date().toISOString().slice(0, 16));
+    R.push('HUB-CHECK v7 · ' + new Date().toISOString().slice(0, 16));
     R.push('device: ' + nav.userAgent);
     R.push('cores ' + (nav.hardwareConcurrency || '?') + ' · isolated ' + self.crossOriginIsolated + ' · storage free ' + (est.quota ? mb(est.quota - (est.usage || 0)) : '?'));
     let foto, fotoJpg, som, video;
@@ -147,27 +147,31 @@
       const a = aberturas.length, r = await (chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 10, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso'));
       return [mb(r.blob.size), nota(a)].filter(Boolean).join(' · ');
     });
-    // all cores, still reading the file in place (multithread build, test only): 1, 2, 3, 4, 6 and 8 threads in one worker
-    let umNucleo = 0;
-    await passo('Edit video, 1 core again (to compare): export 10 s to 720p', async () => {
-      pular(video, 'video');
-      const t0 = performance.now(), a = aberturas.length;
-      await chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 10, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso');
-      umNucleo = performance.now() - t0;
-      return nota(a);
-    });
-    for (const th of [1, 2, 3, 4, 6, 8]) {
-      await passo('Edit video, multithread ' + th + ' thread' + (th > 1 ? 's' : '') + ' (file read in place): export 10 s to 720p', async () => {
-        pular(video, 'video');
-        const t0 = performance.now(), a = aberturas.length;
-        // a fresh multithread ffmpeg for each count (reusing one failed past 4 threads in Chromium); 2 s pause after closing
-        let r;
-        try { r = await chamar('mt-worker.js?v=3', { arquivo: video, t: 10, altura: 720, threads: th }, () => true, 'mt', 60000); }
-        finally { fechar('mt-worker.js?v=3', 'mt'); await espera(2000); }
-        if (r.ret !== 0 || !r.blob.size) throw new Error('ffmpeg ' + r.ret);
-        return [(umNucleo ? (umNucleo / (performance.now() - t0)).toFixed(2) + 'x vs 1 core' : ''), nota(a)].filter(Boolean).join(' · ');
-      });
+    // HUB-CHECK v7: v6 timed the multithread runs with the worker opening, the 2 s pauses and the ffmpeg load inside, so
+    // it was unfair to 1 core. Now both builds run the same export in their own worker (opened once, reused) and only the
+    // ffmpeg time counts; 3 rounds in turn (1 core, 2 threads, 4 threads), median shown. 6 and 8 threads failed (v6).
+    const MTW = 'mt-worker.js?v=4', ms = { 1: [], 2: [], 4: [] }, carga = {};
+    const med = (l) => { const o = l.slice().sort((x, y) => x - y); return o[Math.floor(o.length / 2)]; };
+    for (let volta = 1; volta <= 3; volta++) {
+      for (const th of [1, 2, 4]) {
+        await passo('Edit video ' + (th === 1 ? '1 core' : th + ' threads') + ', round ' + volta + ': export 10 s to 720p (ffmpeg time only)', async () => {
+          pular(video, 'video');
+          const a = aberturas.length;
+          const r = await chamar(MTW, { arquivo: video, t: 10, altura: 720, threads: th, mt: th > 1 }, () => true, th === 1 ? 'st' : 'mt', 90000);
+          if (r.ret !== 0 || !r.blob.size) throw new Error('ffmpeg ' + r.ret);
+          ms[th].push(r.ms);
+          if (r.carga) carga[th > 1 ? 'mt' : 'st'] = r.carga;
+          return ['ffmpeg ' + seg(r.ms), nota(a)].filter(Boolean).join(' · ');
+        });
+      }
     }
+    await passo('Edit video, summary (median of 3, ffmpeg time only)', async () => {
+      if (!ms[1].length) throw new Error('no 1-core time');
+      const b = med(ms[1]);
+      return '1 core ' + seg(b) + [2, 4].map((th) => ms[th].length ? ' · ' + th + ' threads ' + seg(med(ms[th])) + ' = ' + (b / med(ms[th])).toFixed(2) + 'x' : '').join('') +
+        ' · load ' + (carga.st ? seg(carga.st) : '?') + ' (1 core) / ' + (carga.mt ? seg(carga.mt) : '?') + ' (multithread)';
+    });
+    fechar(MTW, 'st'); fechar(MTW, 'mt');
     await passo('Video: extract the sound', async () => {
       pular(video, 'video');
       const a = aberturas.length, r = await (chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 10, som: true, soSom: true, altura: 0 }, (d) => d.tipo !== 'progresso'));
@@ -205,6 +209,12 @@
       await Promise.all(Array.from({ length: juntos }, (_, slot) => fila(slot)));
     }
     const nucleos = Math.max(1, Math.min(4, nav.hardwareConcurrency || 1)), tempos = {};
+    // open the 4 export workers first, outside the timing (v6: reopen pauses were inside the times)
+    if (video) await passo('Cores: open 4 export workers (not timed in the next steps)', async () => {
+      const a = aberturas.length;
+      for (let slot = 0; slot < 4; slot++) await chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 0.5, som: false, soSom: false, altura: 0 }, (d) => d.tipo !== 'progresso', slot);
+      return nota(a);
+    });
     for (const n of [1, 2, 4]) {
       if (n > 1 && n > nucleos) continue;
       await passo('Cores: 4 video exports (5 s to 720p), ' + n + ' at a time', async () => {
@@ -248,7 +258,7 @@
   if (ant && !ant.fim && ant.passo) {
     $('caiu').hidden = false;
     $('caiu').textContent = 'The last run stopped at: "' + ant.passo + '" (the tab was closed, probably out of memory).';
-    $('saida').value = 'HUB-CHECK v6 · TAB CLOSED during: ' + ant.passo + ' · ' + navigator.userAgent;
+    $('saida').value = 'HUB-CHECK v7 · TAB CLOSED during: ' + ant.passo + ' · ' + navigator.userAgent;
     $('copiar').disabled = false;
   }
 })();
