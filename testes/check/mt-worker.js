@@ -1,0 +1,24 @@
+// Hub check (HUB-CHECK v4): owner's hypothesis of 2026-12-14 - keep reading the video in place, in slices (WORKERFS,
+// no copy in memory), but encode with all cores (multithread ffmpeg.wasm, "-threads N"). The old Edit video MT mode
+// copied the whole file into memory instead. Test only; Edit video stays single-thread until the numbers say otherwise.
+// Request {arquivo: File, t (seconds), altura, threads} -> {ret, blob, ms} or {erro}.
+const PASTA = "../../apps/video/cortar/ffmpeg-core-mt/";
+const contar = (e) => postMessage({ erro: "worker: " + String((e && (e.message || (e.reason && e.reason.message) || e.reason)) || e) });
+self.addEventListener("error", contar);
+self.addEventListener("unhandledrejection", contar);
+onmessage = async ({ data: d }) => {
+  try {
+    const { default: criar } = await import(PASTA + "ffmpeg-core.js");
+    const u = (f) => new URL(PASTA + f, import.meta.url).href;
+    const c = await criar({ mainScriptUrlOrBlob: u("ffmpeg-core.js") + "#" + btoa(JSON.stringify({ wasmURL: u("ffmpeg-core.wasm"), workerURL: u("ffmpeg-core.worker.js") })) });
+    c.FS.mkdir("/in");
+    c.FS.mount(c.FS.filesystems.WORKERFS, { files: [d.arquivo] }, "/in");
+    const t0 = performance.now();
+    const ret = c.exec("-hide_banner", "-ss", "0", "-i", "/in/" + d.arquivo.name, "-t", String(d.t),
+      "-vf", "scale=-2:" + d.altura, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
+      "-c:a", "aac", "-b:a", "128k", "-threads", String(d.threads), "-movflags", "+faststart", "-y", "/o.mp4");
+    let dados = new Uint8Array(0);
+    try { dados = c.FS.readFile("/o.mp4"); } catch (_) {}
+    postMessage({ ret, blob: new Blob([dados], { type: "video/mp4" }), ms: Math.round(performance.now() - t0) });
+  } catch (e) { contar(e); }
+};

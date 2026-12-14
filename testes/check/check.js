@@ -66,7 +66,7 @@
     R.length = 0;
     corrida = { inicio: Date.now(), passo: '', fim: false }; salvar(corrida);
     const nav = navigator, est = nav.storage && nav.storage.estimate ? await nav.storage.estimate().catch(() => ({})) : {};
-    R.push('HUB-CHECK v3 · ' + new Date().toISOString().slice(0, 16));
+    R.push('HUB-CHECK v4 · ' + new Date().toISOString().slice(0, 16));
     R.push('device: ' + nav.userAgent);
     R.push('cores ' + (nav.hardwareConcurrency || '?') + ' · isolated ' + self.crossOriginIsolated + ' · storage free ' + (est.quota ? mb(est.quota - (est.usage || 0)) : '?'));
     let foto, fotoJpg, som, video;
@@ -120,6 +120,22 @@
       const a = repetidos.length, r = await deNovo(() => chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 10, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso'));
       return [mb(r.blob.size), nota(a)].filter(Boolean).join(' · ');
     });
+    // HUB-CHECK v4: same export with all cores, still reading the file in place (multithread build, test only)
+    let umNucleo = 0;
+    await passo('Edit video, 1 core again (to compare): export 10 s to 720p', async () => {
+      const t0 = performance.now();
+      await deNovo(() => chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 10, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso'));
+      umNucleo = performance.now() - t0;
+    });
+    for (const th of [2, 4]) {
+      if (th > (nav.hardwareConcurrency || 1)) continue;
+      await passo('Edit video, ' + th + ' cores (multithread, file read in place): export 10 s to 720p', async () => {
+        const t0 = performance.now();
+        const r = await chamar('mt-worker.js?v=1', { arquivo: video, t: 10, altura: 720, threads: th }, () => true);
+        if (r.ret !== 0 || !r.blob.size) throw new Error('ffmpeg ' + r.ret);
+        return mb(r.blob.size) + (umNucleo ? ' · ' + (umNucleo / (performance.now() - t0)).toFixed(2) + 'x vs 1 core' : '');
+      });
+    }
     await passo('Video: extract the sound', async () => {
       const a = repetidos.length, r = await deNovo(() => chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 10, som: true, soSom: true, altura: 0 }, (d) => d.tipo !== 'progresso'));
       return [mb(r.blob.size), nota(a)].filter(Boolean).join(' · ');
@@ -195,7 +211,7 @@
   if (ant && !ant.fim && ant.passo) {
     $('caiu').hidden = false;
     $('caiu').textContent = 'The last run stopped at: "' + ant.passo + '" (the tab was closed, probably out of memory).';
-    $('saida').value = 'HUB-CHECK v3 · TAB CLOSED during: ' + ant.passo + ' · ' + navigator.userAgent;
+    $('saida').value = 'HUB-CHECK v4 · TAB CLOSED during: ' + ant.passo + ' · ' + navigator.userAgent;
     $('copiar').disabled = false;
   }
 })();
