@@ -1,13 +1,14 @@
 name: MEM-WEBKIT peak memory of the heavy Hub jobs
 # Peak page memory (WebKit, Playwright) of: Photos save of a 12 MP JPEG, Recorder transcription of 1 h of audio
 # (reading + decoding, up to the start of transcription), Edit video export of ~500 MB 1080p to 720p (single-thread).
+# Also runs the device check page testes/check/ (all steps and the cores test).
 # Test: tools/testes/mem-webkit.mjs (ends with === SUMMARY ===). Smaller is better.
 on:
   pull_request:
-    paths: ['tools/testes/mem-webkit.mjs', '.github/workflows/mem-webkit.yml', 'apps/foto/**', 'apps/gravador/**', 'apps/video/cortar/*.js']
+    paths: ['tools/testes/mem-webkit.mjs', '.github/workflows/mem-webkit.yml', 'apps/foto/**', 'apps/gravador/**', 'apps/video/cortar/*.js', 'testes/check/**']
   workflow_dispatch:
     inputs:
-      cases: { description: 'foto,audio,video', default: 'foto,audio,video' }
+      cases: { description: 'foto,audio,video,check', default: 'foto,audio,video,check' }
 permissions:
   contents: read
 jobs:
@@ -20,6 +21,9 @@ jobs:
         browser: [webkit, chromium]
     steps:
       - uses: actions/checkout@v5
+      - name: InkShell's InkTools next to the site (as /InkShell/ on the real site), for the check page
+        uses: actions/checkout@v5
+        with: { repository: InkDOSHub/InkShell, path: InkShell, sparse-checkout: inktools, sparse-checkout-cone-mode: true }
       - uses: actions/setup-node@v5
         with: { node-version: 24 }
       - name: Playwright 1.65.1 (${{ matrix.browser }})
@@ -38,7 +42,7 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
           MEDIA: /tmp/media
-          CASES: ${{ inputs.cases || 'foto,audio,video' }}
+          CASES: ${{ inputs.cases || 'foto,audio,video,check' }}
         run: set -o pipefail; timeout 1900 node tools/testes/mem-webkit.mjs 2>&1 | tee mem.log
       - name: Summary
         if: always()

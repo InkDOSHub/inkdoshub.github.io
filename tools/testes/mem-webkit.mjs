@@ -1,6 +1,7 @@
 // MEM-WEBKIT: peak memory of the Hub apps on WebKit (Playwright), for the three heaviest jobs found by reading the code:
 //   foto  - Photos: open a 12 MP JPEG in the editor and "Save copy"
 //   audio - Recorder: transcribe 1 h of audio, measured up to the start of transcription (reading + decoding the sound)
+//   check - the device check page testes/check/ (needs InkShell/inktools/ next to the site for its InkTools steps)
 //   video - Edit video: export a ~500 MB 1080p video to 720p (single-thread ffmpeg.wasm, reads the file in place)
 // The site is served locally with the same isolation headers as the real one (COOP/COEP), so the page is crossOriginIsolated.
 // Memory = PSS of the WebKit web content processes (/proc/<pid>/smaps_rollup), sampled every 300 ms. Smaller is better.
@@ -124,8 +125,21 @@ async function caseVideo(arq = 'video500.mp4') {
   R.push(['video', `Edit video: export ${mb(arq)} MB 1080p to 720p (single-thread)`, m]);
 }
 
+// check - the device check page (testes/check/, all steps incl. the cores test); its own result lines are printed
+async function caseCheck() {
+  const page = await fresh('testes/check/');
+  const m = await measure(async () => {
+    await page.click('#ir');
+    await page.waitForFunction(() => /RESULT/.test(document.getElementById('saida').value), null, { timeout: 1500000 });
+    return await page.$eval('#saida', (e) => e.value);
+  });
+  for (const l of String(m.v || '').split('\n')) say('  check| ' + l);
+  if (m.v && !/RESULT OK/.test(m.v)) m.err = new Error((m.v.match(/^FAIL.*$/m) || ['check page FAIL'])[0]);
+  R.push(['check', 'Hub check page (all steps, cores test)', m]);
+}
+
 // VIDEOS=a.mp4,b.mp4: one export per file (break-even of single vs multithread by size)
-const RUN = { foto: caseFoto, audio: caseAudio, video: caseVideo };
+const RUN = { foto: caseFoto, audio: caseAudio, video: caseVideo, check: caseCheck };
 const JOBS = CASES.flatMap((c) => c === 'video' && process.env.VIDEOS ? process.env.VIDEOS.split(',').map((v) => [c, v]) : [[c]]);
 for (const [c, arg] of JOBS) {
   say('== ' + c + (arg ? ' ' + arg : ''));

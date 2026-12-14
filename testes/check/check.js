@@ -42,10 +42,20 @@
     return new Promise((ok, erro) => {
       const w = new Worker(url, { type: 'module' });
       w.onmessage = (e) => { if (fim(e.data)) { w.terminate(); e.data.erro ? erro(new Error(e.data.erro)) : e.data.tipo === 'erro' ? erro(new Error(e.data.texto)) : ok(e.data); } };
-      w.onerror = (e) => { w.terminate(); erro(new Error(e.message || 'worker error')); };
+      w.onerror = (e) => { w.terminate(); erro(new Error(e.message || ('worker stopped with no message' + (e.filename ? ' at ' + e.filename.split('/').pop() + ':' + e.lineno : '')))); };
       w.postMessage(msg);
     });
   }
+  // a failed export is tried once more after 2 s: the result says how many needed it and the first error text
+  const repetidos = [];
+  async function deNovo(fn) {
+    try { return await fn(); } catch (e) {
+      repetidos.push(String(e.message || e).slice(0, 100));
+      await new Promise((ok) => setTimeout(ok, 2000));
+      return fn();
+    }
+  }
+  const nota = (antes) => repetidos.length > antes ? (repetidos.length - antes) + ' retried (' + repetidos[antes] + ')' : '';
   const gerar = (args, out) => chamar('gerar-worker.js?v=1', { args, out }, () => true).then((r) => {
     if (r.ret !== 0 || !r.blob.size) throw new Error('ffmpeg ' + r.ret);
     return r.blob;
@@ -56,7 +66,7 @@
     R.length = 0;
     corrida = { inicio: Date.now(), passo: '', fim: false }; salvar(corrida);
     const nav = navigator, est = nav.storage && nav.storage.estimate ? await nav.storage.estimate().catch(() => ({})) : {};
-    R.push('HUB-CHECK v2 · ' + new Date().toISOString().slice(0, 16));
+    R.push('HUB-CHECK v3 · ' + new Date().toISOString().slice(0, 16));
     R.push('device: ' + nav.userAgent);
     R.push('cores ' + (nav.hardwareConcurrency || '?') + ' · isolated ' + self.crossOriginIsolated + ' · storage free ' + (est.quota ? mb(est.quota - (est.usage || 0)) : '?'));
     let foto, fotoJpg, som, video;
@@ -107,12 +117,12 @@
       return mb(video.size);
     });
     await passo('Edit video: export 10 s to 720p (single-thread, reads the file in place)', async () => {
-      const r = await chamar('../../apps/video/cortar/cortar-worker.js?v=6', { arquivo: video, ini: 0, fim: 10, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso');
-      return mb(r.blob.size);
+      const a = repetidos.length, r = await deNovo(() => chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 10, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso'));
+      return [mb(r.blob.size), nota(a)].filter(Boolean).join(' · ');
     });
     await passo('Video: extract the sound', async () => {
-      const r = await chamar('../../apps/video/cortar/cortar-worker.js?v=6', { arquivo: video, ini: 0, fim: 10, som: true, soSom: true, altura: 0 }, (d) => d.tipo !== 'progresso');
-      return mb(r.blob.size);
+      const a = repetidos.length, r = await deNovo(() => chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 10, som: true, soSom: true, altura: 0 }, (d) => d.tipo !== 'progresso'));
+      return [mb(r.blob.size), nota(a)].filter(Boolean).join(' · ');
     });
     const IT = window.InkTools;
     await passo('InkTools: ImageMagick, photo to 50% + to PDF', async () => {
@@ -138,7 +148,7 @@
     });
     // CORES: the same jobs one at a time, then several at the same time. Each job has its own single-thread worker
     // that reads the file in place and is ended right after (memory back), like the terminal does with its programs.
-    const cortar = () => chamar('../../apps/video/cortar/cortar-worker.js?v=6', { arquivo: video, ini: 0, fim: 5, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso');
+    const cortar = () => deNovo(() => chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 5, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso'));
     async function lote(juntos, jobs) { // runs the jobs, at most `juntos` at the same time
       let i = 0;
       const fila = async () => { while (i < jobs.length) { const j = jobs[i++]; await j(); } };
@@ -148,24 +158,25 @@
     for (const n of [1, 2, 4]) {
       if (n > 1 && n > nucleos) continue;
       await passo('Cores: 4 video exports (5 s to 720p), ' + n + ' at a time', async () => {
-        const t0 = performance.now();
+        const t0 = performance.now(), a = repetidos.length;
         await lote(n, [cortar, cortar, cortar, cortar]);
         tempos[n] = performance.now() - t0;
-        return n > 1 && tempos[1] ? (tempos[1] / tempos[n]).toFixed(2) + 'x vs 1 at a time' : '';
+        return [n > 1 && tempos[1] ? (tempos[1] / tempos[n]).toFixed(2) + 'x vs 1 at a time' : '', nota(a)].filter(Boolean).join(' · ');
       });
     }
     const mix = [cortar,
       () => chamar('../../apps/gravador/som-worker.js?v=1', { arquivo: som, ini: 0, dur: 600 }, () => true),
       () => IT ? IT.run('7zz', ['a', '-tzip', 't.zip', 'video.mp4', 'som.m4a'], { files: { 'video.mp4': video, 'som.m4a': som } }) : Promise.reject(new Error('no InkTools'))];
     let soma = 0;
-    await passo('Mixed jobs one at a time (export + sound piece + zip)', async () => { const t0 = performance.now(); await lote(1, mix); soma = performance.now() - t0; });
+    await passo('Mixed jobs one at a time (export + sound piece + zip)', async () => { const t0 = performance.now(), a = repetidos.length; await lote(1, mix); soma = performance.now() - t0; return nota(a); });
     if (nucleos > 1) await passo('Mixed jobs at the same time, one core each', async () => {
-      const t0 = performance.now(); await lote(3, mix);
-      return soma ? (soma / (performance.now() - t0)).toFixed(2) + 'x vs one at a time' : '';
+      const t0 = performance.now(), a = repetidos.length; await lote(3, mix);
+      return [soma ? (soma / (performance.now() - t0)).toFixed(2) + 'x vs one at a time' : '', nota(a)].filter(Boolean).join(' · ');
     });
     if (IT && IT.clear) IT.clear();
 
     const total = (Date.now() - corrida.inicio) / 1000;
+    if (repetidos.length) R.push('exports retried: ' + repetidos.length + ' · errors: ' + [...new Set(repetidos)].join(' | '));
     R.push('RESULT ' + (R.some((l) => l.startsWith('FAIL')) ? 'FAIL' : 'OK') + ' · ' + total.toFixed(0) + ' s in all (time: smaller is better)');
     corrida.fim = true; salvar(corrida);
     $('saida').value = R.join('\n');
@@ -184,7 +195,7 @@
   if (ant && !ant.fim && ant.passo) {
     $('caiu').hidden = false;
     $('caiu').textContent = 'The last run stopped at: "' + ant.passo + '" (the tab was closed, probably out of memory).';
-    $('saida').value = 'HUB-CHECK v2 · TAB CLOSED during: ' + ant.passo + ' · ' + navigator.userAgent;
+    $('saida').value = 'HUB-CHECK v3 · TAB CLOSED during: ' + ant.passo + ' · ' + navigator.userAgent;
     $('copiar').disabled = false;
   }
 })();
