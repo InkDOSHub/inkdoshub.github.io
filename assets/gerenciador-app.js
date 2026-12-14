@@ -9,7 +9,6 @@
 
   var APPS = [
     { id: "terminal", nome: "Linux terminal", url: "InkShell/" },
-    { id: "wine", nome: "InkSoC", url: "apps/inksoc/" },
     { id: "inktools", nome: "InkTools", url: "apps/inktools/" },
     { id: "zip", nome: "Zip", url: "apps/inktools/?op=extract" },
     { id: "foto", nome: "Photos", url: "apps/foto/" },

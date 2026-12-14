@@ -21,7 +21,7 @@
   var LEVE = 1e6; // groups smaller than this always go along with the home screen
   var t = function (s, p) { return window.InkIdioma ? InkIdioma.t(s, p) : s.replace(/\{(\w+)\}/g, function (m, k) { return p && k in p ? p[k] : m; }); };
   var btn = document.getElementById("btn-offline");
-  // In the Windows app (windows/hub) apps live on the PC disk, checked by SHA-256: inkHubNativo does the work.
+  // inkHubNativo was the Windows app (closed 2026-12-14); on the web it is always undefined.
   var N = window.inkHubNativo || null;
   if (!btn || (!N && (!("caches" in window) || !("serviceWorker" in navigator)))) { if (btn) btn.closest(".menu-offline").hidden = true; return; }
   var info = btn.querySelector("small");
