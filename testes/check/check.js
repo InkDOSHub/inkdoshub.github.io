@@ -32,20 +32,27 @@
       li.querySelector('.v').textContent = seg(ms) + (info ? ' · ' + info : '');
       R.push('OK   ' + nome + ': ' + seg(ms) + (info ? ' · ' + info : ''));
     } catch (e) {
-      li.className = 'fail'; li.querySelector('.s').textContent = '✗';
-      const msg = String((e && e.message) || e).slice(0, 160);
+      const pula = e && e.pular;
+      li.className = pula ? 'run' : 'fail'; li.querySelector('.s').textContent = pula ? '–' : '✗';
+      const msg = String((e && e.message) || e).slice(0, 200);
       li.querySelector('.v').textContent = msg;
-      R.push('FAIL ' + nome + ': ' + msg);
+      R.push((pula ? 'SKIP ' : 'FAIL ') + nome + ': ' + msg);
     }
   }
   function chamar(url, msg, fim) { // one request to a module worker; ends it afterwards
     return new Promise((ok, erro) => {
-      const w = new Worker(url, { type: 'module' });
-      w.onmessage = (e) => { if (fim(e.data)) { w.terminate(); e.data.erro ? erro(new Error(e.data.erro)) : e.data.tipo === 'erro' ? erro(new Error(e.data.texto)) : ok(e.data); } };
-      w.onerror = (e) => { w.terminate(); erro(new Error(e.message || ('worker stopped with no message' + (e.filename ? ' at ' + e.filename.split('/').pop() + ':' + e.lineno : '')))); };
+      const w = new Worker(url, { type: 'module' }), t0 = performance.now();
+      let fase = 'loading the worker';
+      const onde = () => ' (phase: ' + fase + ', after ' + seg(performance.now() - t0) + ')';
+      w.onmessage = (e) => {
+        if (e.data && e.data.tipo === 'fase') { fase = e.data.fase; return; }
+        if (e.data && e.data.tipo === 'progresso') fase = 'working';
+        if (fim(e.data)) { w.terminate(); e.data.erro ? erro(new Error(e.data.erro + onde())) : e.data.tipo === 'erro' ? erro(new Error(e.data.texto + onde())) : ok(e.data); } };
+      w.onerror = (e) => { w.terminate(); erro(new Error((e.message || ('worker stopped with no message' + (e.filename ? ' at ' + e.filename.split('/').pop() + ':' + e.lineno : ''))) + onde())); };
       w.postMessage(msg);
     });
   }
+  const pular = (o, nome) => { if (!o) throw Object.assign(new Error('skipped: no ' + nome + ' (an earlier step failed)'), { pular: true }); };
   // a failed export is tried once more after 2 s: the result says how many needed it and the first error text
   const repetidos = [];
   async function deNovo(fn) {
@@ -56,7 +63,7 @@
     }
   }
   const nota = (antes) => repetidos.length > antes ? (repetidos.length - antes) + ' retried (' + repetidos[antes] + ')' : '';
-  const gerar = (args, out) => chamar('gerar-worker.js?v=1', { args, out }, () => true).then((r) => {
+  const gerar = (args, out) => chamar('gerar-worker.js?v=2', { args, out }, () => true).then((r) => {
     if (r.ret !== 0 || !r.blob.size) throw new Error('ffmpeg ' + r.ret);
     return r.blob;
   });
@@ -66,7 +73,7 @@
     R.length = 0;
     corrida = { inicio: Date.now(), passo: '', fim: false }; salvar(corrida);
     const nav = navigator, est = nav.storage && nav.storage.estimate ? await nav.storage.estimate().catch(() => ({})) : {};
-    R.push('HUB-CHECK v4 · ' + new Date().toISOString().slice(0, 16));
+    R.push('HUB-CHECK v5 · ' + new Date().toISOString().slice(0, 16));
     R.push('device: ' + nav.userAgent);
     R.push('cores ' + (nav.hardwareConcurrency || '?') + ' · isolated ' + self.crossOriginIsolated + ' · storage free ' + (est.quota ? mb(est.quota - (est.usage || 0)) : '?'));
     let foto, fotoJpg, som, video;
@@ -93,11 +100,34 @@
       c.width = c.height = 1;
       return mb(b.size);
     });
+    // iPhone runs (v2-v4): ffmpeg workers died with no message. Is it opening ffmpeg many times in a row?
+    await passo('ffmpeg: open 6 times in a row (new worker each time)', async () => {
+      for (let i = 1; i <= 6; i++) {
+        try { await chamar('gerar-worker.js?v=2', { args: ['-hide_banner', '-version'], out: '' }, () => true); }
+        catch (e) { throw new Error('opening ' + i + ' of 6: ' + e.message); }
+      }
+      return '6 of 6';
+    });
+    await passo('ffmpeg: 6 small jobs in one worker (opened once)', async () => {
+      const w = new Worker('gerar-worker.js?v=2', { type: 'module' });
+      try {
+        for (let i = 1; i <= 6; i++) {
+          const r = await new Promise((ok, erro) => {
+            w.onmessage = (e) => { if (e.data.tipo !== 'fase') e.data.erro ? erro(new Error(e.data.erro)) : ok(e.data); };
+            w.onerror = (e) => erro(new Error(e.message || 'worker stopped with no message'));
+            w.postMessage({ args: ['-hide_banner', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30', '-t', '2', '-c:v', 'libx264', '-preset', 'ultrafast', '-y', '/s.mp4'], out: '/s.mp4' });
+          }).catch((e) => { throw new Error('job ' + i + ' of 6: ' + e.message); });
+          if (r.ret) throw new Error('job ' + i + ': ffmpeg ' + r.ret);
+        }
+      } finally { w.terminate(); }
+      return '6 of 6';
+    });
     await passo('Make 20 min of sound (AAC, ffmpeg on this device)', async () => {
       som = new File([await gerar(['-hide_banner', '-f', 'lavfi', '-i', 'sine=f=440:d=1200', '-c:a', 'aac', '-b:a', '48k', '-y', '/a.m4a'], '/a.m4a')], 'som.m4a', { type: 'audio/mp4' });
       return mb(som.size);
     });
     await passo('Transcription: read the sound in 10-min pieces (16 kHz)', async () => {
+      pular(som, 'sound');
       const w = new Worker('../../apps/gravador/som-worker.js?v=1', { type: 'module' });
       let total = 0, n = 0;
       try {
@@ -117,12 +147,14 @@
       return mb(video.size);
     });
     await passo('Edit video: export 10 s to 720p (single-thread, reads the file in place)', async () => {
+      pular(video, 'video');
       const a = repetidos.length, r = await deNovo(() => chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 10, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso'));
       return [mb(r.blob.size), nota(a)].filter(Boolean).join(' · ');
     });
-    // HUB-CHECK v4: same export with all cores, still reading the file in place (multithread build, test only)
+    // HUB-CHECK v5: same export with all cores, still reading the file in place (multithread build, test only)
     let umNucleo = 0;
     await passo('Edit video, 1 core again (to compare): export 10 s to 720p', async () => {
+      pular(video, 'video');
       const t0 = performance.now();
       await deNovo(() => chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 10, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso'));
       umNucleo = performance.now() - t0;
@@ -130,13 +162,15 @@
     for (const th of [2, 4]) {
       if (th > (nav.hardwareConcurrency || 1)) continue;
       await passo('Edit video, ' + th + ' cores (multithread, file read in place): export 10 s to 720p', async () => {
+      pular(video, 'video');
         const t0 = performance.now();
-        const r = await chamar('mt-worker.js?v=1', { arquivo: video, t: 10, altura: 720, threads: th }, () => true);
+        const r = await chamar('mt-worker.js?v=2', { arquivo: video, t: 10, altura: 720, threads: th }, () => true);
         if (r.ret !== 0 || !r.blob.size) throw new Error('ffmpeg ' + r.ret);
         return mb(r.blob.size) + (umNucleo ? ' · ' + (umNucleo / (performance.now() - t0)).toFixed(2) + 'x vs 1 core' : '');
       });
     }
     await passo('Video: extract the sound', async () => {
+      pular(video, 'video');
       const a = repetidos.length, r = await deNovo(() => chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 10, som: true, soSom: true, altura: 0 }, (d) => d.tipo !== 'progresso'));
       return [mb(r.blob.size), nota(a)].filter(Boolean).join(' · ');
     });
@@ -157,6 +191,7 @@
       return mb(r.files['m.pdf'].size);
     });
     await passo('InkTools: 7-Zip, zip the photo, sound and video', async () => {
+      pular(video, 'video'); pular(som, 'sound');
       if (!IT) throw new Error('inktools.js did not load');
       const r = await IT.run('7zz', ['a', '-tzip', 't.zip', 'foto.jpg', 'som.m4a', 'video.mp4'], { files: { 'foto.jpg': foto, 'som.m4a': som, 'video.mp4': video } });
       if (r.code) throw new Error(r.stderr.slice(0, 120));
@@ -174,6 +209,7 @@
     for (const n of [1, 2, 4]) {
       if (n > 1 && n > nucleos) continue;
       await passo('Cores: 4 video exports (5 s to 720p), ' + n + ' at a time', async () => {
+        pular(video, 'video');
         const t0 = performance.now(), a = repetidos.length;
         await lote(n, [cortar, cortar, cortar, cortar]);
         tempos[n] = performance.now() - t0;
@@ -184,8 +220,9 @@
       () => chamar('../../apps/gravador/som-worker.js?v=1', { arquivo: som, ini: 0, dur: 600 }, () => true),
       () => IT ? IT.run('7zz', ['a', '-tzip', 't.zip', 'video.mp4', 'som.m4a'], { files: { 'video.mp4': video, 'som.m4a': som } }) : Promise.reject(new Error('no InkTools'))];
     let soma = 0;
-    await passo('Mixed jobs one at a time (export + sound piece + zip)', async () => { const t0 = performance.now(), a = repetidos.length; await lote(1, mix); soma = performance.now() - t0; return nota(a); });
+    await passo('Mixed jobs one at a time (export + sound piece + zip)', async () => { pular(video, 'video'); pular(som, 'sound'); const t0 = performance.now(), a = repetidos.length; await lote(1, mix); soma = performance.now() - t0; return nota(a); });
     if (nucleos > 1) await passo('Mixed jobs at the same time, one core each', async () => {
+      pular(video, 'video'); pular(som, 'sound');
       const t0 = performance.now(), a = repetidos.length; await lote(3, mix);
       return [soma ? (soma / (performance.now() - t0)).toFixed(2) + 'x vs one at a time' : '', nota(a)].filter(Boolean).join(' · ');
     });
@@ -211,7 +248,7 @@
   if (ant && !ant.fim && ant.passo) {
     $('caiu').hidden = false;
     $('caiu').textContent = 'The last run stopped at: "' + ant.passo + '" (the tab was closed, probably out of memory).';
-    $('saida').value = 'HUB-CHECK v4 · TAB CLOSED during: ' + ant.passo + ' · ' + navigator.userAgent;
+    $('saida').value = 'HUB-CHECK v5 · TAB CLOSED during: ' + ant.passo + ' · ' + navigator.userAgent;
     $('copiar').disabled = false;
   }
 })();
