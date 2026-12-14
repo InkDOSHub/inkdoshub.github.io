@@ -1,7 +1,7 @@
 // Offline transcription (AI): whisper.cpp compiled to WebAssembly (apps/gravador/whisper/, built by
 // .github/workflows/whisper.yml). The model (quantized tiny or base) is downloaded once from Hugging
-// Face and kept in the browser cache. Audio is decoded to 16 kHz mono and processed in 10-minute
-// parts so memory stays low on the iPad. Needs cross-origin isolation (threads).
+// Face and kept in the browser cache. Audio is read with ffmpeg (som-worker.js) one 10-minute piece at a time, as 16 kHz mono,
+// so memory stays low on the iPad (MEM-AUDIO). Needs cross-origin isolation (threads).
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
@@ -133,7 +133,7 @@
       deslocamento = ini / 16000;
       durParte = audio.length / 16000;
       fimParte = ok;
-      var threads = Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2));
+      var threads = 1; // owner 2026-12-14: one core per job by default (the build still needs isolation)
       var r = M.full_default(instancia, audio, $("tr-idioma").value, threads, false);
       if (r !== 0) { fimParte = null; erro(new Error(t("Transcription failed ({code}).", { code: r }))); }
     });
@@ -145,6 +145,55 @@
     caixa.value = segmentos.map(function (s) { return s.txt; }).join("\n");
     caixa.scrollTop = caixa.scrollHeight;
     $("tr-acoes").hidden = !segmentos.length;
+  }
+
+  // length of the file in seconds for the progress bar (0 = unknown: recordings from MediaRecorder often have none)
+  function duracaoDe(arquivo) {
+    return new Promise(function (ok) {
+      var a = document.createElement("audio"), u = URL.createObjectURL(arquivo), feito = false;
+      var fim = function (d) { if (feito) return; feito = true; a.removeAttribute("src"); a.load(); URL.revokeObjectURL(u); ok(isFinite(d) && d > 0 ? d : 0); };
+      a.preload = "metadata"; a.onloadedmetadata = function () { fim(a.duration); }; a.onerror = function () { fim(0); };
+      setTimeout(function () { fim(0); }, 5000);
+      a.src = u;
+    });
+  }
+  // MEM-AUDIO: reads and transcribes one 10-minute piece at a time, so memory stays at about one piece (~38 MB of
+  // 16 kHz sound) instead of the whole file. Rejects before the first piece is transcribed if ffmpeg cannot read the
+  // file (the caller then decodes it whole, as before).
+  function porPartes(M, arquivo, t0) {
+    var w = new Worker("som-worker.js?v=1", { type: "module" }), seg = PARTE / 16000;
+    function ler(ini) {
+      return new Promise(function (ok, erro) {
+        w.onmessage = function (e) { if (e.data.erro) erro(new Error(e.data.erro)); else ok(e.data.pcm); };
+        w.onerror = function (e) { erro(new Error(e.message || "som-worker")); };
+        w.postMessage({ arquivo: arquivo, ini: ini, dur: seg });
+      });
+    }
+    var comecou = false;
+    return duracaoDe(arquivo).then(function (total) {
+      var n = 0;
+      function proxima(pcm) {
+        if (!pcm.length) return Promise.resolve();
+        var ini = n * PARTE;
+        progresso = function (p) {
+          var feito = ini / 16000 + p * pcm.length / 16000, s = Math.round((Date.now() - t0) / 1000);
+          if (total) { barra(feito / total); estado(t("Transcribing · {percent}% · {seconds} s", { percent: Math.min(100, Math.round(feito / total * 100)), seconds: s })); }
+          else estado(t("Transcribing · {percent}% · {seconds} s", { percent: "…", seconds: s }));
+        };
+        progresso(0);
+        comecou = true;
+        return rodarParte(M, pcm, ini).then(function () {
+          n++;
+          // no length test: a piece can come a few samples short (Opus in WebM), so read until a piece is empty
+          pcm = null;
+          return ler(n * seg).then(proxima);
+        });
+      }
+      return ler(0).then(function (pcm) {
+        if (!pcm.length) throw new Error("ffmpeg read no sound");
+        return proxima(pcm);
+      });
+    }).then(function (r) { w.terminate(); return r; }, function (e) { w.terminate(); if (comecou) e.comecou = true; throw e; });
   }
 
   function transcrever(arquivo) {
@@ -160,8 +209,10 @@
       return prepararModelo(M, $("tr-modelo").value);
     }).then(function () {
       barra(0); estado(t("Reading the sound…"));
-      return decodificar(arquivo);
+      // MEM-AUDIO: one 10-minute piece at a time (ffmpeg in som-worker.js); the whole-file decode stays as the fallback
+      return porPartes(M, arquivo, t0).then(function () { return null; }, function (e) { if (e.comecou) throw e; return decodificar(arquivo); });
     }).then(function (a) {
+      if (!a) return;
       audio = a;
       var total = audio.length, ini = 0;
       function proxima() {

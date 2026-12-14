@@ -121,7 +121,7 @@ $("arquivo-som").onchange = async (e) => {
   video.pause();
   painel(t("Extract sound"), t("Preparing (sound only)…"), 0, [{ texto: t("Cancel"), acao: cancelar }]);
   const dur = await duracaoDe(arquivo), t0 = Date.now();
-  worker = new Worker("cortar/cortar-worker.js?v=3", { type: "module" });
+  worker = new Worker("cortar/cortar-worker.js?v=6", { type: "module" });
   worker.onmessage = (ev) => {
     const d = ev.data;
     if (d.tipo === "progresso") {
