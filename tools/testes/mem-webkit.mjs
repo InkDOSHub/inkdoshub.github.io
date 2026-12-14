@@ -30,8 +30,9 @@ const server = http.createServer((req, res) => {
   if (!fs.existsSync(f) && fs.existsSync(f + '.html')) f += '.html';
   fs.readFile(f, (err, data) => {
     if (err) { res.writeHead(404); return res.end('not found'); }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cross-Origin-Opener-Policy': 'same-origin',
-      'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'cross-origin', 'Cache-Control': 'no-store' });
+    // NOCOI=1: no isolation headers (like XeOS or a plain host): the video export then uses the single-thread ffmpeg
+    const iso = process.env.NOCOI ? {} : { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', ...iso, 'Cross-Origin-Resource-Policy': 'cross-origin', 'Cache-Control': 'no-store' });
     res.end(data);
   });
 });
