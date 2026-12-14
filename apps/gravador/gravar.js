@@ -234,27 +234,15 @@
     function comecar(dur) {
       if (feito) return; feito = true;
       URL.revokeObjectURL(u);
-      var w = new Worker(new URL("../video/cortar/cortar-worker.js?v=7", ESTE), { type: "module" });
-      w.onerror = function () {
-        w.terminate(); $("escolher-tela").disabled = false;
-        est.classList.add("aviso"); est.textContent = t("This video has no sound, or its sound could not be read.");
-      };
-      w.onmessage = function (ev) {
-        var d = ev.data;
-        if (d.tipo === "progresso") {
-          if (dur) $("nivel-tela").style.width = Math.round(d.parte * 100) + "%";
-          est.textContent = t("Extracting the sound · {percent}% · {seconds} s", { percent: Math.round(d.parte * 100), seconds: Math.round((Date.now() - t0) / 1000) });
-        }
-        if (d.tipo === "erro") {
-          w.terminate(); $("escolher-tela").disabled = false;
-          est.classList.add("aviso");
-          est.textContent = d.codigo === "semaudio" ? t("This video has no sound, or its sound could not be read.") : d.texto;
-        }
-        if (d.tipo === "pronto") {
-          w.terminate(); pronto(d.blob);
-        }
-      };
-      w.postMessage({ arquivo: arquivo, ini: 0, fim: dur || 360000, som: true, soSom: true, altura: 0 });
+      // one ffmpeg worker for the page, reused (../video/cortar/ffmpeg-tarefa.js)
+      inkFfmpeg.rodar({ arquivo: arquivo, ini: 0, fim: dur || 360000, som: true, soSom: true, altura: 0 }, function (parte) {
+        if (dur) $("nivel-tela").style.width = Math.round(parte * 100) + "%";
+        est.textContent = t("Extracting the sound · {percent}% · {seconds} s", { percent: Math.round(parte * 100), seconds: Math.round((Date.now() - t0) / 1000) });
+      }).then(function (d) { pronto(d.blob); }, function (e) {
+        $("escolher-tela").disabled = false;
+        est.classList.add("aviso");
+        est.textContent = e.codigo === "semaudio" || !e.message ? t("This video has no sound, or its sound could not be read.") : e.message;
+      });
     }
     v.preload = "metadata"; v.muted = true;
     v.onloadedmetadata = function () { comecar(isFinite(v.duration) ? v.duration : 0); };

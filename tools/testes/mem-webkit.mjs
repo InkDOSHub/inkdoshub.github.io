@@ -122,7 +122,7 @@ async function caseVideo(arq = 'video500.mp4') {
     return await page.evaluate(() => document.getElementById('p-titulo').textContent + ' · ' + document.getElementById('p-texto').textContent);
   });
   if (m.v && !/Done/.test(m.v)) m.err = new Error(m.v);
-  R.push(['video', `Edit video: export ${mb(arq)} MB 1080p to 720p (single-thread)`, m]);
+  R.push(['video', `Edit video: export ${mb(arq)} MB 1080p to 720p (Edit video as shipped: 2 threads where isolated)`, m]);
 }
 
 // videomt - the same 1080p video to 720p with all cores (multithread build, file still read in place; check page worker)

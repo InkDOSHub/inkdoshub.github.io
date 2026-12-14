@@ -128,28 +128,22 @@
   /* ---------- Exportar ---------- */
   var painel = inkPainel, fecharPainel = inkFecharPainel;
 
-  var worker = null;
   $("exportar").onclick = function () {
     if (!item) return;
     video.pause();
     var t0 = Date.now(), arquivo = item.blob instanceof File ? item.blob : new File([item.blob], item.nome, { type: item.tipo || item.blob.type });
     var qual = altura + "p", audio = som === "so";
     painel(t("Exporting"), audio ? t("Preparing (sound only)…") : altura ? t("Preparing ({quality})…", { quality: qual }) : t("Preparing (original quality)…"), 0, [{ texto: t("Cancel"), acao: cancelar }]);
-    worker = new Worker("cortar-worker.js?v=7", { type: "module" });
-    worker.onmessage = function (e) {
-      var d = e.data;
-      if (d.tipo === "progresso") {
-        var s = Math.round((Date.now() - t0) / 1000);
-        var pct = Math.round(d.parte * 100).toLocaleString(InkIdioma.atual), seg = s.toLocaleString(InkIdioma.atual);
-        painel(t("Exporting"), audio ? t("Extracting the sound · {percent}% · {seconds} s", { percent: pct, seconds: seg }) : altura ? t("Converting to {quality} · {percent}% · {seconds} s", { quality: qual, percent: pct, seconds: seg }) : t("Trimming · {percent}% · {seconds} s", { percent: pct, seconds: seg }), d.parte, [{ texto: t("Cancel"), acao: cancelar }]);
-      }
-      if (d.tipo === "erro") { worker.terminate(); worker = null; painel(t("Could not export"), d.codigo === "vazio" ? t("ffmpeg did not produce the video.") : d.codigo === "semaudio" ? t("This video has no sound, or its sound could not be read.") : d.texto, null, [{ texto: t("OK"), acao: fecharPainel }]); }
-      if (d.tipo === "pronto") { worker.terminate(); worker = null; (audio ? guardarSom : guardar)(d.blob, d.ext); }
-    };
-    worker.onerror = function (e) { painel(t("Could not export"), e.message || t("ffmpeg error"), null, [{ texto: t("OK"), acao: fecharPainel }]); };
-    worker.postMessage({ arquivo: arquivo, ini: ini, fim: fim, som: som !== "sem", soSom: audio, altura: audio ? 0 : altura });
+    inkFfmpeg.rodar({ arquivo: arquivo, ini: ini, fim: fim, som: som !== "sem", soSom: audio, altura: audio ? 0 : altura }, function (parte) {
+      var s = Math.round((Date.now() - t0) / 1000);
+      var pct = Math.round(parte * 100).toLocaleString(InkIdioma.atual), seg = s.toLocaleString(InkIdioma.atual);
+      painel(t("Exporting"), audio ? t("Extracting the sound · {percent}% · {seconds} s", { percent: pct, seconds: seg }) : altura ? t("Converting to {quality} · {percent}% · {seconds} s", { quality: qual, percent: pct, seconds: seg }) : t("Trimming · {percent}% · {seconds} s", { percent: pct, seconds: seg }), parte, [{ texto: t("Cancel"), acao: cancelar }]);
+    }).then(function (d) { (audio ? guardarSom : guardar)(d.blob, d.ext); }, function (e) {
+      if (e.cancelado) return;
+      painel(t("Could not export"), e.codigo === "vazio" ? t("ffmpeg did not produce the video.") : e.codigo === "semaudio" ? t("This video has no sound, or its sound could not be read.") : e.message || t("ffmpeg error"), null, [{ texto: t("OK"), acao: fecharPainel }]);
+    });
   };
-  function cancelar() { if (worker) { worker.terminate(); worker = null; } fecharPainel(); }
+  function cancelar() { inkFfmpeg.cancelar(); fecharPainel(); }
 
   function guardar(blob, ext) {
     var base = item.nome.replace(/\.[^.]+$/, "");

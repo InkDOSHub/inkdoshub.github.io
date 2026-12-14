@@ -133,7 +133,7 @@
       deslocamento = ini / 16000;
       durParte = audio.length / 16000;
       fimParte = ok;
-      var threads = 1; // owner 2026-12-14: one core per job by default (the build still needs isolation)
+      var threads = Math.min(2, navigator.hardwareConcurrency || 1); // VIDEO-2CORES (owner 2026-12-14): 2 cores per heavy job
       var r = M.full_default(instancia, audio, $("tr-idioma").value, threads, false);
       if (r !== 0) { fimParte = null; erro(new Error(t("Transcription failed ({code}).", { code: r }))); }
     });
@@ -161,12 +161,19 @@
   // 16 kHz sound) instead of the whole file. Rejects before the first piece is transcribed if ffmpeg cannot read the
   // file (the caller then decodes it whole, as before).
   function porPartes(M, arquivo, t0) {
-    var w = new Worker("som-worker.js?v=1", { type: "module" }), seg = PARTE / 16000;
-    function ler(ini) {
+    // the worker is opened once; if it dies before answering (seen on the iPhone right after another ffmpeg closed,
+    // HUB-CHECK), it is opened again, up to 3 times, 2 s apart
+    var w = null, seg = PARTE / 16000;
+    function ler(ini, vez) {
+      vez = vez || 1;
+      if (!w) w = new Worker("som-worker.js?v=1", { type: "module" });
       return new Promise(function (ok, erro) {
         w.onmessage = function (e) { if (e.data.erro) erro(new Error(e.data.erro)); else ok(e.data.pcm); };
-        w.onerror = function (e) { erro(new Error(e.message || "som-worker")); };
+        w.onerror = function (e) { w.terminate(); w = null; erro(Object.assign(new Error(e.message || "som-worker"), { reabrir: true })); };
         w.postMessage({ arquivo: arquivo, ini: ini, dur: seg });
+      }).catch(function (e) {
+        if (!e.reabrir || vez >= 3) throw e;
+        return new Promise(function (ok) { setTimeout(ok, 2000); }).then(function () { return ler(ini, vez + 1); });
       });
     }
     var comecou = false;
@@ -193,7 +200,7 @@
         if (!pcm.length) throw new Error("ffmpeg read no sound");
         return proxima(pcm);
       });
-    }).then(function (r) { w.terminate(); return r; }, function (e) { w.terminate(); if (comecou) e.comecou = true; throw e; });
+    }).then(function (r) { if (w) w.terminate(); return r; }, function (e) { if (w) w.terminate(); if (comecou) e.comecou = true; throw e; });
   }
 
   function transcrever(arquivo) {
