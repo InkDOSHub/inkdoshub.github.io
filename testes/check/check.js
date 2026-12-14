@@ -56,7 +56,7 @@
     R.length = 0;
     corrida = { inicio: Date.now(), passo: '', fim: false }; salvar(corrida);
     const nav = navigator, est = nav.storage && nav.storage.estimate ? await nav.storage.estimate().catch(() => ({})) : {};
-    R.push('HUB-CHECK v1 · ' + new Date().toISOString().slice(0, 16));
+    R.push('HUB-CHECK v2 · ' + new Date().toISOString().slice(0, 16));
     R.push('device: ' + nav.userAgent);
     R.push('cores ' + (nav.hardwareConcurrency || '?') + ' · isolated ' + self.crossOriginIsolated + ' · storage free ' + (est.quota ? mb(est.quota - (est.usage || 0)) : '?'));
     let foto, fotoJpg, som, video;
@@ -136,6 +136,33 @@
       if (r.code) throw new Error(r.stderr.slice(0, 120));
       return mb(r.files['t.zip'].size);
     });
+    // CORES: the same jobs one at a time, then several at the same time. Each job has its own single-thread worker
+    // that reads the file in place and is ended right after (memory back), like the terminal does with its programs.
+    const cortar = () => chamar('../../apps/video/cortar/cortar-worker.js?v=6', { arquivo: video, ini: 0, fim: 5, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso');
+    async function lote(juntos, jobs) { // runs the jobs, at most `juntos` at the same time
+      let i = 0;
+      const fila = async () => { while (i < jobs.length) { const j = jobs[i++]; await j(); } };
+      await Promise.all(Array.from({ length: juntos }, fila));
+    }
+    const nucleos = Math.max(1, Math.min(4, nav.hardwareConcurrency || 1)), tempos = {};
+    for (const n of [1, 2, 4]) {
+      if (n > 1 && n > nucleos) continue;
+      await passo('Cores: 4 video exports (5 s to 720p), ' + n + ' at a time', async () => {
+        const t0 = performance.now();
+        await lote(n, [cortar, cortar, cortar, cortar]);
+        tempos[n] = performance.now() - t0;
+        return n > 1 && tempos[1] ? (tempos[1] / tempos[n]).toFixed(2) + 'x vs 1 at a time' : '';
+      });
+    }
+    const mix = [cortar,
+      () => chamar('../../apps/gravador/som-worker.js?v=1', { arquivo: som, ini: 0, dur: 600 }, () => true),
+      () => IT ? IT.run('7zz', ['a', '-tzip', 't.zip', 'video.mp4', 'som.m4a'], { files: { 'video.mp4': video, 'som.m4a': som } }) : Promise.reject(new Error('no InkTools'))];
+    let soma = 0;
+    await passo('Mixed jobs one at a time (export + sound piece + zip)', async () => { const t0 = performance.now(); await lote(1, mix); soma = performance.now() - t0; });
+    if (nucleos > 1) await passo('Mixed jobs at the same time, one core each', async () => {
+      const t0 = performance.now(); await lote(3, mix);
+      return soma ? (soma / (performance.now() - t0)).toFixed(2) + 'x vs one at a time' : '';
+    });
     if (IT && IT.clear) IT.clear();
 
     const total = (Date.now() - corrida.inicio) / 1000;
@@ -157,7 +184,7 @@
   if (ant && !ant.fim && ant.passo) {
     $('caiu').hidden = false;
     $('caiu').textContent = 'The last run stopped at: "' + ant.passo + '" (the tab was closed, probably out of memory).';
-    $('saida').value = 'HUB-CHECK v1 · TAB CLOSED during: ' + ant.passo + ' · ' + navigator.userAgent;
+    $('saida').value = 'HUB-CHECK v2 · TAB CLOSED during: ' + ant.passo + ' · ' + navigator.userAgent;
     $('copiar').disabled = false;
   }
 })();
