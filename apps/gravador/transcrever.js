@@ -133,7 +133,7 @@
       deslocamento = ini / 16000;
       durParte = audio.length / 16000;
       fimParte = ok;
-      var threads = Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2));
+      var threads = 1; // owner 2026-12-14: one core per job by default (the build still needs isolation)
       var r = M.full_default(instancia, audio, $("tr-idioma").value, threads, false);
       if (r !== 0) { fimParte = null; erro(new Error(t("Transcription failed ({code}).", { code: r }))); }
     });

@@ -1,7 +1,7 @@
 // MEM-WEBKIT: peak memory of the Hub apps on WebKit (Playwright), for the three heaviest jobs found by reading the code:
 //   foto  - Photos: open a 12 MP JPEG in the editor and "Save copy"
 //   audio - Recorder: transcribe 1 h of audio, measured up to the start of transcription (reading + decoding the sound)
-//   video - Edit video: export a ~500 MB 1080p video to 720p (multithread ffmpeg.wasm on an isolated page)
+//   video - Edit video: export a ~500 MB 1080p video to 720p (single-thread ffmpeg.wasm, reads the file in place)
 // The site is served locally with the same isolation headers as the real one (COOP/COEP), so the page is crossOriginIsolated.
 // Memory = PSS of the WebKit web content processes (/proc/<pid>/smaps_rollup), sampled every 300 ms. Smaller is better.
 // Usage: MEDIA=<folder with foto12mp.jpg, audio1h.m4a, video500.mp4> CASES=foto,audio,video node tools/testes/mem-webkit.mjs
@@ -60,9 +60,10 @@ async function measure(fn) {
 
 const ctx = await pw[BROWSER].launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'mem-wk-')), { viewport: { width: 1024, height: 768 } });
 async function fresh(url) {
-  for (const p of ctx.pages()) await p.close();
+  // open the new page first: WebKit closes a persistent context when its last page closes
+  const old = ctx.pages(), page = await ctx.newPage();
+  for (const p of old) await p.close();
   await new Promise((x) => setTimeout(x, 1500));
-  const page = await ctx.newPage();
   page.on('pageerror', (e) => say('  pageerror: ' + e.message));
   await page.goto(BASE + url);
   return page;
@@ -112,7 +113,6 @@ async function caseVideo(arq = 'video500.mp4') {
   const id = await page.evaluate(() => InkBiblioteca('inkdoshub-video').listar().then((l) => l[l.length - 1].id));
   await page.goto(BASE + 'apps/video/cortar/?id=' + id);
   await page.waitForSelector('#exportar:not([disabled])', { timeout: 120000 });
-  const coi = await page.evaluate(() => self.crossOriginIsolated);
   await page.click('#qualidade [data-h="720"]');
   await page.waitForTimeout(2000);
   const m = await measure(async () => {
@@ -121,7 +121,7 @@ async function caseVideo(arq = 'video500.mp4') {
     return await page.evaluate(() => document.getElementById('p-titulo').textContent + ' · ' + document.getElementById('p-texto').textContent);
   });
   if (m.v && !/Done/.test(m.v)) m.err = new Error(m.v);
-  R.push(['video', `Edit video: export ${mb(arq)} MB 1080p to 720p (isolated page: ${coi ? 'multithread' : 'single-thread'})`, m]);
+  R.push(['video', `Edit video: export ${mb(arq)} MB 1080p to 720p (single-thread)`, m]);
 }
 
 // VIDEOS=a.mp4,b.mp4: one export per file (break-even of single vs multithread by size)
