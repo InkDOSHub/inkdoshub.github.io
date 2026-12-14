@@ -131,8 +131,8 @@ async function caseVideoMT(arq = 'video500.mp4') {
   await page.setInputFiles('#arq', media(arq));
   const th = +(process.env.THREADS || 4);
   const m = await measure(() => page.evaluate((th) => new Promise((ok, erro) => {
-    const w = new Worker('mt-worker.js?v=1', { type: 'module' });
-    w.onmessage = (e) => { w.terminate(); e.data.erro ? erro(new Error(e.data.erro)) : e.data.ret ? erro(new Error('ffmpeg ' + e.data.ret)) : ok('ok ' + e.data.blob.size); };
+    const w = new Worker('mt-worker.js?v=4', { type: 'module' });
+    w.onmessage = (e) => { if (e.data.tipo === 'fase') return; w.terminate(); e.data.erro ? erro(new Error(e.data.erro)) : e.data.ret ? erro(new Error('ffmpeg ' + e.data.ret)) : ok('ok ' + e.data.blob.size); };
     w.onerror = (e) => { w.terminate(); erro(new Error(e.message || 'worker error')); };
     w.postMessage({ arquivo: document.getElementById('arq').files[0], t: 9999, altura: 720, threads: th });
   }), th));
