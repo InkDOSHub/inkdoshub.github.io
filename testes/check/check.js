@@ -39,30 +39,51 @@
       R.push((pula ? 'SKIP ' : 'FAIL ') + nome + ': ' + msg);
     }
   }
-  function chamar(url, msg, fim) { // one request to a module worker; ends it afterwards
+  // HUB-CHECK v6: the iPhone (v5) could not open a new ffmpeg worker right after closing one ("loading the worker",
+  // 0.0 s), but ran 6 jobs in one worker fine. So each worker is opened once and reused (slot = one per core); a worker
+  // that dies is opened again, up to 3 times, 2 s apart. All are ended at the end of the run.
+  const fixos = {};
+  const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const aberturas = [];
+  function chamar(url, msg, fim, slot = 0, limite = 0) {
+    const k = url + '#' + slot;
+    const vez = (fixos[k] = (fixos[k] || Promise.resolve()).catch(() => {}).then(async () => {
+      let ultimo;
+      for (let tent = 1; tent <= 3; tent++) {
+        try { return await umaVez(k, url, msg, fim, limite); } catch (e) {
+          ultimo = e;
+          if (!e.morreu) throw e;
+          aberturas.push(String(e.message).slice(0, 90));
+          await espera(2000);
+        }
+      }
+      throw ultimo;
+    }));
+    return vez;
+  }
+  const vivos = {};
+  function umaVez(k, url, msg, fim, limite) {
     return new Promise((ok, erro) => {
-      const w = new Worker(url, { type: 'module' }), t0 = performance.now();
-      let fase = 'loading the worker';
+      if (limite) setTimeout(() => { if (vivos[k]) { vivos[k].terminate(); delete vivos[k]; } erro(new Error('no answer in ' + limite / 1000 + ' s (stuck)')); }, limite);
+      const novo = !vivos[k];
+      const w = vivos[k] || (vivos[k] = new Worker(url, { type: 'module' })), t0 = performance.now();
+      let fase = novo ? 'loading the worker' : 'reused worker';
       const onde = () => ' (phase: ' + fase + ', after ' + seg(performance.now() - t0) + ')';
       w.onmessage = (e) => {
         if (e.data && e.data.tipo === 'fase') { fase = e.data.fase; return; }
         if (e.data && e.data.tipo === 'progresso') fase = 'working';
-        if (fim(e.data)) { w.terminate(); e.data.erro ? erro(new Error(e.data.erro + onde())) : e.data.tipo === 'erro' ? erro(new Error(e.data.texto + onde())) : ok(e.data); } };
-      w.onerror = (e) => { w.terminate(); erro(new Error((e.message || ('worker stopped with no message' + (e.filename ? ' at ' + e.filename.split('/').pop() + ':' + e.lineno : ''))) + onde())); };
+        if (fim(e.data)) { e.data.erro ? erro(new Error(e.data.erro + onde())) : e.data.tipo === 'erro' ? erro(new Error(e.data.texto + onde())) : ok(e.data); } };
+      w.onerror = (e) => {
+        w.terminate(); delete vivos[k];
+        erro(Object.assign(new Error((e.message || 'worker stopped with no message') + onde()), { morreu: true }));
+      };
       w.postMessage(msg);
     });
   }
+  function fechar(url, slot = 0) { const k = url + '#' + slot; if (vivos[k]) { vivos[k].terminate(); delete vivos[k]; } delete fixos[k]; }
+  function fecharTodos() { for (const k in vivos) { vivos[k].terminate(); delete vivos[k]; } for (const k in fixos) delete fixos[k]; }
   const pular = (o, nome) => { if (!o) throw Object.assign(new Error('skipped: no ' + nome + ' (an earlier step failed)'), { pular: true }); };
-  // a failed export is tried once more after 2 s: the result says how many needed it and the first error text
-  const repetidos = [];
-  async function deNovo(fn) {
-    try { return await fn(); } catch (e) {
-      repetidos.push(String(e.message || e).slice(0, 100));
-      await new Promise((ok) => setTimeout(ok, 2000));
-      return fn();
-    }
-  }
-  const nota = (antes) => repetidos.length > antes ? (repetidos.length - antes) + ' retried (' + repetidos[antes] + ')' : '';
+  const nota = (antes) => aberturas.length > antes ? (aberturas.length - antes) + ' worker reopened (' + aberturas[antes] + ')' : '';
   const gerar = (args, out) => chamar('gerar-worker.js?v=2', { args, out }, () => true).then((r) => {
     if (r.ret !== 0 || !r.blob.size) throw new Error('ffmpeg ' + r.ret);
     return r.blob;
@@ -73,7 +94,7 @@
     R.length = 0;
     corrida = { inicio: Date.now(), passo: '', fim: false }; salvar(corrida);
     const nav = navigator, est = nav.storage && nav.storage.estimate ? await nav.storage.estimate().catch(() => ({})) : {};
-    R.push('HUB-CHECK v5 · ' + new Date().toISOString().slice(0, 16));
+    R.push('HUB-CHECK v6 · ' + new Date().toISOString().slice(0, 16));
     R.push('device: ' + nav.userAgent);
     R.push('cores ' + (nav.hardwareConcurrency || '?') + ' · isolated ' + self.crossOriginIsolated + ' · storage free ' + (est.quota ? mb(est.quota - (est.usage || 0)) : '?'));
     let foto, fotoJpg, som, video;
@@ -100,43 +121,18 @@
       c.width = c.height = 1;
       return mb(b.size);
     });
-    // iPhone runs (v2-v4): ffmpeg workers died with no message. Is it opening ffmpeg many times in a row?
-    await passo('ffmpeg: open 6 times in a row (new worker each time)', async () => {
-      for (let i = 1; i <= 6; i++) {
-        try { await chamar('gerar-worker.js?v=2', { args: ['-hide_banner', '-version'], out: '' }, () => true); }
-        catch (e) { throw new Error('opening ' + i + ' of 6: ' + e.message); }
-      }
-      return '6 of 6';
-    });
-    await passo('ffmpeg: 6 small jobs in one worker (opened once)', async () => {
-      const w = new Worker('gerar-worker.js?v=2', { type: 'module' });
-      try {
-        for (let i = 1; i <= 6; i++) {
-          const r = await new Promise((ok, erro) => {
-            w.onmessage = (e) => { if (e.data.tipo !== 'fase') e.data.erro ? erro(new Error(e.data.erro)) : ok(e.data); };
-            w.onerror = (e) => erro(new Error(e.message || 'worker stopped with no message'));
-            w.postMessage({ args: ['-hide_banner', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30', '-t', '2', '-c:v', 'libx264', '-preset', 'ultrafast', '-y', '/s.mp4'], out: '/s.mp4' });
-          }).catch((e) => { throw new Error('job ' + i + ' of 6: ' + e.message); });
-          if (r.ret) throw new Error('job ' + i + ': ffmpeg ' + r.ret);
-        }
-      } finally { w.terminate(); }
-      return '6 of 6';
-    });
     await passo('Make 20 min of sound (AAC, ffmpeg on this device)', async () => {
       som = new File([await gerar(['-hide_banner', '-f', 'lavfi', '-i', 'sine=f=440:d=1200', '-c:a', 'aac', '-b:a', '48k', '-y', '/a.m4a'], '/a.m4a')], 'som.m4a', { type: 'audio/mp4' });
       return mb(som.size);
     });
     await passo('Transcription: read the sound in 10-min pieces (16 kHz)', async () => {
       pular(som, 'sound');
-      const w = new Worker('../../apps/gravador/som-worker.js?v=1', { type: 'module' });
       let total = 0, n = 0;
-      try {
-        for (;;) {
-          const pcm = await new Promise((ok, erro) => { w.onmessage = (e) => e.data.erro ? erro(new Error(e.data.erro)) : ok(e.data.pcm); w.postMessage({ arquivo: som, ini: n * 600, dur: 600 }); });
-          if (!pcm.length) break;
-          total += pcm.length; n++;
-        }
-      } finally { w.terminate(); }
+      for (;;) {
+        const r = await chamar('../../apps/gravador/som-worker.js?v=1', { arquivo: som, ini: n * 600, dur: 600 }, () => true);
+        if (!r.pcm.length) break;
+        total += r.pcm.length; n++;
+      }
       const s = total / 16000;
       if (Math.abs(s - 1200) > 2) throw new Error('read ' + s.toFixed(1) + ' s of 1200');
       return n + ' pieces, ' + s.toFixed(1) + ' s of sound';
@@ -148,30 +144,33 @@
     });
     await passo('Edit video: export 10 s to 720p (single-thread, reads the file in place)', async () => {
       pular(video, 'video');
-      const a = repetidos.length, r = await deNovo(() => chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 10, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso'));
+      const a = aberturas.length, r = await (chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 10, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso'));
       return [mb(r.blob.size), nota(a)].filter(Boolean).join(' · ');
     });
-    // HUB-CHECK v5: same export with all cores, still reading the file in place (multithread build, test only)
+    // all cores, still reading the file in place (multithread build, test only): 1, 2, 3, 4, 6 and 8 threads in one worker
     let umNucleo = 0;
     await passo('Edit video, 1 core again (to compare): export 10 s to 720p', async () => {
       pular(video, 'video');
-      const t0 = performance.now();
-      await deNovo(() => chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 10, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso'));
+      const t0 = performance.now(), a = aberturas.length;
+      await chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 10, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso');
       umNucleo = performance.now() - t0;
+      return nota(a);
     });
-    for (const th of [2, 4]) {
-      if (th > (nav.hardwareConcurrency || 1)) continue;
-      await passo('Edit video, ' + th + ' cores (multithread, file read in place): export 10 s to 720p', async () => {
-      pular(video, 'video');
-        const t0 = performance.now();
-        const r = await chamar('mt-worker.js?v=2', { arquivo: video, t: 10, altura: 720, threads: th }, () => true);
+    for (const th of [1, 2, 3, 4, 6, 8]) {
+      await passo('Edit video, multithread ' + th + ' thread' + (th > 1 ? 's' : '') + ' (file read in place): export 10 s to 720p', async () => {
+        pular(video, 'video');
+        const t0 = performance.now(), a = aberturas.length;
+        // a fresh multithread ffmpeg for each count (reusing one failed past 4 threads in Chromium); 2 s pause after closing
+        let r;
+        try { r = await chamar('mt-worker.js?v=3', { arquivo: video, t: 10, altura: 720, threads: th }, () => true, 'mt', 60000); }
+        finally { fechar('mt-worker.js?v=3', 'mt'); await espera(2000); }
         if (r.ret !== 0 || !r.blob.size) throw new Error('ffmpeg ' + r.ret);
-        return mb(r.blob.size) + (umNucleo ? ' · ' + (umNucleo / (performance.now() - t0)).toFixed(2) + 'x vs 1 core' : '');
+        return [(umNucleo ? (umNucleo / (performance.now() - t0)).toFixed(2) + 'x vs 1 core' : ''), nota(a)].filter(Boolean).join(' · ');
       });
     }
     await passo('Video: extract the sound', async () => {
       pular(video, 'video');
-      const a = repetidos.length, r = await deNovo(() => chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 10, som: true, soSom: true, altura: 0 }, (d) => d.tipo !== 'progresso'));
+      const a = aberturas.length, r = await (chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 10, som: true, soSom: true, altura: 0 }, (d) => d.tipo !== 'progresso'));
       return [mb(r.blob.size), nota(a)].filter(Boolean).join(' · ');
     });
     const IT = window.InkTools;
@@ -199,37 +198,38 @@
     });
     // CORES: the same jobs one at a time, then several at the same time. Each job has its own single-thread worker
     // that reads the file in place and is ended right after (memory back), like the terminal does with its programs.
-    const cortar = () => deNovo(() => chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 5, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso'));
+    const cortar = (slot) => chamar('../../apps/video/cortar/cortar-worker.js?v=7', { arquivo: video, ini: 0, fim: 5, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso', slot);
     async function lote(juntos, jobs) { // runs the jobs, at most `juntos` at the same time
       let i = 0;
-      const fila = async () => { while (i < jobs.length) { const j = jobs[i++]; await j(); } };
-      await Promise.all(Array.from({ length: juntos }, fila));
+      const fila = async (slot) => { while (i < jobs.length) { const j = jobs[i++]; await j(slot); } };
+      await Promise.all(Array.from({ length: juntos }, (_, slot) => fila(slot)));
     }
     const nucleos = Math.max(1, Math.min(4, nav.hardwareConcurrency || 1)), tempos = {};
     for (const n of [1, 2, 4]) {
       if (n > 1 && n > nucleos) continue;
       await passo('Cores: 4 video exports (5 s to 720p), ' + n + ' at a time', async () => {
         pular(video, 'video');
-        const t0 = performance.now(), a = repetidos.length;
+        const t0 = performance.now(), a = aberturas.length;
         await lote(n, [cortar, cortar, cortar, cortar]);
         tempos[n] = performance.now() - t0;
         return [n > 1 && tempos[1] ? (tempos[1] / tempos[n]).toFixed(2) + 'x vs 1 at a time' : '', nota(a)].filter(Boolean).join(' · ');
       });
     }
     const mix = [cortar,
-      () => chamar('../../apps/gravador/som-worker.js?v=1', { arquivo: som, ini: 0, dur: 600 }, () => true),
+      (slot) => chamar('../../apps/gravador/som-worker.js?v=1', { arquivo: som, ini: 0, dur: 600 }, () => true, slot),
       () => IT ? IT.run('7zz', ['a', '-tzip', 't.zip', 'video.mp4', 'som.m4a'], { files: { 'video.mp4': video, 'som.m4a': som } }) : Promise.reject(new Error('no InkTools'))];
     let soma = 0;
-    await passo('Mixed jobs one at a time (export + sound piece + zip)', async () => { pular(video, 'video'); pular(som, 'sound'); const t0 = performance.now(), a = repetidos.length; await lote(1, mix); soma = performance.now() - t0; return nota(a); });
+    await passo('Mixed jobs one at a time (export + sound piece + zip)', async () => { pular(video, 'video'); pular(som, 'sound'); const t0 = performance.now(), a = aberturas.length; await lote(1, mix); soma = performance.now() - t0; return nota(a); });
     if (nucleos > 1) await passo('Mixed jobs at the same time, one core each', async () => {
       pular(video, 'video'); pular(som, 'sound');
-      const t0 = performance.now(), a = repetidos.length; await lote(3, mix);
+      const t0 = performance.now(), a = aberturas.length; await lote(3, mix);
       return [soma ? (soma / (performance.now() - t0)).toFixed(2) + 'x vs one at a time' : '', nota(a)].filter(Boolean).join(' · ');
     });
     if (IT && IT.clear) IT.clear();
+    fecharTodos();
 
     const total = (Date.now() - corrida.inicio) / 1000;
-    if (repetidos.length) R.push('exports retried: ' + repetidos.length + ' · errors: ' + [...new Set(repetidos)].join(' | '));
+    if (aberturas.length) R.push('workers reopened: ' + aberturas.length + ' · errors: ' + [...new Set(aberturas)].join(' | '));
     R.push('RESULT ' + (R.some((l) => l.startsWith('FAIL')) ? 'FAIL' : 'OK') + ' · ' + total.toFixed(0) + ' s in all (time: smaller is better)');
     corrida.fim = true; salvar(corrida);
     $('saida').value = R.join('\n');
@@ -248,7 +248,7 @@
   if (ant && !ant.fim && ant.passo) {
     $('caiu').hidden = false;
     $('caiu').textContent = 'The last run stopped at: "' + ant.passo + '" (the tab was closed, probably out of memory).';
-    $('saida').value = 'HUB-CHECK v5 · TAB CLOSED during: ' + ant.passo + ' · ' + navigator.userAgent;
+    $('saida').value = 'HUB-CHECK v6 · TAB CLOSED during: ' + ant.passo + ' · ' + navigator.userAgent;
     $('copiar').disabled = false;
   }
 })();
