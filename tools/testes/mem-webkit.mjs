@@ -105,9 +105,9 @@ async function caseAudio() {
   R.push(['audio', `Recorder: read + decode 1 h of audio (${mb('audio1h.m4a')} MB m4a), up to the start of transcription`, m]);
 }
 
-async function caseVideo() {
+async function caseVideo(arq = 'video500.mp4') {
   const page = await fresh('apps/video/');
-  await page.setInputFiles('#arquivos', media('video500.mp4'));
+  await page.setInputFiles('#arquivos', media(arq));
   await page.waitForFunction(() => document.querySelectorAll('#lista > *').length > 0, null, { timeout: 120000 });
   const id = await page.evaluate(() => InkBiblioteca('inkdoshub-video').listar().then((l) => l[l.length - 1].id));
   await page.goto(BASE + 'apps/video/cortar/?id=' + id);
@@ -121,13 +121,15 @@ async function caseVideo() {
     return await page.evaluate(() => document.getElementById('p-titulo').textContent + ' · ' + document.getElementById('p-texto').textContent);
   });
   if (m.v && !/Done/.test(m.v)) m.err = new Error(m.v);
-  R.push(['video', `Edit video: export ${mb('video500.mp4')} MB 1080p to 720p (isolated page: ${coi ? 'multithread' : 'single-thread'})`, m]);
+  R.push(['video', `Edit video: export ${mb(arq)} MB 1080p to 720p (isolated page: ${coi ? 'multithread' : 'single-thread'})`, m]);
 }
 
+// VIDEOS=a.mp4,b.mp4: one export per file (break-even of single vs multithread by size)
 const RUN = { foto: caseFoto, audio: caseAudio, video: caseVideo };
-for (const c of CASES) {
-  say('== ' + c);
-  try { await RUN[c](); } catch (e) { R.push([c, c + ': test error', { err: e }]); }
+const JOBS = CASES.flatMap((c) => c === 'video' && process.env.VIDEOS ? process.env.VIDEOS.split(',').map((v) => [c, v]) : [[c]]);
+for (const [c, arg] of JOBS) {
+  say('== ' + c + (arg ? ' ' + arg : ''));
+  try { await RUN[c](arg); } catch (e) { R.push([c, c + ': test error', { err: e }]); }
   const r = R[R.length - 1]; say('  ' + JSON.stringify({ ...r[2], err: r[2].err ? String(r[2].err.message || r[2].err).slice(0, 200) : null }));
 }
 await ctx.close(); server.close();
