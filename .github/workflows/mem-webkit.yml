@@ -5,10 +5,10 @@ name: MEM-WEBKIT peak memory of the heavy Hub jobs
 # Test: tools/testes/mem-webkit.mjs (ends with === SUMMARY ===). Smaller is better.
 on:
   pull_request:
-    paths: ['tools/testes/mem-webkit.mjs', '.github/workflows/mem-webkit.yml', 'apps/foto/**', 'apps/gravador/**', 'apps/video/cortar/*.js', 'testes/check/**']
+    paths: ['tools/testes/mem-webkit.mjs', '.github/workflows/mem-webkit.yml', 'apps/foto/**', 'apps/gravador/**', 'apps/video/cortar/**', 'testes/check/**']
   workflow_dispatch:
     inputs:
-      cases: { description: 'foto,audio,video,check', default: 'foto,audio,video,check' }
+      cases: { description: 'foto,audio,video,videomt,check', default: 'foto,audio,video,videomt,check' }
 permissions:
   contents: read
 jobs:
@@ -42,7 +42,7 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
           MEDIA: /tmp/media
-          CASES: ${{ inputs.cases || 'foto,audio,video,check' }}
+          CASES: ${{ inputs.cases || 'foto,audio,video,videomt,check' }}
         run: set -o pipefail; timeout 1900 node tools/testes/mem-webkit.mjs 2>&1 | tee mem.log
       - name: Summary
         if: always()
