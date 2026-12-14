@@ -13,6 +13,7 @@ onmessage = async ({ data: d }) => {
     const c = await criar({ mainScriptUrlOrBlob: u("ffmpeg-core.js") + "#" + btoa(JSON.stringify({ wasmURL: u("ffmpeg-core.wasm"), workerURL: u("ffmpeg-core.worker.js") })) });
     c.FS.mkdir("/in");
     c.FS.mount(c.FS.filesystems.WORKERFS, { files: [d.arquivo] }, "/in");
+    postMessage({ tipo: 'fase', fase: 'ffmpeg loaded, running' });
     const t0 = performance.now();
     const ret = c.exec("-hide_banner", "-ss", "0", "-i", "/in/" + d.arquivo.name, "-t", String(d.t),
       "-vf", "scale=-2:" + d.altura, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",

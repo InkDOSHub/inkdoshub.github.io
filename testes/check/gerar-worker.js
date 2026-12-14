@@ -9,6 +9,7 @@ onmessage = async ({ data }) => {
       const u = (f) => new URL(PASTA + f, import.meta.url).href;
       core = await criar({ mainScriptUrlOrBlob: u("ffmpeg-core.js") + "#" + btoa(JSON.stringify({ wasmURL: u("ffmpeg-core.wasm") })) });
     }
+    postMessage({ tipo: 'fase', fase: 'ffmpeg loaded, running' });
     const t0 = performance.now();
     const ret = core.exec(...data.args);
     core.reset && core.reset();
