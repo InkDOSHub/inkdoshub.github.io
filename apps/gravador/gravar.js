@@ -234,7 +234,7 @@
     function comecar(dur) {
       if (feito) return; feito = true;
       URL.revokeObjectURL(u);
-      var w = new Worker(new URL("../video/cortar/cortar-worker.js?v=6", ESTE), { type: "module" });
+      var w = new Worker(new URL("../video/cortar/cortar-worker.js?v=7", ESTE), { type: "module" });
       w.onerror = function () {
         w.terminate(); $("escolher-tela").disabled = false;
         est.classList.add("aviso"); est.textContent = t("This video has no sound, or its sound could not be read.");

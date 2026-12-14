@@ -5,6 +5,11 @@
 // Resposta: {tipo: "progresso", parte} ... {tipo: "pronto", blob} ou {tipo: "erro", texto, codigo}.
 // The error text is technical (English); codigo "vazio" = ffmpeg produced nothing (the page translates it).
 const PASTA = "./ffmpeg-core/";
+// errors outside exportar() (e.g. inside ffmpeg.wasm callbacks) reach the page with their text, not as a bare
+// "worker error" (HUB-CHECK on iPhone: Safari gave no message)
+const contar = (e) => postMessage({ tipo: "erro", texto: "worker: " + String((e && (e.message || (e.reason && e.reason.message) || e.reason)) || e), codigo: "" });
+self.addEventListener("error", (e) => contar(e));
+self.addEventListener("unhandledrejection", (e) => contar(e));
 let core = null, duracao = 1;
 async function carregar() {
   if (core) return core;
