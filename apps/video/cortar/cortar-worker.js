@@ -37,6 +37,8 @@ const f3 = (n) => Math.max(0, n).toFixed(3);
 const rodar = (c, args) => c.exec(...(MT ? [...args.slice(0, -2), "-threads", "2", ...args.slice(-2)] : args));
 
 onmessage = async ({ data }) => {
+  // the page asks for one core after a multithread run got stuck (ffmpeg-tarefa.js watchdog)
+  if (data.umNucleo && MT) { MT = false; PASTA = "./ffmpeg-core/"; core = null; }
   try { await exportar(data); }
   catch (e) {
     if (MT && !(e && e.codigo)) {
