@@ -10,25 +10,25 @@
 <script src="../../assets/tema.js?v=1"></script>
 <script src="/visualizadores/viewers/download-fallback.js?v=2"></script>
 <script src="../../assets/idioma.js?v=1"></script>
-<script src="../../assets/gerenciador-app.js?v=85"></script>
+<script src="../../assets/gerenciador-app.js?v=95"></script>
 <link rel="stylesheet" href="../../assets/info.css?v=2">
 <link rel="stylesheet" href="../../assets/barra.css?v=5">
 <script src="../../assets/barra.js?v=6" defer></script>
 <script src="../../assets/icones.js?v=2" defer></script>
-<link rel="stylesheet" href="inktools.css?v=5">
+<link rel="stylesheet" href="inktools.css?v=6">
 </head>
 <body class="ink-app" data-idioma data-simbolo="../../assets/icones-inkdos/inktools.svg?v=2">
 <header class="ink-bar">
   <a class="ink-home" href="../../" data-icone="voltar">InkDOS Hub</a>
   <span class="ink-title">InkTools</span>
   <span class="ink-spacer"></span>
-  <details class="i solto"><summary title="About" aria-label="About">i</summary><div class="pop"><p>Every PDF, image, archive and security tool of the InkDOS Hub in one app. Everything runs on this device (WebAssembly): your files are never uploaded. PDF: merge, split, pick pages, rotate, make smaller, info, and 100+ more (sign, compress, OCR, convert). Images: to PDF, convert, resize. Archives: browse, .zip and .7z with an optional password, extract, list. Security: check and sanitize a PDF, passwords, restrictions, metadata, and folder and drive scans for Windows, Linux and macOS. Advanced: type a qpdf, magick or 7zz command. The first use of each engine downloads it once (2 to 7 MB); then it works offline. Free software: qpdf (Apache-2.0), ImageMagick (ImageMagick License), 7-Zip (LGPL-2.1 + BSD), BentoPDF (AGPL-3.0, separate pages).</p></div></details>
+  <details class="i solto"><summary title="About" aria-label="About">i</summary><div class="pop"><p>Every PDF, image, archive and security tool of the InkDOS Hub in one app. Everything runs on this device (WebAssembly): your files are never uploaded, and big files are read a piece at a time. PDF: merge, split, pick pages, reverse, rotate, make smaller, repair, fast web view, info, and OCR. Images: to PDF, convert, resize. Archives: the Zip app (open .zip, .7z, .rar and more; make .zip and .7z with an optional password). Security: check and clean a PDF, passwords, permissions, restrictions, metadata, and folder and drive scans for Windows, Linux and macOS. Advanced: type a qpdf or magick command. The first use of each engine downloads it once (2 to 7 MB); then it works offline. Free software: qpdf (Apache-2.0), ImageMagick (ImageMagick License), 7-Zip (LGPL-2.1 + unRAR license, in the Zip app), BentoPDF (AGPL-3.0, separate page, OCR only).</p></div></details>
 </header>
 <main class="xt" id="main">
   <!-- left: every tool, each with its own colored symbol (like Settings on the iPad); center: the chosen tool -->
   <nav class="xt-side" id="side" aria-label="Tools">
     <label class="xt-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-      <input type="search" id="q" placeholder="Search 130 tools" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Search tools"></label>
+      <input type="search" id="q" placeholder="Search tools" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Search tools"></label>
     <div id="side-list"></div>
   </nav>
   <section class="xt-pane" id="pane">
@@ -40,12 +40,7 @@
     
     <div class="xt-cols" id="popular"></div>
   </div>
-  <div class="xt-home" id="catalog" hidden>
-    <section class="xt-head k-pdf"><span class="xt-chip" id="c-ic"></span><div><h1>All PDF tools</h1><p id="c-sub"></p></div></section>
-    <div id="boxes" class="xt-cols"></div>
-  </div>
-
-  <!-- a tool that runs here (qpdf, ImageMagick, 7-Zip) -->
+  <!-- a tool that runs here (qpdf, ImageMagick) -->
   <div class="xt-tool" id="tool" hidden>
     <section class="xt-head">
       <span class="xt-chip" id="t-ic"></span>
@@ -67,7 +62,9 @@
         <div class="xt-seg" id="o-fmt"><button type="button" data-v="jpg" class="on">JPG</button><button type="button" data-v="png">PNG</button><button type="button" data-v="webp">WebP</button><button type="button" data-v="pdf">PDF</button></div></div>
       <div class="xt-field" data-for="resize" hidden><span>Size</span>
         <div class="xt-seg" id="o-size"><button type="button" data-v="50%" class="on">50%</button><button type="button" data-v="25%">25%</button><button type="button" data-v="1920x1920&gt;">≤ 1920 px</button><button type="button" data-v="1080x1080&gt;">≤ 1080 px</button></div></div>
-      <label class="xt-field" data-for="zip 7z extract lock unlock" hidden><span id="o-pass-l">Password</span><input type="password" id="o-pass" autocomplete="new-password" placeholder="optional"></label>
+      <label class="xt-field" data-for="lock unlock perms" hidden><span id="o-pass-l">Password</span><input type="password" id="o-pass" autocomplete="new-password" placeholder="optional"></label>
+      <div class="xt-field" data-for="perms" hidden><span>Block</span>
+        <div class="xt-checks"><label><input type="checkbox" id="o-no-print" checked> Printing</label><label><input type="checkbox" id="o-no-extract" checked> Copying text</label><label><input type="checkbox" id="o-no-modify" checked> Editing</label></div></div>
       <label class="xt-field" data-for="cmd" hidden><span>Command</span><input type="text" id="o-cmd" placeholder='qpdf --show-npages "my file.pdf"' autocapitalize="off" autocorrect="off" spellcheck="false"></label>
       <div class="xt-row"><button type="button" class="xt-btn xt-go" id="go" disabled>Run</button><button type="button" class="xt-btn" id="clear">Clear</button></div>
     </div>
@@ -79,7 +76,7 @@
     </div>
   </div>
 
-  <!-- a tool page shown inside the app (BentoPDF tools, archive browser, folder scans, PDF check) -->
+  <!-- a tool page shown inside the app (Zip app, PDF check, folder scans, OCR) -->
   <div class="xt-frame-wrap" id="framewrap" hidden>
     <section class="xt-head" id="f-head"><span class="xt-chip" id="f-ic"></span><div><h1 id="f-title"></h1><p id="f-sub"></p></div></section>
     <iframe class="xt-frame" id="frame" title="Tool"></iframe>
@@ -88,7 +85,6 @@
 </main>
 <input type="file" id="fi" multiple hidden>
 <script src="../../InkShell/inktools/inktools.js?v=4"></script>
-<script src="catalog.js?v=1"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
