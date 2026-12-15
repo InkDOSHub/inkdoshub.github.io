@@ -434,13 +434,12 @@
 "{size} to download": "{size} zu laden",
 "{size} to update": "{size} zu aktualisieren",
 "{start} to {end} · {length}": "{start} bis {end} · {length}",
-"“Extract sound” keeps only the sound of a long recording, without storing the video.": "„Ton extrahieren“ behält nur den Ton einer langen Aufnahme, ohne das Video zu speichern."
-},
+"“Extract sound” keeps only the sound of a long recording, without storing the video.": "„Ton extrahieren“ behält nur den Ton einer langen Aufnahme, ohne das Video zu speichern.",
 "Clear app data": "App-Daten löschen",
 "Delete data saved by the apps (Wine C: drive, transcription models, caches)? The offline copy and document recovery are kept.": "Von den Apps gespeicherte Daten löschen (Wine-Laufwerk C:, Transkriptionsmodelle, Caches)? Die Offline-Kopie und die Dokumentwiederherstellung bleiben erhalten.",
-"Clear": "Löschen",
 "App data cleared ✓": "App-Daten gelöscht ✓",
 "Delete everything from this site": "Alles von dieser Website löschen",
 "Delete ALL data of this site on this device (offline copy, app data, document recovery, settings)?": "ALLE Daten dieser Website auf diesem Gerät löschen (Offline-Kopie, App-Daten, Dokumentwiederherstellung, Einstellungen)?",
 "Used by this site: {used}. Browser limit left for the site: {free}.": "Von dieser Website belegt: {used}. Verbleibendes Browser-Limit für die Website: {free}."
+}
 }

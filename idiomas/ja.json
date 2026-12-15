@@ -434,13 +434,12 @@
 "{size} to download": "ダウンロード: {size}",
 "{size} to update": "アップデート: {size}",
 "{start} to {end} · {length}": "{start}～{end} · {length}",
-"“Extract sound” keeps only the sound of a long recording, without storing the video.": "「サウンドを抽出」は長い録画のサウンドだけを残し、ビデオは保存しません。"
-},
+"“Extract sound” keeps only the sound of a long recording, without storing the video.": "「サウンドを抽出」は長い録画のサウンドだけを残し、ビデオは保存しません。",
 "Clear app data": "アプリのデータを消去",
 "Delete data saved by the apps (Wine C: drive, transcription models, caches)? The offline copy and document recovery are kept.": "アプリが保存したデータ（Wine の C: ドライブ、文字起こしモデル、キャッシュ）を削除しますか？オフラインコピーと文書の復元データは残ります。",
-"Clear": "消去",
 "App data cleared ✓": "アプリのデータを消去しました ✓",
 "Delete everything from this site": "このサイトのデータをすべて削除",
 "Delete ALL data of this site on this device (offline copy, app data, document recovery, settings)?": "この端末にあるこのサイトのすべてのデータ（オフラインコピー、アプリのデータ、文書の復元、設定）を削除しますか？",
 "Used by this site: {used}. Browser limit left for the site: {free}.": "このサイトの使用量: {used}。ブラウザがこのサイトに許可する残り: {free}。"
+}
 }
