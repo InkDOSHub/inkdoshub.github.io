@@ -7,7 +7,6 @@ auditoria/
 worker.js
 wrangler.jsonc
 apps/video/cortar/ffmpeg-core/ffmpeg-core.wasm
-apps/video/cortar/ffmpeg-core-mt/ffmpeg-core.wasm
 artcraft/deckcraft/*_bg.wasm
 artcraft/wordcraft/*_bg.wasm
 visualizadores/bentopdf/libreoffice-wasm/soffice.data.gz

@@ -35,7 +35,7 @@ The old addresses (`apps/webcam/`, `terminal/`, `apps/alpine/`, `apps/xeos-tests
 | InkTools | PDF, image and security tools in one app: qpdf and ImageMagick from InkShell's catalog run here and read big files a piece at a time. Archives open the Zip app (the Hub's only 7-Zip, with RAR). OCR runs [Tesseract](https://github.com/naptha/tesseract.js) (Apache-2.0) here, one page at a time (BentoPDF was removed: it used too much memory on big PDFs) | `apps/inktools/` |
 | Viewers (inside the document apps) | OpenDocument (.odt/.ods/.odp, WebODF) and Apple (.pages/.numbers/.key, pnk), view only | `visualizadores/` |
 | Photos | Gallery, viewer and simple editor (crop, rotate, flip, straighten, exposure, brightness, contrast, saturation, warmth, tint) | `apps/foto/` |
-| Video | Player and simple editor (trim, sound, export at original/1080p/720p/480p) with ffmpeg.wasm 0.12.5 (2 threads, file read in place) | `apps/video/` |
+| Video | Player and simple editor (trim, sound, export at original/1080p/720p/480p) with ffmpeg.wasm 0.12.5 (single-thread, file read in place) | `apps/video/` |
 | Music | Player with playlist, 10-band equalizer, volume boost, balance and speed | `apps/musica/` |
 | Recorder | Records computer audio, microphone or screen sound; each recording downloads automatically and shows up in Music | `apps/gravador/` |
 | Webcam | Turns the iPhone camera into a PC webcam over WebRTC (up to 4K 60 fps), paired by QR code with [PeerJS](https://github.com/peers/peerjs) (its free public server is used only for pairing). On Windows, OBS Studio or the native receiver turns it into a virtual camera | [InkCam](https://github.com/InkDOSHub/InkCam) |
