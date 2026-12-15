@@ -92,9 +92,33 @@
     return sim;
   }
 
+  /* NO-COPIES (owner 2026-12-15): handing a file to an app means writing a copy of it to this site's storage.
+     Big files are not copied: the app is opened and the file is chosen there, so it is read where it is. */
+  var GRANDE = 50e6;
+  function grande(files) { return files.reduce(function (n, f) { return n + (f.size || 0); }, 0) > GRANDE; }
+  function urlApp(rota, files) {
+    if (OFFICE[rota.app] && usaArtcraft(rota.app, files[0] && files[0].name)) return RAIZ + "apps/" + { documentos: "wordcraft", planilhas: "gridcraft", apresentacoes: "deckcraft" }[rota.app] + "/";
+    if (INKDOS[rota.app]) return RAIZ + "inkdos/apps/" + INKDOS[rota.app] + "/index.html?suite=1";
+    if (rota.app === "codigo") return RAIZ + "apps/codigo/";
+    return RAIZ + P.apps.filter(function (a) { return a.id === rota.app; })[0].url;
+  }
+  function avisoGrande(rota, files) {
+    nota.textContent = t("{file} is big ({size}). To read it where it is, without a copy, open {app} and choose it there.",
+      { file: files[0].name, size: window.inkTamanho ? inkTamanho(files[0].size) : Math.round(files[0].size / 1e6) + " MB", app: nomeApp(rota.app) });
+    lista.innerHTML = "";
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "botao";
+    b.textContent = t("Open {app}", { app: nomeApp(rota.app) });
+    b.addEventListener("click", function () { location.href = urlApp(rota, files); });
+    lista.appendChild(b);
+    sec.hidden = false;
+    sec.scrollIntoView({ block: "nearest" });
+  }
+
   /* Prepares the hand-off and returns the address of the app that opens the files. */
   function preparar(rota, files) {
     var id = idNovo();
+    if (grande(files)) return Promise.reject({ grande: true });
     // Home screen preference: Word, Excel and PowerPoint open in ArtCraft (full) instead of InkDOS (fast)
     if (OFFICE[rota.app] && usaArtcraft(rota.app, files[0] && files[0].name)) {
       return bytes(files.slice(0, 1)).then(function (l) {
@@ -173,7 +197,7 @@
         preparar(x.rota, x.files).then(function (url) {
           if (w) { w.location.replace(url); b.textContent = t("Opened: {name}", { name: b.textContent }); }
           else location.href = url;
-        }, function () { if (w) w.close(); b.disabled = false; nota.textContent = t("Could not keep the file for the app. Try again."); });
+        }, function (e) { if (w) w.close(); b.disabled = false; if (e && e.grande) avisoGrande(x.rota, x.files); else nota.textContent = t("Could not keep the file for the app. Try again."); });
       });
       lista.appendChild(b);
     });
@@ -205,7 +229,7 @@
     if (r.grupos.length === 1 && !r.semApp.length && !r.bloq.length) {
       document.documentElement.classList.add("abrindo-arquivo");
       return preparar(r.grupos[0].rota, r.grupos[0].files).then(function (url) { location.replace(url); },
-        function () { document.documentElement.classList.remove("abrindo-arquivo"); mostrar(r); });
+        function (e) { document.documentElement.classList.remove("abrindo-arquivo"); if (e && e.grande) avisoGrande(r.grupos[0].rota, r.grupos[0].files); else mostrar(r); });
     }
     mostrar(r);
   }

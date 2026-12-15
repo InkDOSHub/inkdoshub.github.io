@@ -748,7 +748,8 @@
 "Choose the video": "Escolha o vídeo",
 "Choose video": "Escolher vídeo",
 "Could not read the sound of this file: {error}": "Não deu para ler o som deste arquivo: {error}",
-"Model ready.": "Modelo pronto."
+"Model ready.": "Modelo pronto.",
+"{file} is big ({size}). To read it where it is, without a copy, open {app} and choose it there.": "{file} é grande ({size}). Para ler de onde está, sem cópia, abra o {app} e escolha o arquivo lá."
 },
 "Clear app data": "Liberar espaço (apagar dados dos apps)",
 "Delete data saved by the apps (Wine C: drive, transcription models, caches)? The offline copy and document recovery are kept.": "Apagar os dados guardados pelos apps (disco C: do Wine, modelos da transcrição, caches)? A cópia offline e a recuperação de documentos ficam.",
