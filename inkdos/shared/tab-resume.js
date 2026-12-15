@@ -27,6 +27,11 @@
   const DB = 'inkdos-recents', WORK_MS = 45000, PER_APP = 10, MAX_PICTURE = 2 * 1024 * 1024, BUDGET = 16 * 1024 * 1024, KEEP_MS = 60 * 864e5, HANDOFF_MS = 6e4;
   const SCROLL = !(script && script.dataset.scroll === 'off'), ASK = !(script && script.dataset.ask === 'off'), HOST = script && script.dataset.recentHost || '';
   const APP = (g.location.pathname.replace(/\/index\.html$/, '/').replace(/\/+$/, '') || '/');
+  // NO-RECENTS (owner 2026-12-15): no Recent list. It kept a copy of every opened file, of any size, and rewrote
+  // edited files every 45 s; that wore the device's disk for a shortcut. Unsaved work is kept by shared/work-safety.js
+  // (written only when it changes, deleted on save). The old entries are cleared once to free their space.
+  const RECENTS = false;
+  if (!RECENTS) { try { const r = g.indexedDB && g.indexedDB.open('inkdos-recents', 1); if (r) { r.onupgradeneeded = () => { r.result.createObjectStore('recent'); r.result.createObjectStore('handoff'); }; r.onsuccess = () => { const d = r.result; try { const t = d.transaction(['recent'], 'readwrite'); t.objectStore('recent').clear(); t.oncomplete = t.onerror = () => d.close(); } catch (_) { d.close(); } }; } } catch (_) {} }
   for (const old of ['inkdos-tab-resume', 'inkdos-tab-resume2']) { try { g.indexedDB && g.indexedDB.deleteDatabase(old); } catch (_) {} } // unreleased versions
   // A tab the browser reloaded (Safari restoring a dropped tab, or a refresh) or went back to, not one opened anew.
   const reloaded = (() => { try { const n = g.performance.getEntriesByType('navigation')[0]; if (n) return n.type === 'reload' || n.type === 'back_forward'; return g.performance.navigation && g.performance.navigation.type !== 0; } catch (_) { return false; } })();
@@ -68,7 +73,7 @@
   }
   // Records (or updates) the recent entry of a file; `patch` may hold picture (Blob), scroll, page.
   async function remember(name, size, patch = {}) {
-    if (!name) return;
+    if (!name || !RECENTS) return;
     if (patch.picture && patch.picture.size > MAX_PICTURE) delete patch.picture;
     const k = keyOf(name, size);
     try { await tx(['recent'], 'readwrite', async s => { const v = (await req(s.get(k))) || { app: APP, name, size: Number(size || 0) }; s.put({ ...v, ...patch, at: Date.now() }, k); }); } catch (_) { return; }
@@ -121,7 +126,7 @@
   // ---- unsaved changes: the entry holds the edited version while there are any
   async function keepWork() {
     const P = g.InkDOSSaveProvider;
-    if (!current || keeping || !P || typeof P.isDirty !== 'function' || typeof P.snapshot !== 'function') return;
+    if (!RECENTS || !current || keeping || !P || typeof P.isDirty !== 'function' || typeof P.snapshot !== 'function') return;
     let dirty = false; try { dirty = !!P.isDirty(); } catch (_) { return; }
     if (!dirty) { if (current.sawDirty && current.edited) { current.edited = false; remember(current.name, current.size, { edited: false }); } return; } // saved
     current.sawDirty = true; keeping = true;
@@ -150,7 +155,7 @@
     ss.set(STATE_KEY, id);
     // What lets the Recent list open it directly: on a computer a link to the file itself, else a copy.
     const handle = g.InkDOSFileHandles && g.InkDOSFileHandles.get([file.name, file.size, file.lastModified].join('|'));
-    recentOf(id.name, id.size).then(async v => {
+    if (RECENTS) recentOf(id.name, id.size).then(async v => {
       if (v && v.scroll) restoreScroll(v.scroll);
       if (from) return remember(id.name, id.size, {});
       const keepHandle = handle || (v && v.handle) || null;
@@ -193,6 +198,7 @@
   let renderSeq = 0;
   async function render() {
     const card = doc.querySelector(HOST || '.start-state .start-card'); if (!card) return;
+    if (!RECENTS) { const old = card.querySelector('.inkdos-recents'); if (old) old.remove(); return; }
     const seq = ++renderSeq, items = await list(); if (seq !== renderSeq) return;
     let box = card.querySelector('.inkdos-recents');
     if (!items.length) { if (box) box.remove(); return; }
@@ -364,12 +370,16 @@
   }
   async function home() {
     if (!editing()) return;
-    if (fileOpen) {
+    if (!RECENTS) {
+      // unsaved changes go into the recovery draft (offered again on the start screen), written before leaving
+      const S = g.InkDOSWorkSafety;
+      try { if (S && S.flush) await S.flush(); } catch (_) {}
+    } else if (fileOpen) {
       for (let i = 0; keeping && i < 50; i++) await new Promise(r => setTimeout(r, 100));
       try { await keepWork(); } catch (_) {}
       try { saveScroll(true); } catch (_) {}
     } else if (!(await keepNew()) && !g.confirm('Leave this new file? It could not be kept in Recent, so unsaved changes will be lost.')) return;
     g.location.assign(g.location.pathname + g.location.search);
   }
-  g.InkDOSTabResume = Object.freeze({ opened, remember, recentOf, render, reloaded, home, get fileOpen() { return fileOpen; }, get editing() { return editing(); } });
+  g.InkDOSTabResume = Object.freeze({ recents: RECENTS, opened, remember, recentOf, render, reloaded, home, get fileOpen() { return fileOpen; }, get editing() { return editing(); } });
 })(globalThis);
