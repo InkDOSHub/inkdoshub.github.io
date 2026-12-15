@@ -1,5 +1,5 @@
 # Builds the test files (simple, medium and complex for each app) with tools/gerar_arquivos_teste.py
-# and publishes them to the "arquivos-teste" release, used by windows/teste-arquivos.bat.
+# and publishes them to the "arquivos-teste" release: sample PDF, DOCX, XLSX, PPTX, TXT, EPUB, JPG, MP4, MP3, JS, Excalidraw to try the apps.
 name: arquivos-teste
 on:
   workflow_dispatch:
