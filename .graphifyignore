@@ -8,7 +8,6 @@ graphify-out/
 *.map
 apps/codigo/vscode/
 visualizadores/
-artcraft/
 pdf.worker*
 **/lib/
 **/dist/

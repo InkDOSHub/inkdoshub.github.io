@@ -11,7 +11,6 @@ Copy of the InkDOS apps inside InkDOS Hub
 - The InkDOS repository was deleted on 2026-10-29: this copy is now maintained here.
 - Changes (made by the old tools/adaptar_inkdos.py, which is in the git history, and then by hand):
   - each app's index.html loads ../../../assets/gerenciador-app.js (opens apps in named tabs);
-  - "Edit with ArtCraft" opens the ArtCraft editors (apps/*craft/) in a new page
     (runtime/platform/file-launch.js of each app).
   - documents, spreadsheets and presentations: the viewers open /visualizadores/ of this site;
   - PDF: without the "Edit PDF" button and the BentoPDF passwords (they live in the Edit PDF app);

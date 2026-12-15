@@ -68,15 +68,6 @@ sheet ("Save to Files") or a download.
   `/mnt/ipad/.inkdoshub` folder (`pedido`, `estado`). On a Linux restored from an old Save, without
   `inksessao`, the page sends the program through the folder and types the command that starts it (asking first).
 
-## ArtCraft editors (`../artcraft/`, `../apps/*craft/`)
-
-WordCraft, GridCraft and DeckCraft (ArtCraft, MIT/Apache-2.0) come prebuilt from the web releases via
-the `.github/workflows/artcraft.yml` action (every Monday and manually). "Edit with ArtCraft" in the InkDOS
-apps and the "ArtCraft" preference in the ☰ menu store the document in the `inkdos-tool-handoff` IndexedDB
-and open `apps/<editor>/?inkdos-handoff=<id>`; `assets/artcraft-host.js` hands
-the file to the editor (postMessage bridge `?host=parent` in WordCraft and GridCraft; simulated
-drag-and-drop in DeckCraft). Save downloads the file.
-
 ## "Open file" button (`lancador.js`)
 
 - **Open file** (top of the home screen): opens the system picker (on iPhone, the Files app), any
