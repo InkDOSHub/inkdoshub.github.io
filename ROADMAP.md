@@ -15,8 +15,8 @@ Rewritten on 2026-12-14 (the InkOS protocol items ended with InkOS and InkSoC, c
 - Where it applies (review 2026-12-15): Edit video and Video (ffmpeg, 2 threads, reused worker), Recorder (sound pieces
   reused worker, whisper 2 threads), Zip (7-Zip already reads in place and writes to OPFS; its build is single-thread,
   so only the reopen-on-death rule). Not needed: Photos (canvas, ~0.2 s for 12 MP), Music, Webcam, Transfer (already
-  sends in slices), ArtCraft (no heavy jobs); Edit PDF viewers are third-party bundles; InkTools lives in InkShell and ran
-  without worker deaths on the iPhone (HUB-CHECK v2-v7).
+  sends in slices), ArtCraft (no heavy jobs); InkTools lives in InkShell and ran without worker deaths on the iPhone
+  (HUB-CHECK v2-v7). PDF tools are qpdf/ImageMagick (terminal engine, file read in pieces); OCR is the only BentoPDF page left.
 - Measure with `tools/testes/mem-webkit.mjs` (`.github/workflows/mem-webkit.yml`, [CI-WebKit] + [CI-Chromium]).
 
 ## Done
@@ -24,6 +24,7 @@ Rewritten on 2026-12-14 (the InkOS protocol items ended with InkOS and InkSoC, c
 | Item | Before | After |
 |---|---|---|
 | MEM-AUDIO: transcription reads the sound one 10-minute piece at a time (`apps/gravador/som-worker.js`) | 1 h of audio: +4481 MB [CI-Chromium] | +558 MB |
+| PDF-TERMINAL: InkTools PDF tools on qpdf (InkShell's engine); BentoPDF kept only for OCR; one 7-Zip (the Zip app) | BentoPDF: a 200 MB PDF grew to ~1 GB and closed the tab [owner, iPhone]; two 7-Zip builds | qpdf reads the file in pieces; metadata, permissions, clean copy, reverse, repair, fast web view [Chromium, local, 14/14] |
 | MEM-VIDEO: Edit video always single-thread (reads the file in place; the multithread build is removed) | 475 MB export: +1338 MB, 77 s [CI-Chromium] | +249 MB, 238 s [Chromium, local] |
 
 ## Ideas (not started)

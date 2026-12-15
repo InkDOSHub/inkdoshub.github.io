@@ -748,5 +748,6 @@
 "App data cleared ✓": "Dados dos apps apagados ✓",
 "Delete everything from this site": "Apagar tudo deste site",
 "Delete ALL data of this site on this device (offline copy, app data, document recovery, settings)?": "Apagar TODOS os dados deste site neste aparelho (cópia offline, dados dos apps, recuperação de documentos, ajustes)?",
-"Used by this site: {used}. Browser limit left for the site: {free}.": "Usado por este site: {used}. Limite do navegador ainda livre para o site: {free}."
+"Used by this site: {used}. Browser limit left for the site: {free}.": "Usado por este site: {used}. Limite do navegador ainda livre para o site: {free}.",
+"PDF, image and security tools in one app: merge, split, rotate, OCR, convert images, check, clean and lock PDFs. Nothing is uploaded.": "Ferramentas de PDF, imagem e segurança num app só: juntar, dividir, girar, OCR, converter imagens, verificar, limpar e proteger PDFs. Nada é enviado."
 }
