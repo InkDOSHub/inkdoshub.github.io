@@ -5,9 +5,13 @@ Rewritten on 2026-12-14 (the InkOS protocol items ended with InkOS and InkSoC, c
 
 ## Rule for every app (owner 2026-12-14)
 
-- **One core per job, by default.** Read files in place (in pieces) and keep memory low; no multithread builds that
-  copy a whole file into memory. The Hub apps have no swap (that is only the terminal): past the tab's limit the
-  system closes the tab. Fewer variants also means fewer things to break.
+- **Two cores per heavy job, file read in place** (owner 2026-12-14, VIDEO-2CORES; was one core). HUB-CHECK v7 on the
+  iPhone, export 10 s 1080p to 720p, ffmpeg time: 1 core 13.6 s, 2 threads 6.2 s (2.19x), 4 threads 5.9 s (2.32x);
+  separate jobs on separate cores gained less (4 at once 1.63x, mixed jobs 0.85x). Never copy a whole file into memory
+  (the old multithread mode: +1338 MB). The Hub apps have no swap (that is only the terminal).
+- **Open a big worker (ffmpeg) once and reuse it**; if it dies before answering, open it again after 2 s (up to 3
+  times). On the iPhone (Safari 27.2) a new ffmpeg worker opened right after another closed often died while loading.
+- Check on the device: https://hub.inkdos.workers.dev/testes/check/ (time, OK/FAIL, tab closed).
 - Measure with `tools/testes/mem-webkit.mjs` (`.github/workflows/mem-webkit.yml`, [CI-WebKit] + [CI-Chromium]).
 
 ## Done

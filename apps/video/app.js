@@ -111,8 +111,7 @@ function duracaoDe(arquivo) {
     v.src = u;
   });
 }
-let worker = null;
-const cancelar = () => { if (worker) { worker.terminate(); worker = null; } fecharPainel(); };
+const cancelar = () => { inkFfmpeg.cancelar(); fecharPainel(); };
 $("extrair").onclick = () => $("arquivo-som").click();
 $("arquivo-som").onchange = async (e) => {
   const arquivo = e.target.files[0];
@@ -121,34 +120,25 @@ $("arquivo-som").onchange = async (e) => {
   video.pause();
   painel(t("Extract sound"), t("Preparing (sound only)…"), 0, [{ texto: t("Cancel"), acao: cancelar }]);
   const dur = await duracaoDe(arquivo), t0 = Date.now();
-  worker = new Worker("cortar/cortar-worker.js?v=7", { type: "module" });
-  worker.onmessage = (ev) => {
-    const d = ev.data;
-    if (d.tipo === "progresso") {
-      painel(t("Extract sound"), t("Extracting the sound · {percent}% · {seconds} s", {
-        percent: Math.round(d.parte * 100).toLocaleString(InkIdioma.atual),
-        seconds: Math.round((Date.now() - t0) / 1000).toLocaleString(InkIdioma.atual),
-      }), dur ? d.parte : null, [{ texto: t("Cancel"), acao: cancelar }]);
-    }
-    if (d.tipo === "erro") {
-      worker.terminate(); worker = null;
-      painel(t("Could not extract the sound"), d.codigo === "semaudio" ? t("This video has no sound, or its sound could not be read.") : d.texto, null, [{ texto: t("OK"), acao: fecharPainel }]);
-    }
-    if (d.tipo === "pronto") {
-      worker.terminate(); worker = null;
-      const arq = new File([d.blob], arquivo.name.replace(/\.[^.]+$/, "") + d.ext, { type: d.blob.type });
-      InkBiblioteca("inkdoshub-musica").adicionar([arq]).then((novos) => {
-        try { localStorage.setItem("inkdoshub-musica-atual", String(novos[0].id)); } catch (_) {}
-        painel(t("Done"), t("{name} ({size}) is in the Music list. The video was not stored here: if you no longer need it, delete it from Photos or Files.", { name: arq.name, size: inkTamanho(arq.size) }), null, [
-          { texto: t("Save to device"), acao: () => inkPartilhar(arq) },
-          { texto: t("Open in Music"), principal: true, acao: () => { location.href = "../musica/"; } },
-        ]);
-      });
-    }
-  };
-  worker.onerror = (ev) => painel(t("Could not extract the sound"), ev.message || t("ffmpeg error"), null, [{ texto: t("OK"), acao: fecharPainel }]);
-  // huge end when the duration is unknown: ffmpeg stops at the end of the file
-  worker.postMessage({ arquivo, ini: 0, fim: dur || 360000, som: true, soSom: true, altura: 0 });
+  // one ffmpeg worker for the page, reused (ffmpeg-tarefa.js); huge end when the duration is unknown (stops at the end)
+  inkFfmpeg.rodar({ arquivo, ini: 0, fim: dur || 360000, som: true, soSom: true, altura: 0 }, (parte) => {
+    painel(t("Extract sound"), t("Extracting the sound · {percent}% · {seconds} s", {
+      percent: Math.round(parte * 100).toLocaleString(InkIdioma.atual),
+      seconds: Math.round((Date.now() - t0) / 1000).toLocaleString(InkIdioma.atual),
+    }), dur ? parte : null, [{ texto: t("Cancel"), acao: cancelar }]);
+  }).then((d) => {
+    const arq = new File([d.blob], arquivo.name.replace(/\.[^.]+$/, "") + d.ext, { type: d.blob.type });
+    InkBiblioteca("inkdoshub-musica").adicionar([arq]).then((novos) => {
+      try { localStorage.setItem("inkdoshub-musica-atual", String(novos[0].id)); } catch (_) {}
+      painel(t("Done"), t("{name} ({size}) is in the Music list. The video was not stored here: if you no longer need it, delete it from Photos or Files.", { name: arq.name, size: inkTamanho(arq.size) }), null, [
+        { texto: t("Save to device"), acao: () => inkPartilhar(arq) },
+        { texto: t("Open in Music"), principal: true, acao: () => { location.href = "../musica/"; } },
+      ]);
+    });
+  }, (e) => {
+    if (e.cancelado) return;
+    painel(t("Could not extract the sound"), e.codigo === "semaudio" ? t("This video has no sound, or its sound could not be read.") : e.message || t("ffmpeg error"), null, [{ texto: t("OK"), acao: fecharPainel }]);
+  });
 };
 
 $("titulo").textContent = t("No video");
