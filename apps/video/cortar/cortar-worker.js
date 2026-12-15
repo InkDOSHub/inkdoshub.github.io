@@ -1,11 +1,13 @@
 // Exports the chosen segment with ffmpeg.wasm, reading the file in place (WORKERFS, never a full copy in memory).
-// ONE-CORE (owner 2026-12-15): always the single-thread build, one core per job: steadier and less memory than the
-// multithread build (~+500 MB more in Chromium, and it could get stuck on iPhone). The page keeps this worker open and
-// reuses it (ffmpeg-tarefa.js).
+// VIDEO-2CORES (owner 2026-12-14): on an isolated page it uses the multithread build with 2 threads. HUB-CHECK v7 on the
+// iPhone, 10 s 1080p to 720p, ffmpeg time: 1 core 13.6 s, 2 threads 6.2 s (2.19x), 4 threads 5.9 s (2.32x). The old
+// multithread mode copied the whole video into memory (+1338 MB for 475 MB); reading in place it is ~+500 MB [Chromium].
+// Any multithread failure falls back to single-thread. The page keeps this worker open and reuses it (ffmpeg-tarefa.js).
 // Request: {arquivo: File, ini, fim (seconds), som (bool), soSom (bool: audio only, as .m4a), altura (0 = original)}.
 // Resposta: {tipo: "progresso", parte} ... {tipo: "pronto", blob} ou {tipo: "erro", texto, codigo}.
 // The error text is technical (English); codigo "vazio" = ffmpeg produced nothing (the page translates it).
-const PASTA = "./ffmpeg-core/";
+const PODE_MT = self.crossOriginIsolated && typeof SharedArrayBuffer === "function";
+let MT = PODE_MT, PASTA = MT ? "./ffmpeg-core-mt/" : "./ffmpeg-core/";
 // errors outside exportar() (e.g. inside ffmpeg.wasm callbacks) reach the page with their text, not as a bare
 // "worker error" (HUB-CHECK on iPhone: Safari gave no message)
 const contar = (e) => postMessage({ tipo: "erro", texto: "worker: " + String((e && (e.message || (e.reason && e.reason.message) || e.reason)) || e), codigo: "" });
@@ -17,8 +19,9 @@ async function carregar() {
   const { default: createFFmpegCore } = await import(PASTA + "ffmpeg-core.js");
   const u = (f) => new URL(PASTA + f, import.meta.url).href;
   const extra = { wasmURL: u("ffmpeg-core.wasm") };
+  if (MT) extra.workerURL = u("ffmpeg-core.worker.js");
   core = await createFFmpegCore({
-    // like @ffmpeg/ffmpeg 0.12 does: the .wasm address goes after the "#", in base64
+    // like @ffmpeg/ffmpeg 0.12 does: the .wasm (and thread worker) addresses go after the "#", in base64
     mainScriptUrlOrBlob: u("ffmpeg-core.js") + "#" + btoa(JSON.stringify(extra)),
   });
   core.setLogger(({ message }) => {
@@ -30,11 +33,19 @@ async function carregar() {
 
 const f3 = (n) => Math.max(0, n).toFixed(3);
 
-const rodar = (c, args) => c.exec(...args);
+// the multithread build needs "-threads" (it fails without it): 2 threads, before the last "-y <output>"
+const rodar = (c, args) => c.exec(...(MT ? [...args.slice(0, -2), "-threads", "2", ...args.slice(-2)] : args));
 
 onmessage = async ({ data }) => {
+  // the page asks for one core after a multithread run got stuck (ffmpeg-tarefa.js watchdog)
+  if (data.umNucleo && MT) { MT = false; PASTA = "./ffmpeg-core/"; core = null; }
   try { await exportar(data); }
   catch (e) {
+    if (MT && !(e && e.codigo)) {
+      try { core && core.FS.unmount("/in"); } catch (_) {}
+      MT = false; PASTA = "./ffmpeg-core/"; core = null;
+      try { await exportar(data); return; } catch (e2) { e = e2; }
+    }
     try { core && core.FS.unmount("/in"); } catch (_) {}
     postMessage({ tipo: "erro", texto: String((e && e.message) || e), codigo: (e && e.codigo) || "" });
   }

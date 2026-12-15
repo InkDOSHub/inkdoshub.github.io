@@ -33,7 +33,7 @@
 <main class="ink-main chk">
   <p>Runs the heavy jobs of the Hub apps on this device with test files made here (nothing of yours is used or sent):
   a 12 MP photo, 20 minutes of sound read in pieces for the transcription, a 1080p video exported to 720p,
-  the InkTools programs (ImageMagick, qpdf, 7-Zip), and then the same jobs one after another (one core each). About 3–5 minutes. Keep this page in front.</p>
+  the InkTools programs (ImageMagick, qpdf, 7-Zip), the video export with 1 core against 1 to 8 threads, and then the same jobs one at a time against several at the same time (one core each). About 5–10 minutes. Keep this page in front.</p>
   <p>Safari does not tell a page how much memory it uses, so this page records each step before it starts:
   if the tab closes, opening it again shows the step where it stopped.</p>
   <div class="acoes"><button class="ink-btn on" id="ir" type="button">Start</button>
@@ -43,6 +43,6 @@
   <input type="file" id="arq" hidden>
   <textarea id="saida" readonly placeholder="The result appears here."></textarea>
 </main>
-<script src="check.js?v=8"></script>
+<script src="check.js?v=9"></script>
 </body>
 </html>

@@ -135,7 +135,7 @@
       deslocamento = ini / 16000;
       durParte = audio.length / 16000;
       fimParte = ok;
-      var threads = 1; // ONE-CORE (owner 2026-12-15): one core per job, steadier and less memory
+      var threads = Math.min(2, navigator.hardwareConcurrency || 1); // VIDEO-2CORES (owner 2026-12-14): 2 cores per heavy job
       // last argument: whisper translates the speech to English (it only translates to English)
       var r = M.full_default(instancia, audio, $("tr-idioma").value, threads, $("tr-saida").value === "en");
       if (r !== 0) { fimParte = null; erro(new Error(t("Transcription failed ({code}).", { code: r }))); }
