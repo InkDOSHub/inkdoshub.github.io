@@ -11,22 +11,6 @@ const VIEWERS=Object.freeze([
  {viewer:'pnk',ext:['key'],label:'Apple Keynote'}
 ]);
 const LOAD_TIMEOUT_MS=45000;
-// OpenDocument files are view only here; ArtCraft edits them. The notice opens the file there
-// (InkDOSFileLaunch.openInOffice, file-launch.js).
-const CONVERTIBLE=['odt','ods','odp'];
-function fullOffer(file){
- const m=/\.([a-z0-9]+)$/i.exec(String(file&&file.name||''));if(!m||!CONVERTIBLE.includes(m[1].toLowerCase()))return null;
- if(typeof global.InkDOSFileLaunch?.openInOffice!=='function')return null;
- const pt=/^pt/i.test(document.documentElement.lang||global.navigator.language||'');
- const bar=document.createElement('div');bar.className='external-viewer-notice';
- bar.style.cssText='display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;background:var(--surface,#fff);border-bottom:1px solid var(--border,#e3e8ef);font-size:13px';
- const text=document.createElement('span');text.style.cssText='flex:1;min-width:200px';
- text.textContent=pt?'Somente visualização aqui. Para editar, abra no ArtCraft.':'View only here. To edit, open it in ArtCraft.';
- const go=document.createElement('button');go.type='button';go.textContent=pt?'Editar com ArtCraft':'Edit with ArtCraft';
- go.style.cssText='height:30px;padding:0 12px;border:1px solid var(--border,#d5dce6);border-radius:8px;background:var(--hover,#f0f2f5);color:inherit;font:inherit;cursor:pointer';
- go.addEventListener('click',()=>global.InkDOSFileLaunch.openInOffice(file));
- bar.append(text,go);return bar;
-}
 function viewerFor(name){const m=/\.([a-z0-9]+)$/i.exec(String(name||''));const ext=m?m[1].toLowerCase():'';return VIEWERS.find(v=>v.ext.includes(ext))||null}
 // global.InkDOSToolsBase overrides the published site (local tests serve a stub viewer)
 const TOOLS_BASE=String(global.InkDOSToolsBase||'/visualizadores/'),TOOLS_ORIGIN=new URL(TOOLS_BASE,global.location.href).origin;
@@ -58,7 +42,7 @@ function create({host,cover=[]}={}){
    const timer=setTimeout(()=>finish(false,new Error('The viewer did not load. It is part of the InkDOS web edition and needs a connection the first time it is used.')),LOAD_TIMEOUT_MS);
    global.addEventListener('message',onMessage);
    cleanup=()=>{global.removeEventListener('message',onMessage);finish(false,new Error('closed'))};
-   frame.src=viewerUrl(v.viewer);const offer=fullOffer(file);if(offer)box.appendChild(offer);box.appendChild(frame);host.appendChild(box);
+   frame.src=viewerUrl(v.viewer);box.appendChild(frame);host.appendChild(box);
   });
  }
  return Object.freeze({show,close,get active(){return !!box}});

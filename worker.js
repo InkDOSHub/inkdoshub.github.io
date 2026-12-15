@@ -9,9 +9,7 @@ var EXTERNOS = {
   // Recorder transcription models (Safari failed the direct cross-origin download)
   "/apps/gravador/modelos/ggml-tiny-q5_1.bin": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin",
   "/apps/gravador/modelos/ggml-base-q5_1.bin": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin",
-  "/apps/gravador/modelos/ggml-small-q5_1.bin": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
-  // GridCraft Wasm (> 25 MiB limit in Workers assets -> resolved from origin)
-  "/artcraft/gridcraft/gridcraft-web-fdc723373f2aa0d8_bg.wasm": `${ORIGEM}/artcraft/gridcraft/gridcraft-web-fdc723373f2aa0d8_bg.wasm`
+  "/apps/gravador/modelos/ggml-small-q5_1.bin": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin"
 };
 
 var ISOLAR = {

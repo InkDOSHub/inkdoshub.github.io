@@ -15,15 +15,13 @@
   var grade = document.querySelector(".workspace-grid");
   var escondidos = ler(K_ESC);
   /* Device default (once, v2 of 2026-11-09). Later the person changes it in Customize.
-     iPhone: InkDOS editors; ArtCraft, Whiteboard, Webcam, Code, AI Chat and Games hidden.
-     iPad, computer browser and XeOS: the same, but ArtCraft instead of the InkDOS editors and Whiteboard shown.
+     iPhone: Whiteboard, Webcam, Code, AI Chat and Games hidden. iPad, computer browser and XeOS: the same, Whiteboard shown.
      Windows/Linux app: everything shown (native apps, fast). The main order comes back too. */
   try {
     if (!localStorage.getItem("inkdoshub-padrao-v2")) {
       var celular = /iPhone|iPod|Android.+Mobile/.test(navigator.userAgent);
       var base = ["webcam", "codigo", "ia", "jogos", "wasm"];
-      escondidos = window.inkHubNativo ? [] : celular ? base.concat(["wordcraft", "gridcraft", "deckcraft", "quadro"])
-        : base.concat(["documentos", "planilhas", "apresentacoes"]);
+      escondidos = window.inkHubNativo ? [] : celular ? base.concat(["quadro"]) : base;
       salvar(K_ESC, escondidos);
       localStorage.removeItem("inkdoshub-ordem");
       localStorage.setItem("inkdoshub-padrao-office", "1");
@@ -52,16 +50,6 @@
       if (window.inkHubNativo && escondidos.indexOf("inkos") < 0) { escondidos.push("inkos"); salvar(K_ESC, escondidos); }
       localStorage.setItem("inkdoshub-padrao-v6", "1");
     }
-    // v7 (2026-11-21): iPad and iPhone Safari use the InkDOS editors by default (ArtCraft hidden, Customize shows it again).
-    if (!localStorage.getItem("inkdoshub-padrao-v7")) {
-      if (!window.inkHubNativo && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1))) {
-        escondidos = escondidos.filter(function (id) { return id !== "documentos" && id !== "planilhas" && id !== "apresentacoes"; });
-        ["wordcraft", "gridcraft", "deckcraft"].forEach(function (id) { if (escondidos.indexOf(id) < 0) escondidos.push(id); });
-        salvar(K_ESC, escondidos);
-        localStorage.removeItem("inkdoshub-abrir-office");
-      }
-      localStorage.setItem("inkdoshub-padrao-v7", "1");
-    }
     // v8 (2026-12-02): the Linux terminal (InkShell) is shown and InkOS is hidden on every device
     // (iPhone, iPad, computer, XeOS, Windows/Linux app); Customize can still change it.
     if (!localStorage.getItem("inkdoshub-padrao-v8")) {
@@ -69,6 +57,13 @@
       if (escondidos.indexOf("inkos") < 0) escondidos.push("inkos");
       salvar(K_ESC, escondidos);
       localStorage.setItem("inkdoshub-padrao-v8", "1");
+    }
+    // v9 (2026-12-15, ARTCRAFT-OUT): ArtCraft left the Hub; the InkDOS editors are shown on every device.
+    if (!localStorage.getItem("inkdoshub-padrao-v9")) {
+      escondidos = escondidos.filter(function (id) { return ["documentos", "planilhas", "apresentacoes", "wordcraft", "gridcraft", "deckcraft"].indexOf(id) < 0; });
+      salvar(K_ESC, escondidos);
+      localStorage.removeItem("inkdoshub-abrir-office");
+      localStorage.setItem("inkdoshub-padrao-v9", "1");
     }
   } catch (_) {}
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }

@@ -1,3 +1,0 @@
-deckcraft v0.20.0
-gridcraft v0.20.0
-wordcraft v0.19.1

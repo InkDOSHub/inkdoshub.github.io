@@ -26,7 +26,6 @@ GRUPOS = [
     ("gravador", "Recorder", ["apps/gravador"]),
     ("transferir", "Transfer", ["apps/transferir"]),
     ("inkdos", "Documents (InkDOS)", ["inkdos"]),
-    ("artcraft", "ArtCraft editors", ["artcraft", "apps/wordcraft", "apps/gridcraft", "apps/deckcraft"]),
     ("visualizadores", "Viewers (OpenDocument, Apple)", ["apps/editar-pdf", "visualizadores"]),
     # OCR engine (Tesseract) and its languages, used by InkTools (OCR-TESSERACT, 2026-12-15)
     ("pdf-completo", "OCR: engine and languages", ["apps/inktools/ocr"]),

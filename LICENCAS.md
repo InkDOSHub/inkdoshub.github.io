@@ -11,7 +11,7 @@ This is not legal advice. For a paid product, check with a lawyer, especially th
 | Excalidraw (Whiteboard) | MIT | embedded fonts are OFL-1.1 or MIT, which also allow commercial use |
 | VS Code for the web (Code) | MIT (VS Code code, "Code - OSS") | see "Caveats" about the name |
 | mediainfo.js (video metadata) | BSD-2-Clause | |
-| InkDOS apps (`inkdos/`) | MIT | bundled libraries have their licenses in `inkdos/licenses/`. The "Edit with ArtCraft" button opens the editors in `artcraft/` |
+| InkDOS apps (`inkdos/`) | MIT | bundled libraries have their licenses in `inkdos/licenses/`. |
 | v86 (terminal emulator) | BSD-2-Clause | |
 | WebGL Aquarium (benchmark, InkDOSHub/InkBench `aquarium/`) | BSD-3-Clause (Google) | InkDOSHub/InkBench `aquarium/LICENSE.md` |
 | MotionMark (benchmark, InkDOSHub/InkBench `motionmark/`) | BSD-2-Clause (Apple / WebKit) | license in each file |
@@ -24,7 +24,7 @@ This is not legal advice. For a paid product, check with a lawyer, especially th
 | Linux kernel 6.6 | GPL-2.0 | offer the corresponding source code. We use tag `v6.6` unmodified, plus `tools/linux/kernel-extra.config` and `tools/linux/build.sh`, so pointing to them is enough |
 | Alpine programs inside the image (BusyBox, musl, apk-tools etc.) | GPL-2.0, MIT and others | same case: official Alpine 3.22 packages, unmodified, with public source code at Alpine |
 | SeaBIOS / VGA BIOS | LGPL-3.0 | keep the license (`terminal/bios/COPYING.LESSER`) and say where the source code is |
-| ArtCraft editors (`artcraft/`, pages in `apps/wordcraft`, `apps/gridcraft`, `apps/deckcraft`) | MIT or Apache-2.0 | downloaded from the web releases of github.com/storytold/{wordcraft,gridcraft,deckcraft} by the `artcraft.yml` action, unmodified; versions in `artcraft/versoes.txt` |
+| ArtCraft toolbar icons (`inkdos/shared/artcraft-icons.js`, drawn from the WordCraft, GridCraft and DeckCraft code; the editors themselves left the Hub on 2026-12-15) | MIT or Apache-2.0 | keep this notice |
 | jschardet (inside VS Code) | LGPL-2.1 | keep the license; the file is unmodified |
 | ffmpeg.wasm 0.12.5 (`apps/video/cortar/ffmpeg-core/`, single-thread: video export and reading sound in pieces for the transcription) | GPL-2.0 or later | offer the source code: it is the `@ffmpeg/core@0.12.5` package unmodified, with source at https://github.com/ffmpegwasm/ffmpeg.wasm |
 | FFmpeg inside web-demuxer and ffprobe-wasm | LGPL-2.1 | keep the license and point to the source code (unmodified npm packages) |
