@@ -748,5 +748,10 @@
 "App data cleared ✓": "Dados dos apps apagados ✓",
 "Delete everything from this site": "Apagar tudo deste site",
 "Delete ALL data of this site on this device (offline copy, app data, document recovery, settings)?": "Apagar TODOS os dados deste site neste aparelho (cópia offline, dados dos apps, recuperação de documentos, ajustes)?",
-"Used by this site: {used}. Browser limit left for the site: {free}.": "Usado por este site: {used}. Limite do navegador ainda livre para o site: {free}."
+"Used by this site: {used}. Browser limit left for the site: {free}.": "Usado por este site: {used}. Limite do navegador ainda livre para o site: {free}.",
+"Transcribe": "Transcrever",
+"Text in the spoken language": "Texto no idioma falado",
+"Translate to English": "Traduzir para o inglês",
+"That track is no longer in Music.": "Essa faixa não está mais na Música.",
+"Turn the speech of this track into text (or English), on this device": "Transforma a fala desta faixa em texto (ou inglês), neste aparelho"
 }

@@ -207,3 +207,7 @@ bib.listar().then((itens) => {
   if (faixas.length) carregar(i >= 0 ? i : 0, false); else desenhar();
   faixas.filter((f) => !f.duracao).forEach(medirDuracao);
 });
+
+// Transcribe: the Recorder's transcriber (whisper, on this device) opens with this track; one engine for the Hub
+$("btranscrever").onclick = () => { if (atual >= 0 && faixas[atual]) location.href = "../gravador/?transcrever=" + encodeURIComponent(faixas[atual].id); };
+setInterval(() => { $("btranscrever").disabled = !(atual >= 0 && faixas[atual]); }, 500);

@@ -18,9 +18,10 @@
 
   function estado(txt, aviso) { $("tr-estado").textContent = txt || ""; $("tr-estado").classList.toggle("aviso", !!aviso); }
   function barra(p) { $("tr-nivel").style.width = Math.round(Math.max(0, Math.min(1, p)) * 100) + "%"; }
-  try { var g = JSON.parse(localStorage.getItem("inkdoshub-transcricao") || "{}"); if (g.m) $("tr-modelo").value = g.m; if (g.l) $("tr-idioma").value = g.l; } catch (_) {}
-  function guardar() { try { localStorage.setItem("inkdoshub-transcricao", JSON.stringify({ m: $("tr-modelo").value, l: $("tr-idioma").value })); } catch (_) {} }
-  $("tr-modelo").onchange = guardar; $("tr-idioma").onchange = guardar;
+  // model, language and output are remembered on this device (the language is the default for the next ones)
+  try { var g = JSON.parse(localStorage.getItem("inkdoshub-transcricao") || "{}"); if (g.m) $("tr-modelo").value = g.m; if (g.l) $("tr-idioma").value = g.l; if (g.s) $("tr-saida").value = g.s; } catch (_) {}
+  function guardar() { try { localStorage.setItem("inkdoshub-transcricao", JSON.stringify({ m: $("tr-modelo").value, l: $("tr-idioma").value, s: $("tr-saida").value })); } catch (_) {} }
+  $("tr-modelo").onchange = guardar; $("tr-idioma").onchange = guardar; $("tr-saida").onchange = guardar;
 
   // whisper prints each segment as "[00:00:01.000 --> 00:00:04.000]  text"; the end of a run as "total time"
   var RX = /^\[(\d+):(\d\d):(\d\d)\.(\d{3}) --> (\d+):(\d\d):(\d\d)\.(\d{3})\]\s*(.*)$/;
@@ -134,7 +135,8 @@
       durParte = audio.length / 16000;
       fimParte = ok;
       var threads = Math.min(2, navigator.hardwareConcurrency || 1); // VIDEO-2CORES (owner 2026-12-14): 2 cores per heavy job
-      var r = M.full_default(instancia, audio, $("tr-idioma").value, threads, false);
+      // last argument: whisper translates the speech to English (it only translates to English)
+      var r = M.full_default(instancia, audio, $("tr-idioma").value, threads, $("tr-saida").value === "en");
       if (r !== 0) { fimParte = null; erro(new Error(t("Transcription failed ({code}).", { code: r }))); }
     });
   }
@@ -252,6 +254,18 @@
 
   $("tr-escolher").onclick = function () { $("tr-arquivo").click(); };
   $("tr-arquivo").onchange = function (e) { var f = e.target.files[0]; e.target.value = ""; transcrever(f); };
+  // "Transcribe" in Music opens this page with ?transcrever=<id of the track in the Music list>
+  (function () {
+    var q = new URLSearchParams(location.search), id = q.get("transcrever");
+    if (!id || !window.InkBiblioteca) return;
+    try { history.replaceState(null, "", location.pathname); } catch (_) {}
+    var b = document.querySelector('#modos [data-modo="transcrever"]'); if (b) b.click();
+    InkBiblioteca("inkdoshub-musica").listar().then(function (l) {
+      var it = l.filter(function (x) { return String(x.id) === id; })[0];
+      if (!it) { estado(t("That track is no longer in Music."), true); return; }
+      transcrever(it.blob instanceof File ? it.blob : new File([it.blob], it.nome, { type: it.tipo || it.blob.type }));
+    });
+  })();
 
   function hora(s, sep) {
     var ms = Math.round(s * 1000), h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, ss = Math.floor(ms / 1000) % 60;
