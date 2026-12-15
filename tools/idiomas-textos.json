@@ -166,7 +166,7 @@
  "Each tool opens its own page and asks for the file. Everything runs on this device; no file is uploaded.": "apps/editar-pdf/index.html",
  "Edit": "apps/foto/index.html",
  "Edit PDF": "index.html",
- "Edit PDF to sign and change PDFs, Recorder to record and transcribe, Webcam to use the iPhone as a PC camera.": "index.html",
+ "InkTools to sign and change PDFs, Recorder to record and transcribe, Webcam to use the iPhone as a PC camera.": "index.html",
  "Edit PDF · InkDOS Hub": "apps/editar-pdf/index.html",
  "Edit photo": "apps/foto/editor.js",
  "Edit video · InkDOS Hub": "apps/video/cortar/index.html",

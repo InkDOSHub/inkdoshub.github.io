@@ -24,7 +24,6 @@
     { id: "planilhas", nome: "Spreadsheets", url: "inkdos/apps/spreadsheets/index.html?suite=1" },
     { id: "apresentacoes", nome: "Presentations", url: "inkdos/apps/presentations/index.html?suite=1" },
     { id: "pdf", nome: "PDF", url: "inkdos/apps/pdf/index.html?suite=1" },
-    { id: "editar-pdf", nome: "Edit PDF", url: "apps/inktools/?op=merge" },
     { id: "seguranca", nome: "Security", url: "apps/inktools/?op=check" },
     { id: "texto", nome: "Plain text", url: "inkdos/apps/txt/index.html?suite=1" },
     { id: "epub", nome: "EPUB reader", url: "inkdos/apps/epub/index.html?suite=1" },
