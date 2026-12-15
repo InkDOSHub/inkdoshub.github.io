@@ -1,5 +1,8 @@
 /* InkDOS Hub local file library (photos, videos, music).
-   Files live in this site's IndexedDB, on this device. Nothing is uploaded. */
+   Files live in this site's IndexedDB, on this device. Nothing is uploaded.
+   Big files the person picks (over GRANDE) are not copied: they stay where they are
+   (Files, Photos) and are listed only for this page visit. This saves disk writes and time.
+   Files the Hub makes (exports, recordings) are always kept: adicionar(files, true). */
 (function () {
   function abrir(nome) {
     return new Promise(function (ok, erro) {
@@ -19,33 +22,41 @@
   window.InkBiblioteca = function (nome) {
     var dbp = abrir(nome).catch(function () { return null; });
     var memoria = [], prox = 1; // without IndexedDB (private browsing): only for this session
+    var sessao = [], proxSessao = -1; // big files, not copied: negative ids, only for this visit
     return {
       listar: function () {
-        return dbp.then(function (db) { return db ? pedido(db, "readonly", function (s) { return s.getAll(); }) : memoria.slice(); });
+        return dbp.then(function (db) { return db ? pedido(db, "readonly", function (s) { return s.getAll(); }) : memoria.slice(); })
+          .then(function (l) { return l.concat(sessao); });
       },
-      adicionar: function (arquivos) {
-        var itens = [].map.call(arquivos, function (f) { return { nome: f.name, tipo: f.type, tamanho: f.size, data: Date.now(), blob: f }; });
+      adicionar: function (arquivos, guardar) {
+        var todos = [].map.call(arquivos, function (f) { return { nome: f.name, tipo: f.type, tamanho: f.size, data: Date.now(), blob: f }; });
+        var itens = todos.filter(function (i) { return guardar || i.tamanho <= InkBiblioteca.GRANDE; });
+        todos.forEach(function (i) { if (itens.indexOf(i) < 0) { i.id = proxSessao--; i.sessao = true; sessao.push(i); } });
         return dbp.then(function (db) {
-          if (!db) { itens.forEach(function (i) { i.id = prox++; memoria.push(i); }); return itens; }
+          if (!db) { itens.forEach(function (i) { i.id = prox++; memoria.push(i); }); return todos; }
           return Promise.all(itens.map(function (i) {
             return pedido(db, "readwrite", function (s) { return s.add(i); }).then(function (id) { i.id = id; return i; });
-          }));
+          })).then(function () { return todos; });
         });
       },
       trocar: function (item) {
+        if (item.sessao) return Promise.resolve();
         return dbp.then(function (db) { if (db) return pedido(db, "readwrite", function (s) { return s.put(item); }); });
       },
       remover: function (id) {
+        if (id < 0) { sessao = sessao.filter(function (i) { return i.id !== id; }); return Promise.resolve(); }
         return dbp.then(function (db) {
           if (!db) { memoria = memoria.filter(function (i) { return i.id !== id; }); return; }
           return pedido(db, "readwrite", function (s) { return s.delete(id); });
         });
       },
       limpar: function () {
+        sessao = [];
         return dbp.then(function (db) { memoria = []; if (db) return pedido(db, "readwrite", function (s) { return s.clear(); }); });
       },
     };
   };
+  InkBiblioteca.GRANDE = 50e6; // bytes: picked files above this are not copied
   window.inkTamanho = function (n) {
     var loc = window.InkIdioma ? InkIdioma.atual : undefined;
     function um(v) { return v.toLocaleString(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }

@@ -181,7 +181,7 @@
     var arq = new File(partes, tipo.indexOf("mp4") >= 0 ? nomeArquivo.replace(/\.webm$/, ".m4a") : nomeArquivo, { type: tipo.split(";")[0] });
     partes = [];
     inkBaixar(arq);
-    InkBiblioteca("inkdoshub-musica").adicionar([arq]).catch(function () {});
+    InkBiblioteca("inkdoshub-musica").adicionar([arq], true).catch(function () {});
     estado(t("Saved {name} ({size}) in Downloads and in the Music list.", { name: arq.name, size: inkTamanho(arq.size) }));
   }
 
@@ -216,7 +216,7 @@
     function pronto(blob) {
       $("escolher-tela").disabled = false; $("nivel-tela").style.width = "0";
       var arq = new File([blob], arquivo.name.replace(/\.[^.]+$/, "") + ".m4a", { type: "audio/mp4" });
-      audios.adicionar([arq]).then(listarAudios);
+      audios.adicionar([arq], true).then(listarAudios);
       inkBaixar(arq);
       est.textContent = t("{name} ({size}) is ready below. The video was not stored here: if you no longer need it, delete it from Photos or Files.", { name: arq.name, size: inkTamanho(arq.size) });
     }

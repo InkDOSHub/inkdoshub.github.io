@@ -23,7 +23,8 @@ function desenhar() {
     li.querySelector(".x").setAttribute("aria-label", t("Remove from list"));
     if (i === atual) li.querySelector(".n").innerHTML = inkIcone("play"); else li.querySelector(".n").textContent = i + 1;
     li.querySelector(".t").textContent = v.nome;
-    li.querySelector(".d").textContent = v.duracao ? inkTempo(v.duracao) : inkTamanho(v.tamanho);
+    li.querySelector(".d").textContent = (v.duracao ? inkTempo(v.duracao) : inkTamanho(v.tamanho)) + (v.sessao ? " · " + t("not kept") : "");
+    if (v.sessao) li.title = t("Big file: played from where it is, not copied into the Hub. Open it again next time.");
     li.onclick = (e) => (e.target.closest(".x") ? tirar(i) : abrir(i, true));
     lista.appendChild(li);
   });
@@ -44,15 +45,15 @@ function abrir(i, tocar) {
     if (pos && pos < video.duration - 5) video.currentTime = pos;
   });
   $("titulo").textContent = v.nome;
-  $("sub").textContent = inkTamanho(v.tamanho);
+  $("sub").textContent = inkTamanho(v.tamanho) + (v.sessao ? " · " + t("not kept") : "");
   document.title = t("{name} · Video", { name: v.nome });
-  try { localStorage.setItem("inkdoshub-video-atual", String(v.id)); } catch (_) {}
+  if (!v.sessao) try { localStorage.setItem("inkdoshub-video-atual", String(v.id)); } catch (_) {}
   desenhar();
   if (tocar) video.play().catch(() => {});
 }
 function guardarPosicao() {
   const v = itens[atual];
-  if (!v || !isFinite(video.currentTime)) return;
+  if (!v || v.sessao || !isFinite(video.currentTime)) return;
   posicoes[v.id] = video.ended ? 0 : Math.floor(video.currentTime);
   try { localStorage.setItem("inkdoshub-video-posicoes", JSON.stringify(posicoes)); } catch (_) {}
 }
@@ -94,7 +95,7 @@ $("editar").onclick = () => {
   const v = itens[atual];
   if (!v) return;
   video.pause(); guardarPosicao();
-  location.href = "cortar/?id=" + v.id;
+  location.href = v.sessao ? "cortar/?escolher=1" : "cortar/?id=" + v.id;
 };
 
 /* ---------- Extract only the sound, without storing the video ---------- */
@@ -128,7 +129,7 @@ $("arquivo-som").onchange = async (e) => {
     }), dur ? parte : null, [{ texto: t("Cancel"), acao: cancelar }]);
   }).then((d) => {
     const arq = new File([d.blob], arquivo.name.replace(/\.[^.]+$/, "") + d.ext, { type: d.blob.type });
-    InkBiblioteca("inkdoshub-musica").adicionar([arq]).then((novos) => {
+    InkBiblioteca("inkdoshub-musica").adicionar([arq], true).then((novos) => {
       try { localStorage.setItem("inkdoshub-musica-atual", String(novos[0].id)); } catch (_) {}
       painel(t("Done"), t("{name} ({size}) is in the Music list. The video was not stored here: if you no longer need it, delete it from Photos or Files.", { name: arq.name, size: inkTamanho(arq.size) }), null, [
         { texto: t("Save to device"), acao: () => inkPartilhar(arq) },
