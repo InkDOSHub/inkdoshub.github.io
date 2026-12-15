@@ -253,6 +253,7 @@
     }
 
     setInterval(() => snapshot(false), BEAT_MS);
+    // NO-RECENTS: written only when the document changed since the last draft (revision), never on a timer alone
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') snapshot(true); });
     g.addEventListener('pagehide', () => { snapshot(true); });
     setTimeout(offer, 1200);
@@ -275,5 +276,7 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchUpdates, { once: true }); else watchUpdates();
 
-  g.InkDOSWorkSafety = Object.freeze({ attachRecovery, get draftsEnabled() { return enabled(); }, setDraftsEnabled: setEnabled, get draftsMode() { return mode(); }, setDraftsMode: setMode, _test: { TAB, allDrafts, handles } });
+  // writes the drafts of this page now (before leaving it for the start screen)
+  const flush = () => Promise.all(handles.map(h => h.snapshotNow().catch(() => {})));
+  g.InkDOSWorkSafety = Object.freeze({ attachRecovery, flush, get draftsEnabled() { return enabled(); }, setDraftsEnabled: setEnabled, get draftsMode() { return mode(); }, setDraftsMode: setMode, _test: { TAB, allDrafts, handles } });
 })(globalThis);
