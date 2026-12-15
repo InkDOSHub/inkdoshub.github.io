@@ -17,9 +17,9 @@
   var RAIZ = P.raiz;
   var INKDOS = { documentos: "documents", planilhas: "spreadsheets", apresentacoes: "presentations", pdf: "pdf", texto: "txt", epub: "epub" };
   var ROTAS = [
-    { app: "documentos", ext: ["wordcraft", "docx", "rtf", "doc", "odt", "pages"] },
+    { app: "documentos", ext: ["docx", "rtf", "doc", "odt", "pages"] },
     { app: "planilhas", ext: ["xlsx", "xls", "csv", "tsv", "ods", "numbers"] },
-    { app: "apresentacoes", ext: ["deckcraft", "pptx", "ppt", "odp", "key"] },
+    { app: "apresentacoes", ext: ["pptx", "ppt", "odp", "key"] },
     { app: "pdf", ext: ["pdf"] },
     { app: "epub", ext: ["epub"] },
     { app: "texto", ext: ["txt", "md", "markdown", "log", "ini", "cfg", "conf", "toml", "properties", "xml", "json", "jsonl", "ndjson", "yaml", "yml", "srt", "vtt", "sha256", "sha1", "md5", "sum"] },
@@ -33,18 +33,16 @@
       "dockerfile", "make", "mk", "cmake", "ipynb", "tex", "diff", "patch", "env", "gitignore",
       "cmd", "m", "mm", "xcconfig", "pbxproj", "storyboard", "xib"], varios: true },
   ];
-  var OFFICE = { documentos: 1, planilhas: 1, apresentacoes: 1 }, K_PREF = "inkdoshub-abrir-office";
-  var CRAFT = { documentos: "wordcraft", planilhas: "gridcraft", apresentacoes: "deckcraft" };
-  // default: InkDOS on iPhone, iPad (iPadOS Safari says "Macintosh" but has touch) and Android phones; ArtCraft elsewhere
-  var PADRAO = /iPhone|iPod|iPad|Android.+Mobile/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? "inkdos" : "artcraft";
-  function preferencia() { var v; try { v = localStorage.getItem(K_PREF) || PADRAO; } catch (_) { v = PADRAO; } return v === "inkdos" ? v : "artcraft"; }
-  // ☰ menu: two rows (ArtCraft desktop / InkDOS mobile), with ✓ on the chosen one
-  var opcoes = [].slice.call(document.querySelectorAll(".pref-office"));
-  function marcar() { var v = preferencia(); opcoes.forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.pref === v)); }); }
-  opcoes.forEach(function (b) {
-    b.addEventListener("click", function () { try { localStorage.setItem(K_PREF, b.dataset.pref); } catch (_) {} marcar(); });
-  });
-  marcar();
+  // ARTCRAFT-OUT (owner 2026-12-15): ArtCraft left the Hub; Word, Excel and PowerPoint always open in InkDOS.
+  // Its 7-day document copies ("inkdos-tool-handoff") and engine cache are removed once, to free the disk.
+  try {
+    if (!localStorage.getItem("inkdoshub-sem-artcraft")) {
+      if (window.indexedDB) indexedDB.deleteDatabase("inkdos-tool-handoff");
+      if (window.caches) caches.delete("inkdoshub-artcraft");
+      localStorage.removeItem("inkdoshub-abrir-office");
+      localStorage.setItem("inkdoshub-sem-artcraft", "1");
+    }
+  } catch (_) {}
 
   function rotaDe(file) {
     var nome = String(file && file.name || "").toLowerCase(), ponto = nome.lastIndexOf(".");
@@ -82,22 +80,11 @@
     }));
   }
 
-  /* Editor chosen in ☰; if it is hidden in Customize and the other is not, opens in the other. */
-  function usaArtcraft(app, nome) {
-    // ArtCraft's own formats only open in ArtCraft
-    if (/\.(deckcraft|wordcraft)$/i.test(nome || "")) return true;
-    var M = window.InkMeusApps, sim = preferencia() === "artcraft";
-    if (M && sim && M.escondido(CRAFT[app]) && !M.escondido(app)) return false;
-    if (M && !sim && M.escondido(app) && !M.escondido(CRAFT[app])) return true;
-    return sim;
-  }
-
   /* NO-COPIES (owner 2026-12-15): handing a file to an app means writing a copy of it to this site's storage.
      Big files are not copied: the app is opened and the file is chosen there, so it is read where it is. */
   var GRANDE = 50e6;
   function grande(files) { return files.reduce(function (n, f) { return n + (f.size || 0); }, 0) > GRANDE; }
   function urlApp(rota, files) {
-    if (OFFICE[rota.app] && usaArtcraft(rota.app, files[0] && files[0].name)) return RAIZ + "apps/" + { documentos: "wordcraft", planilhas: "gridcraft", apresentacoes: "deckcraft" }[rota.app] + "/";
     if (INKDOS[rota.app]) return RAIZ + "inkdos/apps/" + INKDOS[rota.app] + "/index.html?suite=1";
     if (rota.app === "codigo") return RAIZ + "apps/codigo/";
     return RAIZ + P.apps.filter(function (a) { return a.id === rota.app; })[0].url;
@@ -119,17 +106,6 @@
   function preparar(rota, files) {
     var id = idNovo();
     if (grande(files)) return Promise.reject({ grande: true });
-    // Home screen preference: Word, Excel and PowerPoint open in ArtCraft (full) instead of InkDOS (fast)
-    if (OFFICE[rota.app] && usaArtcraft(rota.app, files[0] && files[0].name)) {
-      return bytes(files.slice(0, 1)).then(function (l) {
-        var v = l[0];
-        // kept for 7 days, as in the InkDOS apps: the editor reloads the document from there
-        return gravar("inkdos-tool-handoff", "files", { bytes: v.data, type: v.type, name: v.name, at: Date.now() }, id, 7).then(function () {
-          var ed = { documentos: "wordcraft", planilhas: "gridcraft", apresentacoes: "deckcraft" }[rota.app];
-          return RAIZ + "apps/" + ed + "/?inkdos-handoff=" + encodeURIComponent(id);
-        });
-      });
-    }
     if (INKDOS[rota.app]) {
       return bytes(files.slice(0, 1)).then(function (l) {
         var v = l[0]; v.at = Date.now();
@@ -162,8 +138,7 @@
       var r = rotaDe(f);
       if (!r) { semApp.push(f); return; }
       // app hidden by the person (meus-apps.js): its type does not open here
-      // Word/Excel/PowerPoint: only blocks if both the InkDOS and the ArtCraft editors are hidden
-      if (M && M.escondido(r.app) && !(CRAFT[r.app] && !M.escondido(CRAFT[r.app]))) {
+      if (M && M.escondido(r.app)) {
         var b = bloq.filter(function (y) { return y.rota === r; })[0];
         if (b) b.files.push(f); else bloq.push({ rota: r, files: [f] });
         return;
