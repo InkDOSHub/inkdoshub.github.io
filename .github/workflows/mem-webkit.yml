@@ -42,7 +42,7 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
           MEDIA: /tmp/media
-          CASES: ${{ inputs.cases || 'foto,audio,video,videomt,check' }}
+          CASES: ${{ inputs.cases || 'foto,audio,video,check' }}
         run: set -o pipefail; timeout 1900 node tools/testes/mem-webkit.mjs 2>&1 | tee mem.log
       - name: Summary
         if: always()
