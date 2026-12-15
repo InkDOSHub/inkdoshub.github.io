@@ -27,11 +27,9 @@ GRUPOS = [
     ("transferir", "Transfer", ["apps/transferir"]),
     ("inkdos", "Documents (InkDOS)", ["inkdos"]),
     ("artcraft", "ArtCraft editors", ["artcraft", "apps/wordcraft", "apps/gridcraft", "apps/deckcraft"]),
-    ("visualizadores", "Edit PDF (BentoPDF) and viewers", ["apps/editar-pdf", "visualizadores"]),
-    # heavy Edit PDF engines: the basic offline set stays under 100 MB, the rest is the "full package"
-    ("pdf-completo", "Edit PDF: full pack (Office, OCR, compress)", [
-        "visualizadores/bentopdf/libreoffice-wasm", "visualizadores/bentopdf/wasm/pymupdf",
-        "visualizadores/bentopdf/wasm/ocr", "visualizadores/bentopdf/wasm/gs"]),
+    ("visualizadores", "OCR page (BentoPDF) and viewers", ["apps/editar-pdf", "visualizadores"]),
+    # OCR engine and its languages (49 MB): only BentoPDF's OCR page is kept (BENTO-OCR-ONLY, 2026-12-15)
+    ("pdf-completo", "OCR: engine and languages", ["visualizadores/bentopdf/wasm/ocr"]),
 ]
 # a path listed in another group leaves the parent folder's group
 DONO = {c: g for g, _, cs in GRUPOS for c in cs}
