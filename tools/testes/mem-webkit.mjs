@@ -112,7 +112,7 @@ async function caseVideo(arq = 'video500.mp4') {
   await page.setInputFiles('#arquivos', media(arq));
   await page.waitForFunction(() => document.querySelectorAll('#lista > *').length > 0, null, { timeout: 120000 });
   // NO-COPIES: a big video is not copied into the library, so Edit opens the editor and the video is chosen there (read in place)
-  await page.click('#editar');
+  await page.evaluate(() => document.getElementById('editar').click()); // the button can be in the collapsed bar
   await page.waitForSelector('#p-botoes .principal', { timeout: 60000 });
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#p-botoes .principal')]);
   await fc.setFiles(media(arq));
