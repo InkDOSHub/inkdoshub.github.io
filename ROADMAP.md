@@ -25,6 +25,7 @@ Rewritten on 2026-12-14 (the InkOS protocol items ended with InkOS and InkSoC, c
 |---|---|---|
 | MEM-AUDIO: transcription reads the sound one 10-minute piece at a time (`apps/gravador/som-worker.js`) | 1 h of audio: +4481 MB [CI-Chromium] | +558 MB |
 | PDF-TERMINAL: InkTools PDF tools on qpdf (InkShell's engine); BentoPDF kept only for OCR; one 7-Zip (the Zip app) | BentoPDF: a 200 MB PDF grew to ~1 GB and closed the tab [owner, iPhone]; two 7-Zip builds | qpdf reads the file in pieces; metadata, permissions, clean copy, reverse, repair, fast web view [Chromium, local, 14/14] |
+| NO-COPIES: picked files over 50 MB are not copied into the Hub (played in place); transcription never reads a big file whole, downloads the model while the file is chosen, default model Better | Opening a 1.3 GB video was slow and transcription failed with "I/O read operation failed" [owner, iPhone]; each pick wrote a full copy to disk | Opens in 0.1 s, 0 bytes copied; small files and Hub exports still kept [Chromium, local, 8/8] |
 | MEM-VIDEO: Edit video always single-thread (reads the file in place; the multithread build is removed) | 475 MB export: +1338 MB, 77 s [CI-Chromium] | +249 MB, 238 s [Chromium, local] |
 
 ## Ideas (not started)

@@ -39,6 +39,7 @@
   #sem-suporte{color:#e5484d}
   .tr-opcoes[hidden]{display:none}
   .tr-opcoes{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .tr-dica{font-size:.85em;opacity:.75;margin:.4em 0}
   #tr-escolher{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
   #tr-texto{width:min(640px,100%);min-height:180px;flex:1;font:inherit;font-size:14px;line-height:1.5;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);resize:vertical;text-align:left}
 </style>
@@ -92,7 +93,7 @@ html.md-sem-audios #cartao-audios{display:none!important}
         <div class="tr-opcoes">
           <select id="tr-modelo" class="ink-btn" title="Model">
             <option value="tiny">Fast (32 MB)</option>
-            <option value="base">Better (60 MB)</option>
+            <option value="base" selected>Better (60 MB)</option>
             <option value="small">Precise (190 MB, slow)</option>
           </select>
           <select id="tr-idioma" class="ink-btn" title="Language">
@@ -123,6 +124,7 @@ html.md-sem-audios #cartao-audios{display:none!important}
           </select>
           <button class="ink-btn" id="tr-escolher">Choose audio or video</button>
         </div>
+        <p class="tr-dica">Big videos: choose them from Files, which is faster than Photos.</p>
         <div class="nivel"><span id="tr-nivel"></span></div>
         <p id="tr-estado" data-idioma-nao></p>
         <textarea id="tr-texto" readonly hidden data-idioma-nao></textarea>
@@ -166,13 +168,13 @@ html.md-sem-audios #cartao-audios{display:none!important}
     </section>
   </div>
 </main>
-<script src="../../assets/midia.js?v=4"></script>
+<script src="../../assets/midia.js?v=5"></script>
 <script src="../../assets/icones.js?v=2"></script>
 <input id="arquivo-tela" type="file" accept="video/*,.mp4,.mov,.m4v" hidden>
 <script src="extrair-m4a.js?v=1"></script>
 <input id="tr-arquivo" type="file" accept="audio/*,video/*" hidden>
 <script src="../video/cortar/ffmpeg-tarefa.js?v=2"></script>
-<script src="gravar.js?v=13"></script>
-<script src="transcrever.js?v=9"></script>
+<script src="gravar.js?v=14"></script>
+<script src="transcrever.js?v=10"></script>
 </body>
 </html>

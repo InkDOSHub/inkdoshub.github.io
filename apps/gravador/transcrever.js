@@ -13,6 +13,7 @@
     small: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin"
   };
   var PARTE = 16000 * 600; // 10 minutes
+  var INTEIRO = 200e6; // bytes: above this, never read the whole file into memory (it fails on the iPhone)
   var motor = null, instancia = 0, modeloAtual = "", ocupado = false;
   var segmentos = [], deslocamento = 0, fimParte = null, durParte = 1, nomeBase = "transcription";
 
@@ -213,13 +214,18 @@
     segmentos = []; mostrar(); $("tr-texto").hidden = true; barra(0);
     var t0 = Date.now(), M, audio;
     estado(t("Loading the engine…"));
-    carregarMotor().then(function (m) {
+    var pronto = antes || Promise.resolve(); antes = null;
+    pronto.then(carregarMotor).then(function (m) {
       M = m;
       return prepararModelo(M, $("tr-modelo").value);
     }).then(function () {
       barra(0); estado(t("Reading the sound…"));
       // MEM-AUDIO: one 10-minute piece at a time (ffmpeg in som-worker.js); the whole-file decode stays as the fallback
-      return porPartes(M, arquivo, t0).then(function () { return null; }, function (e) { if (e.comecou) throw e; return decodificar(arquivo); });
+      // a big file is never read whole: show what ffmpeg said instead
+      return porPartes(M, arquivo, t0).then(function () { return null; }, function (e) {
+        if (e.comecou || arquivo.size > INTEIRO) throw new Error(t("Could not read the sound of this file: {error}", { error: e && e.message || String(e) }));
+        return decodificar(arquivo);
+      });
     }).then(function (a) {
       if (!a) return;
       audio = a;
@@ -252,7 +258,15 @@
     });
   };
 
-  $("tr-escolher").onclick = function () { $("tr-arquivo").click(); };
+  var antes = null;
+  $("tr-escolher").onclick = function () {
+    $("tr-arquivo").click();
+    if (ocupado || !window.crossOriginIsolated) return;
+    var nome = $("tr-modelo").value;
+    antes = carregarMotor().then(function (M) { return prepararModelo(M, nome); }).then(function () {
+      if (!ocupado) { barra(0); estado(t("Model ready.")); }
+    }, function () { antes = null; });
+  };
   $("tr-arquivo").onchange = function (e) { var f = e.target.files[0]; e.target.value = ""; transcrever(f); };
   // "Transcribe" in Music opens this page with ?transcrever=<id of the track in the Music list>
   (function () {

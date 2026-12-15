@@ -148,7 +148,7 @@
   function guardar(blob, ext) {
     var base = item.nome.replace(/\.[^.]+$/, "");
     var arq = new File([blob], t("{name} (edited)", { name: base }) + ext, { type: blob.type });
-    bib.adicionar([arq]).then(function (novos) {
+    bib.adicionar([arq], true).then(function (novos) {
       var novo = novos[0];
       try { localStorage.setItem("inkdoshub-video-atual", String(novo.id)); } catch (_) {}
       painel(t("Done"), t("{name} ({size}) is in the Video list.", { name: arq.name, size: inkTamanho(arq.size) }), null, [
@@ -160,7 +160,7 @@
   // sound only: goes to the Music list
   function guardarSom(blob, ext) {
     var arq = new File([blob], item.nome.replace(/\.[^.]+$/, "") + ext, { type: blob.type });
-    InkBiblioteca("inkdoshub-musica").adicionar([arq]).then(function (novos) {
+    InkBiblioteca("inkdoshub-musica").adicionar([arq], true).then(function (novos) {
       try { localStorage.setItem("inkdoshub-musica-atual", String(novos[0].id)); } catch (_) {}
       painel(t("Done"), t("{name} ({size}) is in the Music list.", { name: arq.name, size: inkTamanho(arq.size) }), null, [
         { texto: t("Save to device"), acao: function () { inkPartilhar(arq); } },
@@ -171,13 +171,29 @@
 
   /* ---------- Open the video ---------- */
   $("nome").textContent = t("Edit");
-  var id = +new URLSearchParams(location.search).get("id");
+  var q = new URLSearchParams(location.search), id = +q.get("id");
+  // a big video is not copied into the Hub, so it cannot travel by ?id=: the person picks it here (read in place)
+  function escolher() {
+    var inp = document.createElement("input");
+    inp.type = "file"; inp.accept = "video/*,.mp4,.mov,.m4v,.webm,.mkv";
+    inp.onchange = function () {
+      var f = inp.files[0];
+      if (!f) return;
+      fecharPainel();
+      carregar({ nome: f.name, tipo: f.type, tamanho: f.size, blob: f, sessao: true });
+    };
+    inp.click();
+  }
   bib.listar().then(function (lst) {
-    item = lst.filter(function (v) { return v.id === id; })[0] || null;
-    if (!item) {
-      painel(t("No video"), t("Open a video in Video and tap Edit."), null, [{ texto: t("Go to Video"), principal: true, acao: function () { location.href = "../"; } }]);
-      return;
-    }
+    var achado = q.has("id") && lst.filter(function (v) { return v.id === id; })[0];
+    if (achado) { carregar(achado); return; }
+    painel(t("Choose the video"), q.has("escolher") ? t("Big videos are not copied into the Hub. Choose it again (from Files is faster than Photos).") : t("Open a video in Video and tap Edit."), null, [
+      { texto: t("Go to Video"), acao: function () { location.href = "../"; } },
+      { texto: t("Choose video"), principal: true, acao: escolher },
+    ]);
+  });
+  function carregar(achado) {
+    item = achado;
     $("nome").textContent = item.nome;
     document.title = t("{name} · Edit video", { name: item.nome });
     url = URL.createObjectURL(item.blob);
@@ -192,6 +208,6 @@
     video.addEventListener("error", function () {
       painel(t("Could not open the video"), t("The browser cannot play this format."), null, [{ texto: t("Back"), acao: function () { location.href = "../"; } }]);
     });
-  });
+  }
   addEventListener("resize", function () { if (dur) { desenhar(); miniaturas(); } });
 })();

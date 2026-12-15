@@ -125,7 +125,7 @@ $("editar").onclick = () => {
     canvas.toBlob(async (blob) => {
       if (!blob) { $("sub").textContent = t("The photo could not be saved."); return; }
       const nome = t("{name} (edited)", { name: orig.nome.replace(/\.[^.]+$/, "") }) + "." + (jpeg ? "jpg" : "png");
-      const [novo] = await bib.adicionar([new File([blob], nome, { type: blob.type })]);
+      const [novo] = await bib.adicionar([new File([blob], nome, { type: blob.type })], true);
       const i = fotos.indexOf(orig) + 1;
       fotos.splice(i, 0, novo);
       grade();

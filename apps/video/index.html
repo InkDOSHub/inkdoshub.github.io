@@ -35,6 +35,7 @@
   #progresso .botoes{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
   #progresso p{margin:0;color:var(--muted);font-size:14px;line-height:1.4}
   #progresso .principal{background:var(--accent);border-color:var(--accent);color:#0d1117;font-weight:600}
+  .md-vazio .dica{font-size:.85em;opacity:.75}
 </style>
 </head>
 <body class="ink-app" data-idioma>
@@ -48,7 +49,7 @@
   <button class="ink-btn" id="blista">List</button>
 </header>
 <main class="ink-main">
-  <div class="md-vazio"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="m17 10 5-3v10l-5-3"/></svg><h2>No video open</h2><p>Open a video file to watch it here.</p><button class="ink-btn" type="button" data-abrir>Open videos</button></div>
+  <div class="md-vazio"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="m17 10 5-3v10l-5-3"/></svg><h2>No video open</h2><p>Open a video file to watch it here.</p><p class="dica">Big videos: choose them from Files, which is faster than Photos.</p><button class="ink-btn" type="button" data-abrir>Open videos</button></div>
   <div class="md-wrap">
     <section class="md-stage">
       <div class="tela">
@@ -78,9 +79,9 @@
   <div class="barra" id="p-barra"><span></span></div>
   <div class="botoes" id="p-botoes"></div>
 </div></div>
-<script src="../../assets/midia.js?v=4"></script>
+<script src="../../assets/midia.js?v=5"></script>
 <script src="../../assets/icones.js?v=2"></script>
 <script src="cortar/ffmpeg-tarefa.js?v=2"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
