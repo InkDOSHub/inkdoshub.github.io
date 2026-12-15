@@ -1,14 +1,12 @@
-/* InkTools app (items TOOLS-APP1, TOOLS-APP4): every PDF, image, archive and security tool of the Hub in one app.
-   Tools marked "run" work here with InkShell's InkTools (../../InkShell/inktools/inktools.js: qpdf, ImageMagick and 7-Zip
-   in WebAssembly, one Worker per run). Tools marked "frame" are Hub pages shown inside the app (?embed=1 hides their bar):
-   the BentoPDF tools, the archive browser, the PDF check and the folder scans. Routes live in the hash:
-   "" = home, "#merge" = a tool, "#pdf/sign-pdf" = a BentoPDF tool. */
+/* InkTools app (items TOOLS-APP1, TOOLS-APP4, PDF-TERMINAL): every PDF, image, archive and security tool of the Hub in one app.
+   Tools marked "run" work here with InkShell's InkTools (../../InkShell/inktools/inktools.js: qpdf and ImageMagick
+   in WebAssembly, one Worker per run, files read in pieces). Tools marked "frame" are Hub pages shown inside the app
+   (?embed=1 hides their bar): the Zip app (the Hub's only 7-Zip, with RAR), the PDF check, the folder scans and OCR
+   (the one BentoPDF tool kept: the others used too much memory on big PDFs). Routes live in the hash: "" = home, "#merge" = a tool;
+   old "#pdf/<bentopdf id>" links open the matching tool here. */
 'use strict';
 (function () {
   const $ = (id) => document.getElementById(id);
-  const PDF = window.InkToolsPdf || { TAGS: [], CATS: [], ICONS: {}, ALL: [] };
-  // no ".html": hub.inkdos.workers.dev answers *.html with a 307 to the bare name, and iPhone Safari left the frame blank
-  const BENTO = (id) => '../../visualizadores/bentopdf/' + id + '?embed=1';
 
   // stroke icons (24 px grid)
   const IC = {
@@ -25,9 +23,11 @@
     sliders: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4', scan: 'M3 6h6l2 2h10v4M3 6v13h8M16.5 20a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM21 22l-2-2',
     term: 'M4 5h16v14H4zM7.5 10l2.5 2-2.5 2M12.5 14.5h4', grid: 'M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z',
     home: 'M4 11l8-7 8 7M6 9.5V20h4.5v-5h3v5H18V9.5', doc: 'M6 3h8l4 4v14H6zM14 3v4h4',
+    reverse: 'M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3', repair: 'M14.5 6.5a4 4 0 00-5.2 5.2L4 17l3 3 5.3-5.3a4 4 0 005.2-5.2l-2.5 2.5-2.5-.5-.5-2.5z',
+    web: 'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z',
+    ocr: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9h8M8 12h8M8 15h5',
   };
-  const svg = (k) => IC[k] ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + IC[k] + '"/></svg>'
-    : '<svg class="ph" viewBox="0 0 256 256" aria-hidden="true">' + (PDF.ICONS[k] || '') + '</svg>';
+  const svg = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (IC[k] || IC.doc) + '"/></svg>';
 
   const KINDS = { pdf: 'PDF', img: 'Images', zip: 'Archives', sec: 'Security', cmd: 'Advanced' };
   // run = works here; frame = a Hub page shown inside the app; accept = file picker filter
@@ -36,71 +36,54 @@
     { id: 'split', k: 'pdf', ic: 'split', name: 'Split into pages', tip: 'One PDF per page', sub: 'One PDF per page.', accept: '.pdf', what: 'a PDF', kw: 'separate' },
     { id: 'pages', k: 'pdf', ic: 'pages', name: 'Pick pages', tip: 'Keep or reorder pages', sub: 'Keep only some pages, in the order you type (1-3,5,8-z; z is the last page).', accept: '.pdf', what: 'a PDF', kw: 'extract delete reorder' },
     { id: 'rotate', k: 'pdf', ic: 'rotate', name: 'Rotate', tip: 'Turn every page', sub: 'Turn every page of the PDFs.', accept: '.pdf', what: 'PDF files', kw: 'turn' },
-    { id: 'smaller', k: 'pdf', ic: 'smaller', name: 'Make smaller', tip: 'Lossless, keeps quality', sub: 'Rewrite the PDFs with compressed objects (lossless). For scanned pages, use Compress PDF.', accept: '.pdf', what: 'PDF files', kw: 'compress optimize size' },
+    { id: 'smaller', k: 'pdf', ic: 'smaller', name: 'Make smaller', tip: 'Lossless, keeps quality', sub: 'Rewrite the PDFs with compressed objects (lossless: pictures inside stay as they are).', accept: '.pdf', what: 'PDF files', kw: 'compress optimize size' },
+    { id: 'reverse', k: 'pdf', ic: 'reverse', name: 'Reverse pages', tip: 'Last page first', sub: 'The same PDF with the pages in reverse order.', accept: '.pdf', what: 'PDF files', kw: 'order backwards' },
+    { id: 'repair', k: 'pdf', ic: 'repair', name: 'Repair', tip: 'Fix a damaged PDF', sub: 'Rebuild a PDF that does not open or opens with errors (qpdf rebuilds its index).', accept: '.pdf', what: 'PDF files', kw: 'fix broken damaged' },
+    { id: 'webview', k: 'pdf', ic: 'web', name: 'Fast web view', tip: 'Opens page by page', sub: 'Rewrite the PDF so a browser shows the first page before the whole file arrives (linearize).', accept: '.pdf', what: 'PDF files', kw: 'linearize optimize web' },
     { id: 'info', k: 'pdf', ic: 'info', name: 'Info', tip: 'Pages and structure check', sub: 'Pages and a structure check of each PDF.', accept: '.pdf', what: 'PDF files', kw: 'pages check' },
+    { id: 'ocr', k: 'pdf', ic: 'ocr', name: 'OCR (searchable text)', tip: 'Text from scanned pages', sub: '', frame: '../../visualizadores/bentopdf/ocr-pdf?embed=1' /* no ".html": the host answers *.html with a 307 and iPhone Safari left the frame blank */, kw: 'scan text recognize searchable' },
     { id: 'img2pdf', k: 'img', ic: 'img2pdf', name: 'Images to PDF', tip: 'One image per page', sub: 'One PDF with one image per page, in the order of the list.', accept: 'image/*', what: 'images', kw: 'jpg png heic photo' },
     { id: 'convert', k: 'img', ic: 'convert', name: 'Convert', tip: 'JPG, PNG, WebP or PDF', sub: 'Images to JPG, PNG, WebP or PDF.', accept: 'image/*', what: 'images', kw: 'jpg png webp heic format' },
     { id: 'resize', k: 'img', ic: 'resize', name: 'Resize', tip: 'Smaller images', sub: 'Smaller images (the proportions are kept).', accept: 'image/*', what: 'images', kw: 'scale shrink' },
-    { id: 'browse', k: 'zip', ic: 'box', name: 'Open an archive', tip: 'Browse and take files out', sub: '', frame: '../zip/?embed=1', kw: 'zip rar 7z tar unzip browse' },
-    { id: 'zip', k: 'zip', ic: 'zip', name: 'Make .zip', tip: 'Optional password', sub: 'One .zip with every file in the list. A password is optional (anyone with it can open the .zip).', what: 'files', kw: 'compress archive' },
-    { id: '7z', k: 'zip', ic: 'z7', name: 'Make .7z', tip: 'Smaller, hidden names', sub: 'One .7z with every file in the list (smaller than .zip). With a password the file names are hidden too.', what: 'files', kw: 'compress archive 7zip' },
-    { id: 'extract', k: 'zip', ic: 'extract', name: 'Extract', tip: '.zip .7z .rar .tar and more', sub: 'Unpack .zip, .7z, .rar, .tar, .gz, .xz and more into a folder "extracted". Type the password if the archive has one.', what: 'archives', kw: 'unzip unpack rar' },
-    { id: 'list', k: 'zip', ic: 'list', name: 'List contents', tip: 'Without unpacking', sub: 'What is inside each archive, without unpacking it.', what: 'archives', kw: 'view' },
-    { id: 'check', k: 'sec', ic: 'shield', name: 'Check a PDF', tip: 'Antivirus-style report', sub: '', frame: '../seguranca/pdf?embed=1', kw: 'antivirus malware scan javascript security' },
-    { id: 'sanitize', k: 'sec', ic: 'sanitize', name: 'Sanitize a PDF', tip: 'Remove scripts and actions', sub: '', frame: BENTO('sanitize-pdf'), kw: 'clean javascript attachments' },
+    { id: 'browse', k: 'zip', ic: 'box', name: 'Archives', tip: 'Open, extract or make .zip .7z', sub: 'Open .zip, .7z, .rar, .tar and more, take files out, or make a .zip or .7z with an optional password.', frame: '../zip/?embed=1', kw: 'zip rar 7z tar unzip extract compress list browse 7zip archive' },
+    { id: 'check', k: 'sec', ic: 'shield', name: 'Check and clean a PDF', tip: 'Report, then a clean copy', sub: '', frame: '../seguranca/pdf?embed=1', kw: 'antivirus malware scan javascript security sanitize clean remove actions attachments' },
     { id: 'lock', k: 'sec', ic: 'lock', name: 'Add a password', tip: 'AES-256', sub: 'The PDF asks for this password to open (AES-256).', accept: '.pdf', what: 'PDF files', kw: 'encrypt protect' },
     { id: 'unlock', k: 'sec', ic: 'unlock', name: 'Remove a password', tip: 'You type the password', sub: 'Type the PDF password; the copy opens without it.', accept: '.pdf', what: 'PDF files', kw: 'decrypt' },
     { id: 'unrestrict', k: 'sec', ic: 'key', name: 'Remove restrictions', tip: 'Printing, copying, editing', sub: 'Remove printing, copying and editing limits (owner password only).', accept: '.pdf', what: 'PDF files', kw: 'permissions owner' },
-    { id: 'perms', k: 'sec', ic: 'sliders', name: 'Change permissions', tip: 'Allow or block printing, copying', sub: '', frame: BENTO('change-permissions'), kw: 'restrictions owner' },
-    { id: 'nometa', k: 'sec', ic: 'tag', name: 'Remove metadata', tip: 'Author, software, dates', sub: '', frame: BENTO('remove-metadata'), kw: 'privacy author' },
+    { id: 'perms', k: 'sec', ic: 'sliders', name: 'Change permissions', tip: 'Block printing, copying, editing', sub: 'The PDF opens without a password, but the ticked actions are blocked (AES-256). The owner password lifts the limits later; empty = a random one.', accept: '.pdf', what: 'PDF files', kw: 'restrictions owner print copy edit' },
+    { id: 'nometa', k: 'sec', ic: 'tag', name: 'Remove metadata', tip: 'Author, software, dates', sub: 'Remove the document information (author, title, software, dates) and the XMP metadata. Pages, links and bookmarks stay.', accept: '.pdf', what: 'PDF files', kw: 'privacy author info xmp' },
     { id: 'scans', k: 'sec', ic: 'scan', name: 'Folder and drive scans', tip: 'Windows, Linux, macOS', sub: '', frame: '../seguranca/?embed=1', kw: 'office macro archive risky powershell clean folder drive' },
-    { id: 'cmd', k: 'cmd', ic: 'term', name: 'Command', tip: 'qpdf, magick, 7zz', sub: 'Run qpdf, magick or 7zz with the files above as they are named in the list.', what: 'files', kw: 'terminal advanced' },
+    { id: 'cmd', k: 'cmd', ic: 'term', name: 'Command', tip: 'qpdf, magick', sub: 'Run qpdf or magick with the files above as they are named in the list.', what: 'files', kw: 'terminal advanced' },
   ];
   const BY = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
-  // BentoPDF tools that the app already has: open the app's own tool instead
-  const SAME = { 'merge-pdf': 'merge', 'split-pdf': 'split', 'rotate-pdf': 'rotate', 'extract-pages': 'pages', 'image-to-pdf': 'img2pdf',
-    'encrypt-pdf': 'lock', 'decrypt-pdf': 'unlock', 'remove-restrictions': 'unrestrict', 'check-security': 'check', 'sanitize-pdf': 'sanitize',
-    'remove-metadata': 'nometa', 'change-permissions': 'perms' };
-  const NAME = Object.fromEntries(PDF.ALL);
-  const CAT = {}; PDF.CATS.forEach(([, en, ids]) => ids.forEach((id) => { CAT[id] = en; }));
-  const POPULAR = ['merge', 'pdf/compress-pdf', 'pdf/edit-pdf', 'pdf/sign-pdf', 'pdf/pdf-to-docx', 'img2pdf', 'browse', 'check'];
+  // other names of the tools: old BentoPDF links (#pdf/<id>, ?op=<id>) and the old archive tools
+  const SAME = { 'merge-pdf': 'merge', 'split-pdf': 'split', 'rotate-pdf': 'rotate', 'extract-pages': 'pages', 'delete-pages': 'pages',
+    'organize-pdf': 'pages', 'reverse-pages': 'reverse', 'repair-pdf': 'repair', 'linearize-pdf': 'webview', 'compress-pdf': 'smaller',
+    'image-to-pdf': 'img2pdf', 'jpg-to-pdf': 'img2pdf', 'png-to-pdf': 'img2pdf', 'encrypt-pdf': 'lock', 'decrypt-pdf': 'unlock',
+    'remove-restrictions': 'unrestrict', 'check-security': 'check', 'sanitize-pdf': 'check', sanitize: 'check', 'remove-metadata': 'nometa',
+    'change-permissions': 'perms', 'ocr-pdf': 'ocr', extract: 'browse', zip: 'browse', '7z': 'browse', list: 'browse' };
+  const POPULAR = ['merge', 'split', 'pages', 'smaller', 'img2pdf', 'browse', 'check', 'ocr'];
 
-  const GROUPS = [['pdf', ['merge', 'split', 'pages', 'rotate', 'smaller', 'info', '*pdf']], ['img', ['img2pdf', 'convert', 'resize']],
-    ['zip', ['browse', 'zip', '7z', 'extract', 'list']], ['sec', ['check', 'sanitize', 'lock', 'unlock', 'unrestrict', 'perms', 'nometa', 'scans']], ['cmd', ['cmd']]];
-  const pdfRoute = (id) => (SAME[id] ? SAME[id] : 'pdf/' + id);
+  const GROUPS = [['pdf', ['merge', 'split', 'pages', 'reverse', 'rotate', 'smaller', 'repair', 'webview', 'info', 'ocr']], ['img', ['img2pdf', 'convert', 'resize']],
+    ['zip', ['browse']], ['sec', ['check', 'lock', 'unlock', 'unrestrict', 'perms', 'nometa', 'scans']], ['cmd', ['cmd']]];
   // one color per tool (Hub icon style: rounded square, light-to-deep gradient, white symbol), like Apple Settings
   const C = { blue: ['#5aa9ff', '#0a64d8'], indigo: ['#7d7aff', '#4b44d6'], teal: ['#3fd0c9', '#0f8f8a'], orange: ['#ffad4d', '#f07400'],
     green: ['#5fd37a', '#25a244'], gray: ['#a7adb7', '#6b7280'], red: ['#ff7a7e', '#d92d33'], pink: ['#ff7fae', '#e0336f'],
     purple: ['#c08cff', '#8b3fe0'], cyan: ['#5cd3f5', '#0a93c4'], amber: ['#ffd25a', '#e59a00'], brown: ['#c9a17a', '#8c6239'],
     slate: ['#8ea2bd', '#4a5b74'], sec: ['#4fbf84', '#2f8f5b'], navy: ['#4f7cff', '#1e3fae'], yellow: ['#ffe066', '#e0b000'], black: ['#4a4f57', '#16181c'] };
-  const COL = { '': 'blue', merge: 'blue', split: 'indigo', pages: 'teal', rotate: 'orange', smaller: 'green', info: 'gray', '*pdf': 'red',
-    img2pdf: 'pink', convert: 'purple', resize: 'cyan', browse: 'amber', zip: 'brown', '7z': 'slate', extract: 'green', list: 'gray',
-    check: 'sec', sanitize: 'purple', lock: 'navy', unlock: 'orange', unrestrict: 'yellow', perms: 'gray', nometa: 'pink', scans: 'teal', cmd: 'black' };
-  const CATCOL = ['indigo', 'red', 'orange', 'purple', 'blue', 'sec', 'cyan', 'green']; // BentoPDF tools: by category (PDF.CATS order)
-  const CATI = {}; PDF.CATS.forEach(([, , ids], i) => ids.forEach((id) => { CATI[id] = i; }));
-  function color(route) {
-    const n = COL[route] || (route.startsWith('pdf/') ? (CATI[route.slice(4)] != null ? CATCOL[CATI[route.slice(4)] % CATCOL.length] : 'red') : 'blue');
-    return '--c1:' + C[n][0] + ';--k:' + C[n][1];
-  }
-  function info(route) {
-    if (route === '*pdf') return { k: 'pdf', ic: 'grid', name: 'All PDF tools', tip: PDF.ALL.length + ' tools' };
-    if (route === '') return { k: 'top', ic: 'home', name: 'Start', tip: '' };
-    if (route.startsWith('pdf/')) { const id = route.slice(4); return { k: 'pdf', ic: PDF.ICONS[id] ? id : 'doc', name: NAME[id] || id, tip: CAT[id] || 'PDF' }; }
-    return BY[route];
-  }
+  const COL = { '': 'blue', merge: 'blue', split: 'indigo', pages: 'teal', reverse: 'slate', rotate: 'orange', smaller: 'green', repair: 'brown',
+    webview: 'cyan', info: 'gray', ocr: 'red', img2pdf: 'pink', convert: 'purple', resize: 'cyan', browse: 'amber',
+    check: 'sec', lock: 'navy', unlock: 'orange', unrestrict: 'yellow', perms: 'gray', nometa: 'pink', scans: 'teal', cmd: 'black' };
+  const color = (route) => { const n = COL[route] || 'blue'; return '--c1:' + C[n][0] + ';--k:' + C[n][1]; };
+  const info = (route) => (route === '' ? { k: 'top', ic: 'home', name: 'Start', tip: '' } : BY[route]);
 
   // ---------- center ----------
-  function buildCenter() {
-    $('popular').appendChild(group('Most used', POPULAR));
-    $('c-ic').innerHTML = svg('grid'); $('c-ic').parentNode.style.cssText = color('*pdf');
-    $('c-sub').textContent = PDF.ALL.length + ' tools by category: sign, compress, convert, OCR, forms and more.';
-    PDF.CATS.forEach(([, en, ids]) => $('boxes').appendChild(group(en, ids.map(pdfRoute))));
-  }
+  function buildCenter() { $('popular').appendChild(group('Most used', POPULAR)); }
 
-  // ---------- left: the tool list (search filters it, and finds the BentoPDF tools too) ----------
+  // ---------- left: the tool list (search filters it) ----------
   function item(route) {
     const t = info(route), a = document.createElement('a');
-    a.className = 'xt-item'; a.style.cssText = color(route); a.href = '#' + (route === '*pdf' ? 'pdf' : route); a.dataset.r = route;
+    a.className = 'xt-item'; a.style.cssText = color(route); a.href = '#' + route; a.dataset.r = route;
     a.innerHTML = '<span class="xt-ico">' + svg(t.ic) + '</span><span class="xt-nm"></span><svg class="xt-gt" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
     a.querySelector('.xt-nm').textContent = t.name;
     return a;
@@ -112,7 +95,6 @@
     return g;
   }
   const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const PT = Object.fromEntries(PDF.TAGS.map(([id, pt]) => [id, pt]));
   function side() {
     const L = $('side-list'); L.textContent = '';
     const q = norm($('q').value.trim());
@@ -122,7 +104,6 @@
     } else {
       const words = q.split(/\s+/), hit = (s) => words.every((w) => norm(s).includes(w));
       const r = TOOLS.filter((t) => hit(t.name + ' ' + t.tip + ' ' + t.sub + ' ' + (t.kw || '') + ' ' + KINDS[t.k])).map((t) => t.id);
-      PDF.ALL.forEach(([id, n]) => { if (!SAME[id] && hit(n + ' ' + id + ' ' + (PT[id] || '') + ' ' + (CAT[id] || ''))) r.push('pdf/' + id); });
       if (r.length) L.appendChild(group(r.length + ' found', r.slice(0, 80)));
       else { const p = document.createElement('p'); p.className = 'xt-empty'; p.textContent = 'No tool matches.'; L.appendChild(p); }
     }
@@ -131,8 +112,7 @@
   let cur = '';
   function mark() {
     const items = $('side-list').querySelectorAll('.xt-item');
-    let on = Array.prototype.find.call(items, (a) => a.dataset.r === cur);
-    if (!on && cur.startsWith('pdf/')) on = Array.prototype.find.call(items, (a) => a.dataset.r === '*pdf');
+    const on = Array.prototype.find.call(items, (a) => a.dataset.r === cur);
     for (const a of items) a.classList.toggle('on', a === on);
     if (on && on.scrollIntoView && !narrow()) { const r = on.getBoundingClientRect(), s = $('side').getBoundingClientRect(); if (r.top < s.top || r.bottom > s.bottom) on.scrollIntoView({ block: 'nearest' }); }
   }
@@ -150,21 +130,21 @@
     document.title = (cur && title ? title + ' · ' : '') + 'InkTools · InkDOS Hub';
   }
 
-  // ---------- routes: "" start, "#merge" a tool, "#pdf" all PDF tools, "#pdf/sign-pdf" a BentoPDF tool ----------
+  // ---------- routes: "" start, "#merge" a tool ----------
   let op = null;
   function view(which) {
-    for (const v of ['home', 'catalog', 'tool', 'framewrap']) $(v).hidden = v !== which;
+    for (const v of ['home', 'tool', 'framewrap']) $(v).hidden = v !== which;
     $('main').classList.toggle('framed', which === 'framewrap');
     $('main').classList.toggle('open', !!cur);
     if (which !== 'framewrap' && $('frame').getAttribute('src')) { $('frame').removeAttribute('src'); $('frame').src = 'about:blank'; } // frees the page's memory
     $('pane').scrollTop = 0;
   }
-  // a Hub page inside the app: the same header as the app's own tools; BentoPDF pages get the tool's color (&ac=)
+  // a Hub page inside the app: the same header as the app's own tools; the BentoPDF OCR page gets the tool's color (&ac=)
   // and hide their own title (bento-carry.js); their subtitle is copied into the header
   function frame(src, route, t) {
     view('framewrap'); bar(t.name);
     $('f-head').style.cssText = color(route); $('f-ic').innerHTML = svg(t.ic); $('f-title').textContent = t.name; $('f-sub').textContent = t.sub || t.tip || '';
-    if (route.startsWith('pdf/') || /bentopdf/.test(src)) src += '&ac=' + color(route).split('--k:#')[1];
+    if (/bentopdf/.test(src)) src += '&ac=' + color(route).split('--k:#')[1];
     const f = $('frame');
     if (f.dataset.src !== src) {
       // location.replace: a tool change adds no history entry inside the frame, so Safari's Back leaves the tool in one tap;
@@ -179,10 +159,9 @@
   $('frame').addEventListener('load', () => { sub(); setTimeout(() => { sub(); $('frame').style.visibility = ''; }, 250); setTimeout(sub, 600); });
   function route() {
     let h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
-    if (h.startsWith('pdf/') && SAME[h.slice(4)]) h = SAME[h.slice(4)];
+    if (h.startsWith('pdf/')) h = h.slice(4);
+    if (SAME[h]) h = SAME[h];
     op = null;
-    if (h === 'pdf') { cur = '*pdf'; view('catalog'); bar('All PDF tools'); return mark(); }
-    if (h.startsWith('pdf/') && NAME[h.slice(4)]) { cur = h; frame(BENTO(h.slice(4)), h, info(h)); return mark(); }
     const t = BY[h];
     if (!t) { cur = ''; view('home'); bar(); return mark(); }
     cur = h; mark();
@@ -193,8 +172,8 @@
     $('drop-what').textContent = op === 'cmd' ? 'Drop the files the command uses' : 'Drop ' + t.what + ' here';
     $('fi').accept = t.accept || '';
     for (const f of document.querySelectorAll('.xt-field')) f.hidden = !f.dataset.for.split(' ').includes(op);
-    $('o-pass').placeholder = /^(zip|7z|extract)$/.test(op) ? 'optional' : 'required';
-    $('o-pass-l').textContent = op === 'unlock' ? 'PDF password' : 'Password';
+    $('o-pass').placeholder = op === 'perms' ? 'optional' : 'required';
+    $('o-pass-l').textContent = op === 'unlock' ? 'PDF password' : op === 'perms' ? 'Owner password' : 'Password';
     $('res').hidden = true;
     show();
   }
@@ -245,16 +224,33 @@
         return need(pdf, 'a PDF').map((p) => ['qpdf', ['--empty', '--pages', p, r, '--', base(p) + '-pages.pdf']]);
       }
       case 'rotate': return need(pdf, 'a PDF').map((p) => ['qpdf', [p, base(p) + '-rotated.pdf', '--rotate=' + seg('o-rot')]]);
+      case 'reverse': return need(pdf, 'a PDF').map((p) => ['qpdf', ['--empty', '--pages', p, 'z-1', '--', base(p) + '-reversed.pdf']]);
+      case 'repair': return need(pdf, 'a PDF').map((p) => ['qpdf', [p, base(p) + '-repaired.pdf']]);
+      case 'webview': return need(pdf, 'a PDF').map((p) => ['qpdf', ['--linearize', p, base(p) + '-web.pdf']]);
       case 'smaller': return need(pdf, 'a PDF').map((p) => ['qpdf', ['--object-streams=generate', '--compression-level=9', '--recompress-flate', p, base(p) + '-smaller.pdf']]);
       case 'info': return need(pdf, 'a PDF').flatMap((p) => [['qpdf', ['--show-npages', p], p + ': pages'], ['qpdf', ['--check', p], p + ': check']]);
       case 'img2pdf': return [['magick', [...need(img, 'images'), 'images.pdf']]];
       case 'convert': { const x = seg('o-fmt'); return need(img, 'images').map((p) => ['magick', [p, ...(x === 'jpg' || x === 'webp' ? ['-quality', '85'] : []), base(p) + '.' + x]]); }
       case 'resize': return need(img, 'images').map((p) => ['magick', [p, '-resize', seg('o-size'), base(p) + '-small' + (p.match(/\.[^.]*$/) || ['.jpg'])[0]]]);
-      case 'zip': case '7z': { const pw = $('o-pass').value; return [['7zz', ['a', '-t' + op, ...(pw ? ['-p' + pw] : []), ...(pw && op === '7z' ? ['-mhe=on'] : []), 'files.' + op, ...need(names, 'files')]]]; }
-      case 'extract': { const pw = $('o-pass').value; return need(names.filter(isArc), 'an archive').map((p) => ['7zz', ['x', '-y', '-p' + pw, '-oextracted/' + base(p), p]]); }
-      case 'list': return need(names.filter(isArc), 'an archive').map((p) => ['7zz', ['l', p], p]);
       case 'lock': { const pw = $('o-pass').value; if (!pw) throw new Error('Type the password first.'); return need(pdf, 'a PDF').map((p) => ['qpdf', ['--encrypt', '--user-password=' + pw, '--owner-password=' + pw, '--bits=256', '--', p, base(p) + '-locked.pdf']]); }
       case 'unlock': { const pw = $('o-pass').value; if (!pw) throw new Error('Type the PDF password first.'); return need(pdf, 'a PDF').map((p) => ['qpdf', ['--password=' + pw, '--decrypt', p, base(p) + '-unlocked.pdf']]); }
+      case 'perms': {
+        const no = ['print', 'extract', 'modify'].filter((k) => $('o-no-' + k).checked);
+        if (!no.length) throw new Error('Tick at least one action to block.');
+        const pw = $('o-pass').value || Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+        return need(pdf, 'a PDF').map((p) => ['qpdf', ['--encrypt', '--user-password=', '--owner-password=' + pw, '--bits=256', ...no.map((k) => '--' + k + '=' + (k === 'extract' ? 'n' : 'none')), '--', p, base(p) + '-limited.pdf']]);
+      }
+      // two small reads (the trailer, then the catalog, as JSON), then one rewrite without /Info and the catalog's /Metadata;
+      // qpdf writes only the objects still in use, so the old metadata objects are left out
+      case 'nometa': return need(pdf, 'a PDF').map((p) => ['qpdf', async (input) => {
+        const probe = async (o) => { const r = await InkTools.run('qpdf', ['--json=2', '--json-key=qpdf', '--json-object=' + o, '--json-stream-data=none', p], { files: { [p]: input[p] } });
+          if (r.code && r.code !== 3) throw new Error(p + ': ' + (r.stderr.trim() || 'qpdf error ' + r.code)); return JSON.parse(r.stdout).qpdf[1]; };
+        const tr = (await probe('trailer')).trailer.value, root = parseInt(tr['/Root'], 10);
+        const cat = await probe(root), key = Object.keys(cat)[0], cv = cat[key].value;
+        delete tr['/Info']; delete cv['/Metadata'];
+        input['inktools-meta.json'] = new Blob([JSON.stringify({ qpdf: [{ jsonversion: 2 }, { trailer: { value: tr }, [key]: { value: cv } }] })]);
+        return [p, '--update-from-json=inktools-meta.json', base(p) + '-nometa.pdf'];
+      }]);
       case 'unrestrict': return need(pdf, 'a PDF').map((p) => ['qpdf', ['--decrypt', p, base(p) + '-unrestricted.pdf']]);
       default: { const w = words($('o-cmd').value); if (!w.length) throw new Error('Type a command.'); return [[w[0], w.slice(1)]]; }
     }
@@ -288,15 +284,16 @@
       const input = {}; for (const f of files) input[f.name] = f;
       const list = jobs();
       for (let i = 0; i < list.length; i++) {
-        const [prog, args, label] = list[i];
+        let [prog, args, label] = list[i];
         $('bar').hidden = false; $('bar').firstChild.style.width = Math.round(100 * i / list.length) + '%';
         pg = null; step = list.length > 1 ? ' ' + (i + 1) + '/' + list.length : ''; show();
+        if (typeof args === 'function') args = await args(input);
         const r = await InkTools.run(prog, args, { files: input,
           onProgress: (g, t) => { dl = g < t; $('st').textContent = 'Downloading ' + prog + ' (once) ' + Math.round(100 * g / t) + '%'; },
           onRun: (d, t, o) => { pg = [d, t, o || 0]; show(); if (t) $('bar').firstChild.style.width = Math.round(100 * (i + d / t) / list.length) + '%'; } });
         const text = (r.stdout + r.stderr).trim();
         if (label || op === 'cmd' || r.code) { $('log').hidden = false; $('log').textContent += (label ? label + ': ' : '$ ' + prog + ' ' + args.map((a) => a.replace(/^(-p|--(?:user-|owner-)?password=).+/, '$1***')).join(' ') + '\n') + (text || (r.code ? '' : 'ok')) + (r.code ? ' [error ' + r.code + ']' : '') + '\n'; }
-        if (r.code && !(op === 'info' && r.code === 3)) bad++; // qpdf --check: 3 = warnings only
+        if (r.code && !(prog === 'qpdf' && r.code === 3)) bad++; // qpdf: 3 = done, with warnings only
         for (const [n, b] of Object.entries(r.files)) if (!(n in input)) { result(n, b); made++; }
       }
       $('bar').firstChild.style.width = '100%';
@@ -323,7 +320,7 @@
   $('clear').onclick = () => { files = []; show(); $('res').hidden = true; };
   $('go').onclick = run;
   window.addEventListener('hashchange', route);
-  // ?op=merge|check|extract|... (Hub tiles and launcher) opens a tool; files handed over by the Hub arrive as "inkos:file"
+  // ?op=merge|check|... (Hub tiles and launcher) opens a tool; files handed over by the Hub arrive as "inkos:file"
   const q = new URLSearchParams(location.search).get('op');
   if (q && (BY[q] || SAME[q]) && !location.hash) history.replaceState(null, '', location.pathname + '#' + (BY[q] ? q : SAME[q]));
   route();

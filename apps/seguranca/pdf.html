@@ -2,7 +2,7 @@
 <html lang="en">
 <head><script src="../../assets/endereco.js?v=2"></script>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/png" sizes="32x32" href="../../assets/inkdoshub-icone-32.png?v=8">
 <link rel="apple-touch-icon" sizes="180x180" href="../../assets/inkdoshub-icone-180.png?v=8">
@@ -55,7 +55,7 @@
   <div id="res" hidden>
     <div class="veredito" id="veredito"><b></b><span></span></div>
     <ul class="lista" id="achados"></ul>
-    <p id="limpar-p" hidden style="margin:12px 0 0"><a id="limpar" href="../../visualizadores/bentopdf/sanitize-pdf.html" style="display:inline-flex;align-items:center;height:40px;padding:0 18px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font-weight:600;text-decoration:none">Remove threats</a></p>
+    <p id="limpar-p" hidden style="margin:12px 0 0"><a id="limpar" href="#remover" style="display:inline-flex;align-items:center;height:40px;padding:0 18px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font-weight:600;text-decoration:none">Remove threats</a></p>
     <div id="remover" hidden>
       <h2 id="t-rem"></h2>
       <ul class="lista" id="rem-lista"></ul>
@@ -70,8 +70,8 @@
     <ul class="lista" id="detalhes"></ul>
   </div>
 </div></main>
-<script src="pdf.js?v=19"></script>
+<script src="pdf.js?v=20"></script>
 <script src="../../assets/icones.js?v=2"></script>
-<script src="../../assets/gerenciador-app.js?v=85"></script>
+<script src="../../assets/gerenciador-app.js?v=86"></script>
 </body>
 </html>

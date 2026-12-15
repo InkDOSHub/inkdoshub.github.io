@@ -182,8 +182,25 @@
     });
     var ok = document.getElementById("rem-ok"); ok.hidden = !ids.length; ok.textContent = T("Remover e salvar cópia limpa", "Remove and save clean copy"); ok.onclick = remover;
     var av = document.getElementById("rem-aviso"); av.hidden = !ultimo.soComp;
-    av.innerHTML = ""; av.appendChild(document.createTextNode(T("Parte do conteúdo perigoso está compactada e não pode ser removida aqui. Use ", "Some dangerous content is compressed and can't be removed here. Use ")));
-    var a = document.createElement("a"); a.href = "../../visualizadores/bentopdf/sanitize-pdf.html"; a.textContent = T("Higienizar PDF", "Sanitize PDF"); a.onclick = function () { try { sessionStorage.setItem("inkdos-return", location.href); sessionStorage.setItem("inkdoshub-pdf-volta", "seguranca"); } catch (_) {} }; av.appendChild(a); av.appendChild(document.createTextNode("."));
+    av.innerHTML = ""; av.appendChild(document.createTextNode(T("Parte do conteúdo perigoso está compactada. Abra as partes compactadas (qpdf, neste aparelho) e o PDF é verificado de novo: aí ela pode ser removida. ", "Some dangerous content is compressed. Open the compressed parts (qpdf, on this device) and the PDF is checked again; then it can be removed. ")));
+    var a = document.createElement("button"); a.type = "button"; a.textContent = T("Abrir partes compactadas", "Open compressed parts");
+    a.onclick = function () {
+      var f = ultimo.f; a.disabled = true; a.textContent = T("Abrindo…", "Opening…");
+      desempacotar(f).then(function (u8) { analisar(new File([u8], f.name, { type: "application/pdf" })); },
+        function (e) { a.disabled = false; a.textContent = T("Abrir partes compactadas", "Open compressed parts"); av.appendChild(document.createTextNode(" " + T("Erro: ", "Error: ") + (e && e.message || e))); });
+    };
+    av.appendChild(a);
+  }
+  // qpdf from InkShell's InkTools (WebAssembly, the file read in pieces): object streams are written out as plain objects,
+  // so every name in them (/JavaScript, /OpenAction...) can be found and removed here; content streams stay as they are
+  function carregarInkTools() {
+    if (window.InkTools) return Promise.resolve();
+    return new Promise(function (ok, nao) { var sc = document.createElement("script"); sc.src = "../../InkShell/inktools/inktools.js?v=4"; sc.onload = ok; sc.onerror = function () { nao(new Error(T("InkTools não carregou", "InkTools did not load"))); }; document.head.appendChild(sc); });
+  }
+  function desempacotar(blob) {
+    return carregarInkTools().then(function () { return InkTools.run("qpdf", ["--object-streams=disable", "in.pdf", "out.pdf"], { files: { "in.pdf": blob } }); })
+      .then(function (r) { var o = r.files["out.pdf"]; if (!o || (r.code && r.code !== 3)) throw new Error((r.stderr || "").trim().slice(0, 200) || "qpdf " + r.code); return o.arrayBuffer(); })
+      .then(function (b) { return new Uint8Array(b); });
   }
   function remover() {
     var sel = Array.prototype.map.call(document.querySelectorAll("#rem-lista input:checked"), function (x) { return x.value; });
@@ -345,11 +362,16 @@
       (e.m === 8 ? f.arrayBuffer().then(function (b) { return inflarU8(new Uint8Array(b), "deflate-raw"); }) : f.arrayBuffer().then(function (b) { return new Uint8Array(b); })).then(function (u8) {
         if (!pdf || latin1(u8.subarray(0, 1024)).indexOf("%PDF-") < 0) { add(e, e.m >= 0 ? { nome: nome, dados: f, crc: e.crc, tam: e.cs, us: e.us, m: e.m } : { nome: nome, dados: f, crc: crc32(u8), tam: u8.length }); return; }
         var r = limparBytes(u8);
+        // danger inside object streams: qpdf opens them, then the names are removed like the others (comp = could not)
         return compactadoU8(r.u8).then(function (comp) {
+          if (!comp) return [r, false];
+          return desempacotar(new Blob([r.u8])).then(function (u2) { var r2 = limparBytes(u2); r2.feitos = r.feitos.concat(r2.feitos); return [r2, false]; }, function () { return [r, true]; });
+        }).then(function (x) {
+          var r = x[0], comp = x[1];
           if (r.feitos.length) add(e, { nome: nome, dados: new Blob([r.u8], { type: "application/pdf" }), crc: crc32(r.u8), tam: r.u8.length, limpo: 1 }); // Blob: out of the page's memory
           else if (e.m >= 0) add(e, { nome: nome, dados: f, crc: e.crc, tam: e.cs, us: e.us, m: e.m }); // unchanged: copied from the ZIP
           else add(e, { nome: nome, dados: f, crc: crc32(r.u8), tam: r.u8.length });
-          var txt = (r.feitos.length ? T("Limpo: ", "Cleaned: ") + r.feitos.join(", ") : T("Nada perigoso", "Nothing dangerous")) + (comp ? T(" · ATENÇÃO: perigo em parte compactada, use Higienizar PDF", " · WARNING: danger in a compressed part, use Sanitize PDF") : "");
+          var txt = (r.feitos.length ? T("Limpo: ", "Cleaned: ") + r.feitos.join(", ") : T("Nada perigoso", "Nothing dangerous")) + (comp ? T(" · ATENÇÃO: perigo em parte compactada que não abriu; verifique este PDF sozinho", " · WARNING: danger in a compressed part that did not open; check this PDF alone") : "");
           if (r.feitos.length) nLimpos++; if (comp) nComp++;
           if (r.feitos.length || comp) linha(nome, txt);
           log.push(nome + " — " + txt);
@@ -358,7 +380,7 @@
     }
     function fim() {
       var pdfs = log.length;
-      st.textContent = fs.length + T(" arquivos · ", " files · ") + pdfs + " PDF · " + nLimpos + T(" limpos", " cleaned") + (nComp ? " · " + nComp + T(" precisam de Higienizar", " need Sanitize") : "");
+      st.textContent = fs.length + T(" arquivos · ", " files · ") + pdfs + " PDF · " + nLimpos + T(" limpos", " cleaned") + (nComp ? " · " + nComp + T(" com perigo compactado", " with compressed danger") : "");
       if (!nLimpos && !nComp) linha(T("Tudo limpo", "All clean"), T("Nenhum PDF tinha partes perigosas.", "No PDF had dangerous parts."));
       lote = { nome: (raiz || T("pdfs-limpos", "clean-pdfs")) + ".zip", blob: zip(itens), log: ["InkDOS Hub · " + T("Limpeza de PDFs em lote", "Batch PDF clean"), new Date().toISOString(), st.textContent, ""].concat(log).join("\n") };
       // split into parts of up to 2 GB, in order, every entry keeping its full original path
@@ -500,7 +522,7 @@
     lista("achados", A, true);
     var lp = document.getElementById("limpar-p"), lk = document.getElementById("limpar");
     lp.hidden = !(pior === "alto" || pior === "medio"); lk.textContent = T("Remover ameaças (cópia limpa)", "Remove threats (clean copy)");
-    lk.onclick = function () { try { sessionStorage.setItem("inkdos-return", location.href); sessionStorage.setItem("inkdoshub-pdf-volta", "seguranca"); } catch (_) {} };
+    lk.onclick = function (e) { e.preventDefault(); var r = document.getElementById("remover"); if (!r.hidden) r.scrollIntoView({ behavior: "smooth", block: "start" }); };
     lista("links", links.map(function (u) { return { t: u.length > 80 ? u.slice(0, 80) + "…" : u, d: "" }; }), false);
     var tl = document.getElementById("t-links"); tl.hidden = !links.length; tl.textContent = T("Links encontrados", "Links found");
     document.getElementById("t-det").textContent = T("Detalhes", "Details");
