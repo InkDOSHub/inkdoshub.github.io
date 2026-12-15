@@ -13,18 +13,44 @@
   function mostrar(sec) { ["inicio", "arquivo", "criar", "ver"].forEach(function (s) { $(s).hidden = s !== sec; }); }
   function msg(s) { $("msg").className = "nota erro"; $("msg").textContent = s || ""; }
   function trabalhando(s, p) { $("trab").hidden = !s; $("trab-texto").textContent = s || ""; $("trab-barra").style.width = Math.round((p || 0) * 100) + "%"; }
-  function limparLinks() { links.forEach(URL.revokeObjectURL); links = []; $("pronto").hidden = true; $("pronto").innerHTML = ""; }
+  /* ZIP-COPIES (owner 2026-12-15): fewer writes to the device disk.
+     - Jobs up to MEMORIA (files out, or files in for a new archive) run in memory: nothing goes to the disk.
+     - Bigger jobs still go through the page's private disk (OPFS "zip/"), so they never sit whole in memory,
+       and that folder is emptied as soon as its results are no longer shown (and on the next visit). */
+  var MEMORIA = 200e6, limpando = Promise.resolve(), noDisco = []; // noDisco: entries of zip/ now shown
+  function limparDisco(nomes) { // nomes: entries of zip/ to remove; none = the whole folder
+    limpando = limpando.then(function () {
+      if (!navigator.storage || !navigator.storage.getDirectory) return;
+      return navigator.storage.getDirectory().then(function (r) {
+        if (!nomes) return r.removeEntry("zip", { recursive: true });
+        return r.getDirectoryHandle("zip").then(function (z) {
+          return Promise.all(nomes.map(function (n) { return z.removeEntry(n, { recursive: true }).catch(function () {}); }));
+        });
+      }).catch(function () {});
+    });
+    return limpando;
+  }
+  function limparLinks() {
+    links.forEach(URL.revokeObjectURL); links = []; $("pronto").hidden = true; $("pronto").innerHTML = "";
+    if (noDisco.length) { limparDisco(noDisco); noDisco = []; }
+  }
+  // a job is small enough for memory when every size is known and the sum is under MEMORIA
+  function cabe(lista) {
+    var soma = 0;
+    for (var i = 0; i < lista.length; i++) { if (!(lista[i].tam > 0) && lista[i].comp > 0) return false; soma += lista[i].tam || 0; }
+    return soma <= MEMORIA;
+  }
 
   async function pastaZip() { return (await navigator.storage.getDirectory()).getDirectoryHandle("zip", { create: true }); }
   // results of a previous visit
-  navigator.storage && navigator.storage.getDirectory && navigator.storage.getDirectory().then(function (r) { return r.removeEntry("zip", { recursive: true }); }).catch(function () {});
+  limparDisco();
 
   // HUB-CHECK (iPhone, Safari 27.2): a worker opened right after another closed can die while loading, with no message.
   // If the 7-Zip worker dies before saying anything, it is opened again, up to 3 times, 2 s apart.
   function rodar(dados, vez) {
     vez = vez || 1;
     return new Promise(function (ok) {
-      var w = new Worker("worker.js?v=1"), falou = false;
+      var w = new Worker("worker.js?v=2"), falou = false;
       w.onmessage = function (e) {
         falou = true;
         if (e.data.estado) return trabalhando(e.data.estado, e.data.p);
@@ -59,7 +85,8 @@
     var arqs = r.lista.filter(function (f) { return !f.pasta; });
     // .tar.gz, .tgz, .tar.xz...: open the .tar inside
     if (arqs.length === 1 && /\.tar$/i.test(arqs[0].caminho) && !/\.tar$/i.test(arq.name)) {
-      var x = await extrair([arqs[0].caminho], true);
+      atual.lista = arqs;
+      var x = await extrair([arqs[0].caminho], true, true);
       if (x && x.length) return abrir(x[0].file);
     }
     atual.lista = arqs;
@@ -163,13 +190,21 @@
   }
 
   /* Extracts to zip/<dest>/ and returns [{caminho, file}] */
-  async function extrair(sel, quieto) {
+  async function extrair(sel, quieto, manter) { // manter: the result stays on the disk (the .tar opened next)
     if (atual && atual.local) return (sel || Object.keys(atual.local)).filter(function (c) { return atual.local[c]; }).map(function (c) { return { caminho: c, file: atual.local[c] }; });
     var dest = "x" + (++seq) + "-" + Date.now().toString(36);
     msg("");
-    var r = await rodar({ op: "extract", arq: atual.arq, senha: atual.senha, sel: sel, dest: dest });
+    var mem = cabe((atual.lista || []).filter(function (f) { return !f.pasta && (!sel || sel.indexOf(f.caminho) >= 0); }));
+    await limpando;
+    var r = await rodar({ op: "extract", arq: atual.arq, senha: atual.senha, sel: sel, dest: dest, mem: mem });
     if (r.senhaErrada) { $("senha-linha").hidden = false; msg(t("Type the archive's password and try again.")); return null; }
     if (r.erro) msg(r.erro);
+    if (mem) {
+      var lm = r.arquivos || [];
+      if (!lm.length && !quieto && !r.erro) msg(t("Nothing was extracted."));
+      return lm;
+    }
+    if (!manter) noDisco.push(dest);
     var base = await (await pastaZip()).getDirectoryHandle(dest), out = [];
     for (var k = 0; k < (r.lista || []).length; k++) {
       var c = r.lista[k].caminho, partes = c.split("/"), d = base;
@@ -547,9 +582,14 @@
 
   async function criar(lista, nome, formato, nivel, senha) {
     msg("");
-    var r = await rodar({ op: "create", itens: lista, nome: nome, formato: formato, nivel: nivel, senha: senha });
+    var soma = 0; lista.forEach(function (i) { soma += i.arq.size || 0; });
+    var mem = soma <= MEMORIA;
+    await limpando;
+    var r = await rodar({ op: "create", itens: lista, nome: nome, formato: formato, nivel: nivel, senha: senha, mem: mem });
     if (r.erro) { msg(r.erro); return; }
-    var file = await (await (await pastaZip()).getFileHandle(r.nome)).getFile();
+    if (!mem) noDisco.push(r.nome);
+    var file = mem ? r.arquivo : await (await (await pastaZip()).getFileHandle(r.nome)).getFile();
+    if (!file) { msg(t("7-Zip could not create the archive.")); return; }
     pronto(t("Archive ready ({size}):", { size: tam(file.size) }), [{ caminho: r.nome, file: file }]);
   }
 
