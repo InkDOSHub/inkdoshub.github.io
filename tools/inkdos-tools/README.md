@@ -23,6 +23,7 @@ Changes to upstream are limited to what `build.py` states next to each builder: 
 Google Fonts substitutes are off by default (the setting stays in the viewer), so no tool makes a
 network request unless the user turns one on.
 
+- **BentoPDF**: since 2026-12-15 only its OCR page is served (`visualizadores/bentopdf/ocr-pdf.html` and the files it loads); a rebuild must keep only that page. The rest of this note describes the full build.
 - **BentoPDF** is built as the project's self-hosted ("simple mode") build with every runtime asset
   (PyMuPDF, Ghostscript and CoherentPDF WASM, Tesseract OCR with English and Portuguese, fonts) served
   from this site, following the project's own air-gap recipe. GitHub Pages cannot send the COOP/COEP
