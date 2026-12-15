@@ -27,9 +27,9 @@ GRUPOS = [
     ("transferir", "Transfer", ["apps/transferir"]),
     ("inkdos", "Documents (InkDOS)", ["inkdos"]),
     ("artcraft", "ArtCraft editors", ["artcraft", "apps/wordcraft", "apps/gridcraft", "apps/deckcraft"]),
-    ("visualizadores", "OCR page (BentoPDF) and viewers", ["apps/editar-pdf", "visualizadores"]),
-    # OCR engine and its languages (49 MB): only BentoPDF's OCR page is kept (BENTO-OCR-ONLY, 2026-12-15)
-    ("pdf-completo", "OCR: engine and languages", ["visualizadores/bentopdf/wasm/ocr"]),
+    ("visualizadores", "Viewers (OpenDocument, Apple)", ["apps/editar-pdf", "visualizadores"]),
+    # OCR engine (Tesseract) and its languages, used by InkTools (OCR-TESSERACT, 2026-12-15)
+    ("pdf-completo", "OCR: engine and languages", ["apps/inktools/ocr"]),
 ]
 # a path listed in another group leaves the parent folder's group
 DONO = {c: g for g, _, cs in GRUPOS for c in cs}

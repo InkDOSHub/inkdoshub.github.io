@@ -22,7 +22,7 @@
   <a class="ink-home" href="../../" data-icone="voltar">InkDOS Hub</a>
   <span class="ink-title">InkTools</span>
   <span class="ink-spacer"></span>
-  <details class="i solto"><summary title="About" aria-label="About">i</summary><div class="pop"><p>Every PDF, image, archive and security tool of the InkDOS Hub in one app. Everything runs on this device (WebAssembly): your files are never uploaded, and big files are read a piece at a time. PDF: merge, split, pick pages, reverse, rotate, make smaller, repair, fast web view, info, and OCR. Images: to PDF, convert, resize. Archives: the Zip app (open .zip, .7z, .rar and more; make .zip and .7z with an optional password). Security: check and clean a PDF, passwords, permissions, restrictions, metadata, and folder and drive scans for Windows, Linux and macOS. Advanced: type a qpdf or magick command. The first use of each engine downloads it once (2 to 7 MB); then it works offline. Free software: qpdf (Apache-2.0), ImageMagick (ImageMagick License), 7-Zip (LGPL-2.1 + unRAR license, in the Zip app), BentoPDF (AGPL-3.0, separate page, OCR only).</p></div></details>
+  <details class="i solto"><summary title="About" aria-label="About">i</summary><div class="pop"><p>Every PDF, image, archive and security tool of the InkDOS Hub in one app. Everything runs on this device (WebAssembly): your files are never uploaded, and big files are read a piece at a time. PDF: merge, split, pick pages, reverse, rotate, make smaller, repair, fast web view, info, and OCR (Tesseract, one page at a time). Images: to PDF, convert, resize. Archives: the Zip app (open .zip, .7z, .rar and more; make .zip and .7z with an optional password). Security: check and clean a PDF, passwords, permissions, restrictions, metadata, and folder and drive scans for Windows, Linux and macOS. Advanced: type a qpdf or magick command. The first use of each engine downloads it once (2 to 7 MB); then it works offline. Free software: qpdf (Apache-2.0), ImageMagick (ImageMagick License), 7-Zip (LGPL-2.1 + unRAR license, in the Zip app), Tesseract and tesseract.js (Apache-2.0).</p></div></details>
 </header>
 <main class="xt" id="main">
   <!-- left: every tool, each with its own colored symbol (like Settings on the iPad); center: the chosen tool -->
@@ -62,6 +62,8 @@
         <div class="xt-seg" id="o-fmt"><button type="button" data-v="jpg" class="on">JPG</button><button type="button" data-v="png">PNG</button><button type="button" data-v="webp">WebP</button><button type="button" data-v="pdf">PDF</button></div></div>
       <div class="xt-field" data-for="resize" hidden><span>Size</span>
         <div class="xt-seg" id="o-size"><button type="button" data-v="50%" class="on">50%</button><button type="button" data-v="25%">25%</button><button type="button" data-v="1920x1920&gt;">≤ 1920 px</button><button type="button" data-v="1080x1080&gt;">≤ 1080 px</button></div></div>
+      <div class="xt-field" data-for="ocr" hidden><span>Language</span>
+        <div class="xt-seg" id="o-lang"><button type="button" data-v="por+eng" class="on">Português + English</button><button type="button" data-v="por">Português</button><button type="button" data-v="eng">English</button></div></div>
       <label class="xt-field" data-for="lock unlock perms" hidden><span id="o-pass-l">Password</span><input type="password" id="o-pass" autocomplete="new-password" placeholder="optional"></label>
       <div class="xt-field" data-for="perms" hidden><span>Block</span>
         <div class="xt-checks"><label><input type="checkbox" id="o-no-print" checked> Printing</label><label><input type="checkbox" id="o-no-extract" checked> Copying text</label><label><input type="checkbox" id="o-no-modify" checked> Editing</label></div></div>
@@ -85,6 +87,6 @@
 </main>
 <input type="file" id="fi" multiple hidden>
 <script src="../../InkShell/inktools/inktools.js?v=4"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

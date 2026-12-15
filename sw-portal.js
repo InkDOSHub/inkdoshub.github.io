@@ -14,7 +14,7 @@ var REPARO = ["index.html", "inicio/offline.js", "inicio/lancador.js", "assets/h
   "idiomas/ja.json", "idiomas/pt-BR.json", "idiomas/ru.json", "idiomas/zh-CN.json",
   "inkdos/apps/documents/io/external-viewer.js", "inkdos/apps/pdf/ui/edit-pdf-button.js",
   "inkdos/apps/presentations/io/external-viewer.js", "inkdos/apps/spreadsheets/io/external-viewer.js",
-  "inkdos/assets/handoff.js", "inkdos/handoff.html", "visualizadores/viewers/bento-carry.js"];
+  "inkdos/assets/handoff.js", "inkdos/handoff.html"];
 function reparar() {
   var base = self.location.origin + RAIZ, marca = base + "__offline__/manifesto.json";
   return caches.open(CACHE).then(function (c) {

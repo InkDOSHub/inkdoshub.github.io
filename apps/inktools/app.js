@@ -2,7 +2,7 @@
    Tools marked "run" work here with InkShell's InkTools (../../InkShell/inktools/inktools.js: qpdf and ImageMagick
    in WebAssembly, one Worker per run, files read in pieces). Tools marked "frame" are Hub pages shown inside the app
    (?embed=1 hides their bar): the Zip app (the Hub's only 7-Zip, with RAR), the PDF check, the folder scans and OCR
-   (the one BentoPDF tool kept: the others used too much memory on big PDFs). Routes live in the hash: "" = home, "#merge" = a tool;
+   (OCR runs Tesseract here too: BentoPDF was removed on 2026-12-15). Routes live in the hash: "" = home, "#merge" = a tool;
    old "#pdf/<bentopdf id>" links open the matching tool here. */
 'use strict';
 (function () {
@@ -41,7 +41,7 @@
     { id: 'repair', k: 'pdf', ic: 'repair', name: 'Repair', tip: 'Fix a damaged PDF', sub: 'Rebuild a PDF that does not open or opens with errors (qpdf rebuilds its index).', accept: '.pdf', what: 'PDF files', kw: 'fix broken damaged' },
     { id: 'webview', k: 'pdf', ic: 'web', name: 'Fast web view', tip: 'Opens page by page', sub: 'Rewrite the PDF so a browser shows the first page before the whole file arrives (linearize).', accept: '.pdf', what: 'PDF files', kw: 'linearize optimize web' },
     { id: 'info', k: 'pdf', ic: 'info', name: 'Info', tip: 'Pages and structure check', sub: 'Pages and a structure check of each PDF.', accept: '.pdf', what: 'PDF files', kw: 'pages check' },
-    { id: 'ocr', k: 'pdf', ic: 'ocr', name: 'OCR (searchable text)', tip: 'Text from scanned pages', sub: '', frame: '../../visualizadores/bentopdf/ocr-pdf?embed=1' /* no ".html": the host answers *.html with a 307 and iPhone Safari left the frame blank */, kw: 'scan text recognize searchable' },
+    { id: 'ocr', k: 'pdf', ic: 'ocr', name: 'OCR (searchable text)', tip: 'Text from scanned pages', sub: 'Reads the text of scanned pages (Tesseract, on this device) and makes a searchable PDF and a .txt. One page at a time, so big PDFs fit in memory.', accept: '.pdf', what: 'PDF files', kw: 'scan text recognize searchable' },
     { id: 'img2pdf', k: 'img', ic: 'img2pdf', name: 'Images to PDF', tip: 'One image per page', sub: 'One PDF with one image per page, in the order of the list.', accept: 'image/*', what: 'images', kw: 'jpg png heic photo' },
     { id: 'convert', k: 'img', ic: 'convert', name: 'Convert', tip: 'JPG, PNG, WebP or PDF', sub: 'Images to JPG, PNG, WebP or PDF.', accept: 'image/*', what: 'images', kw: 'jpg png webp heic format' },
     { id: 'resize', k: 'img', ic: 'resize', name: 'Resize', tip: 'Smaller images', sub: 'Smaller images (the proportions are kept).', accept: 'image/*', what: 'images', kw: 'scale shrink' },
@@ -139,12 +139,11 @@
     if (which !== 'framewrap' && $('frame').getAttribute('src')) { $('frame').removeAttribute('src'); $('frame').src = 'about:blank'; } // frees the page's memory
     $('pane').scrollTop = 0;
   }
-  // a Hub page inside the app: the same header as the app's own tools; the BentoPDF OCR page gets the tool's color (&ac=)
+  // a Hub page inside the app: the same header as the app's own tools
   // and hide their own title (bento-carry.js); their subtitle is copied into the header
   function frame(src, route, t) {
     view('framewrap'); bar(t.name);
     $('f-head').style.cssText = color(route); $('f-ic').innerHTML = svg(t.ic); $('f-title').textContent = t.name; $('f-sub').textContent = t.sub || t.tip || '';
-    if (/bentopdf/.test(src)) src += '&ac=' + color(route).split('--k:#')[1];
     const f = $('frame');
     if (f.dataset.src !== src) {
       // location.replace: a tool change adds no history entry inside the frame, so Safari's Back leaves the tool in one tap;
@@ -265,6 +264,45 @@
     if (navigator.canShare && navigator.canShare({ files: [f] })) { const b = document.createElement('button'); b.type = 'button'; b.className = 'xt-mini'; b.textContent = 'Share'; b.onclick = () => navigator.share({ files: [f] }).catch(() => {}); li.append(b); }
     $('out').appendChild(li);
   }
+  // ---------- OCR: Tesseract (tesseract.js, Apache-2.0, files in ocr/) on each page drawn by PDF.js, one page at a time;
+  // each page becomes a one-page searchable PDF (the picture plus invisible text) and qpdf joins them (OCR-TESSERACT, 2026-12-15)
+  let tess = null;
+  function script(src) { return new Promise((ok, err) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => err(new Error('could not load ' + src)); document.head.appendChild(s); }); }
+  async function ocr(file, say) {
+    const base = new URL('.', location.href).href;
+    const pdfjs = await import('../../inkdos/apps/pdf/vendor/pdfjs/pdf.min.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL('../../inkdos/apps/pdf/vendor/pdfjs/pdf.worker.min.mjs', location.href).href;
+    if (!window.Tesseract) await script('ocr/tesseract.min.js');
+    const lang = seg('o-lang');
+    if (!tess || tess.lang !== lang) {
+      if (tess) await tess.w.terminate();
+      say(' (loading the OCR engine and ' + lang + ')');
+      tess = { lang, w: await Tesseract.createWorker(lang.split('+'), 1, { workerPath: base + 'ocr/worker.min.js', corePath: base + 'ocr/core', langPath: base + 'ocr/lang-data', gzip: true, workerBlobURL: false }) };
+    }
+    const url = URL.createObjectURL(file);
+    const task = pdfjs.getDocument({ url, disableAutoFetch: true, isEvalSupported: false }), doc = await task.promise;
+    const parts = {}, names = [], text = [];
+    try {
+      for (let p = 1; p <= doc.numPages; p++) {
+        say(' ' + file.name + ' · page ' + p + '/' + doc.numPages);
+        const page = await doc.getPage(p), v = page.getViewport({ scale: 1 });
+        const k = Math.min(3, 2480 / Math.max(v.width, v.height)), vp = page.getViewport({ scale: k }); // about 300 dpi on A4, at most 2480 px
+        const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        const r = await tess.w.recognize(c, {}, { text: true, pdf: true });
+        c.width = c.height = 0; page.cleanup();
+        const n = 'ocr-page-' + p + '.pdf'; parts[n] = new Blob([new Uint8Array(r.data.pdf)], { type: 'application/pdf' }); names.push(n);
+        text.push(r.data.text || '');
+      }
+    } finally { await task.destroy(); URL.revokeObjectURL(url); }
+    say(' ' + file.name + ' · joining ' + names.length + ' pages');
+    const stem = file.name.replace(/\.pdf$/i, ''), out = stem + ' (searchable).pdf';
+    const r = await InkTools.run('qpdf', ['--empty', '--pages', ...names, '--', out], { files: parts });
+    if (r.code && r.code !== 3) throw new Error('qpdf: ' + (r.stderr || r.code));
+    result(out, r.files[out]);
+    result(stem + '.txt', new Blob([text.join('\n\f')], { type: 'text/plain' }));
+    return 2;
+  }
   async function run() {
     for (const u of urls.splice(0)) URL.revokeObjectURL(u);
     $('res').hidden = false; $('out').textContent = ''; $('log').textContent = ''; $('log').hidden = true;
@@ -282,7 +320,8 @@
     const tick = setInterval(show, 1000);
     try {
       const input = {}; for (const f of files) input[f.name] = f;
-      const list = jobs();
+      if (op === 'ocr') { for (const f of files) made += await ocr(f, (s) => { step = s; show(); }); }
+      const list = op === 'ocr' ? [] : jobs();
       for (let i = 0; i < list.length; i++) {
         let [prog, args, label] = list[i];
         $('bar').hidden = false; $('bar').firstChild.style.width = Math.round(100 * i / list.length) + '%';
