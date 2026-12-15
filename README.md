@@ -32,10 +32,10 @@ The old addresses (`apps/webcam/`, `terminal/`, `apps/alpine/`, `apps/xeos-tests
 |---|---|---|
 | PDF, Documents, Spreadsheets, Presentations, Plain text, EPUB reader | InkDOS apps (2.9.0), copied here and maintained in this repo: New, Open and Save in the ☰ menu; in Documents, Spreadsheets and Presentations the editing ribbon sits behind the brush button | `inkdos/` |
 | WordCraft, GridCraft, DeckCraft | [ArtCraft](https://github.com/storytold) editors (MIT/Apache-2.0) for text, spreadsheets and presentations, downloaded from their web releases by the `artcraft.yml` action | `artcraft/` and `apps/*craft/` |
-| Edit PDF | [BentoPDF](https://github.com/alam00000/bentopdf) (AGPL-3.0): merge, split, compress, convert, sign, protect, OCR and more, each tool with the Hub top bar | `apps/editar-pdf/` (list) and `visualizadores/bentopdf/` |
+| InkTools | PDF, image, archive and security tools in one app: qpdf, ImageMagick and 7-Zip from InkShell's catalog run here; the other PDF tools are [BentoPDF](https://github.com/alam00000/bentopdf) (AGPL-3.0) pages with the Hub top bar. The old Edit PDF list now opens InkTools | `apps/inktools/`, `visualizadores/bentopdf/` |
 | Viewers (inside the document apps) | OpenDocument (.odt/.ods/.odp, WebODF) and Apple (.pages/.numbers/.key, pnk), view only | `visualizadores/` |
 | Photos | Gallery, viewer and simple editor (crop, rotate, flip, straighten, exposure, brightness, contrast, saturation, warmth, tint) | `apps/foto/` |
-| Video | Player and simple editor (trim, sound, export at original/1080p/720p/480p) with single-thread ffmpeg.wasm 0.12.5 | `apps/video/` |
+| Video | Player and simple editor (trim, sound, export at original/1080p/720p/480p) with ffmpeg.wasm 0.12.5 (2 threads, file read in place) | `apps/video/` |
 | Music | Player with playlist, 10-band equalizer, volume boost, balance and speed | `apps/musica/` |
 | Recorder | Records computer audio, microphone or screen sound; each recording downloads automatically and shows up in Music | `apps/gravador/` |
 | Webcam | Turns the iPhone camera into a PC webcam over WebRTC (up to 4K 60 fps), paired by QR code with [PeerJS](https://github.com/peers/peerjs) (its free public server is used only for pairing). On Windows, OBS Studio or the native receiver turns it into a virtual camera | [InkCam](https://github.com/InkDOSHub/InkCam) |
