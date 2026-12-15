@@ -19,14 +19,22 @@
   // results of a previous visit
   navigator.storage && navigator.storage.getDirectory && navigator.storage.getDirectory().then(function (r) { return r.removeEntry("zip", { recursive: true }); }).catch(function () {});
 
-  function rodar(dados) {
+  // HUB-CHECK (iPhone, Safari 27.2): a worker opened right after another closed can die while loading, with no message.
+  // If the 7-Zip worker dies before saying anything, it is opened again, up to 3 times, 2 s apart.
+  function rodar(dados, vez) {
+    vez = vez || 1;
     return new Promise(function (ok) {
-      var w = new Worker("worker.js?v=1");
+      var w = new Worker("worker.js?v=1"), falou = false;
       w.onmessage = function (e) {
+        falou = true;
         if (e.data.estado) return trabalhando(e.data.estado, e.data.p);
         if (e.data.fim) { w.terminate(); trabalhando(""); ok(e.data); }
       };
-      w.onerror = function (e) { w.terminate(); trabalhando(""); ok({ erro: (e && e.message) || t("The 7-Zip engine stopped.") }); };
+      w.onerror = function (e) {
+        w.terminate();
+        if (!falou && vez < 3) { setTimeout(function () { ok(rodar(dados, vez + 1)); }, 2000); return; }
+        trabalhando(""); ok({ erro: (e && e.message) || t("The 7-Zip engine stopped.") });
+      };
       w.postMessage(dados);
     });
   }

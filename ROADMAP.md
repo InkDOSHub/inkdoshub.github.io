@@ -12,6 +12,11 @@ Rewritten on 2026-12-14 (the InkOS protocol items ended with InkOS and InkSoC, c
 - **Open a big worker (ffmpeg) once and reuse it**; if it dies before answering, open it again after 2 s (up to 3
   times). On the iPhone (Safari 27.2) a new ffmpeg worker opened right after another closed often died while loading.
 - Check on the device: https://hub.inkdos.workers.dev/testes/check/ (time, OK/FAIL, tab closed).
+- Where it applies (review 2026-12-15): Edit video and Video (ffmpeg, 2 threads, reused worker), Recorder (sound pieces
+  reused worker, whisper 2 threads), Zip (7-Zip already reads in place and writes to OPFS; its build is single-thread,
+  so only the reopen-on-death rule). Not needed: Photos (canvas, ~0.2 s for 12 MP), Music, Webcam, Transfer (already
+  sends in slices), ArtCraft (no heavy jobs); Edit PDF viewers are third-party bundles; InkTools lives in InkShell and ran
+  without worker deaths on the iPhone (HUB-CHECK v2-v7).
 - Measure with `tools/testes/mem-webkit.mjs` (`.github/workflows/mem-webkit.yml`, [CI-WebKit] + [CI-Chromium]).
 
 ## Done
