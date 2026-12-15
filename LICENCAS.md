@@ -7,27 +7,20 @@ This is not legal advice. For a paid product, check with a lawyer, especially th
 
 | Part | License | Notes |
 |---|---|---|
-| InkDOS Hub code (pages, Photos, Video and Music players, Photos editor, `inkfs` extension, `tools/linux/`) | MIT | `LICENSE` file at the root |
-| Excalidraw (Whiteboard) | MIT | embedded fonts are OFL-1.1 or MIT, which also allow commercial use |
+| InkDOS Hub code (pages, Photos, Video and Music players, Photos editor, `inkfs` extension) | MIT | `LICENSE` file at the root |
 | VS Code for the web (Code) | MIT (VS Code code, "Code - OSS") | see "Caveats" about the name |
-| mediainfo.js (video metadata) | BSD-2-Clause | |
 | InkDOS apps (`inkdos/`) | MIT | bundled libraries have their licenses in `inkdos/licenses/`. |
-| v86 (terminal emulator) | BSD-2-Clause | |
 | WebGL Aquarium (benchmark, InkDOSHub/InkBench `aquarium/`) | BSD-3-Clause (Google) | InkDOSHub/InkBench `aquarium/LICENSE.md` |
 | MotionMark (benchmark, InkDOSHub/InkBench `motionmark/`) | BSD-2-Clause (Apple / WebKit) | license in each file |
-| xterm.js | MIT | |
+| xterm.js (inside VS Code) | MIT | |
 
 ## Can be used, with extra obligations (copyleft)
 
 | Part | License | What is required |
 |---|---|---|
-| Linux kernel 6.6 | GPL-2.0 | offer the corresponding source code. We use tag `v6.6` unmodified, plus `tools/linux/kernel-extra.config` and `tools/linux/build.sh`, so pointing to them is enough |
-| Alpine programs inside the image (BusyBox, musl, apk-tools etc.) | GPL-2.0, MIT and others | same case: official Alpine 3.22 packages, unmodified, with public source code at Alpine |
-| SeaBIOS / VGA BIOS | LGPL-3.0 | keep the license (`terminal/bios/COPYING.LESSER`) and say where the source code is |
 | ArtCraft toolbar icons (`inkdos/shared/artcraft-icons.js`, drawn from the WordCraft, GridCraft and DeckCraft code; the editors themselves left the Hub on 2026-12-15) | MIT or Apache-2.0 | keep this notice |
 | jschardet (inside VS Code) | LGPL-2.1 | keep the license; the file is unmodified |
 | ffmpeg.wasm 0.12.5 (`apps/video/cortar/ffmpeg-core/`, single-thread: reading sound in pieces for the transcription, and export where the page is not isolated) and its multithread build (`apps/video/cortar/ffmpeg-core-mt/`, export with 2 threads) | GPL-2.0 or later | offer the source code: they are the `@ffmpeg/core@0.12.5` and `@ffmpeg/core-mt@0.12.10` packages unmodified, with source at https://github.com/ffmpegwasm/ffmpeg.wasm |
-| FFmpeg inside web-demuxer and ffprobe-wasm | LGPL-2.1 | keep the license and point to the source code (unmodified npm packages) |
 | Tesseract and tesseract.js (`apps/inktools/ocr/`, OCR in InkTools) | Apache-2.0 | keep the license files in that folder |
 
 The GPL does not "contaminate" the rest of XeOS: Linux runs as a separate program inside the emulator, which counts as
@@ -47,5 +40,4 @@ aggregation, not a derivative work.
 ## Where the license texts are
 
 - `apps/*/UPSTREAM-LICENSE.txt` and `apps/*/UPSTREAM-SOURCE.txt`
-- `terminal/vendor/v86/LICENSE`, `terminal/vendor/xterm/LICENSE`, `terminal/bios/COPYING.LESSER`
-- Kernel and Alpine: `tools/linux/` (how to rebuild and where each part comes from)
+- Linux terminal (kernel and Alpine): the InkDOSHub/InkShell repository and its own license list

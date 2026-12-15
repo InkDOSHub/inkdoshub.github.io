@@ -1,10 +1,12 @@
 /* Zip worker: 7-Zip 24.09 compiled to WebAssembly (7z-wasm 1.2.0, LGPL + unRAR license).
    The archive is read in pieces (WORKERFS), and every file 7-Zip writes goes straight to the
    page's disk (OPFS folder "zip/"), so large archives never sit whole in memory.
+   ZIP-COPIES (owner 2026-12-15): with {mem: true} (small jobs, the page decides) nothing is written to the disk:
+   7-Zip writes in memory and the files come back in the answer (arquivos / arquivo).
    Messages:
    - { op: "list", arq, senha }                      -> { fim, lista, cripto, erro }
-   - { op: "extract", arq, senha, sel, dest }        -> files in zip/<dest>/, { fim, lista, erro }
-   - { op: "create", itens, formato, nivel, senha, nome } -> zip/<nome>, { fim, nome, tam, erro } */
+   - { op: "extract", arq, senha, sel, dest, mem }   -> files in zip/<dest>/ (mem: in arquivos), { fim, lista, erro }
+   - { op: "create", itens, formato, nivel, senha, nome, mem } -> zip/<nome> (mem: in arquivo), { fim, nome, tam, erro } */
 importScripts("7z/7zz.umd.js");
 var linhas = [];
 function estado(t, p) { postMessage({ estado: t, p: p }); }
@@ -29,7 +31,7 @@ function ligar(sz, alvos, aoEscrever) {
   var ops = FS.lookupPath("/out/.x").node.stream_ops, escreve = ops.write, le = ops.read, escritos = {};
   ops.write = function (stream, buffer, offset, length, position) {
     var h = alvos[stream.path];
-    if (!h) return escreve.apply(this, arguments);
+    if (!h) { var n = escreve.apply(this, arguments); if (aoEscrever && stream.path.indexOf("/out/") === 0) aoEscrever(n); return n; }
     h.write(buffer.subarray(offset, offset + length), { at: position });
     escritos[stream.path] = Math.max(escritos[stream.path] || 0, position + length);
     stream.node.usedBytes = Math.max(stream.node.usedBytes || 0, position + length);
@@ -75,13 +77,14 @@ var ops = {
   extract: async function (d) {
     var sz = await novo(), FS = sz.FS, entrada = montar(sz, d.arq);
     var arquivos = listar(sz, entrada, d.senha).lista.filter(function (f) { return !f.pasta && (!d.sel || d.sel.indexOf(f.caminho) >= 0); });
-    var base = await (await raiz()).getDirectoryHandle(d.dest, { create: true }), pastas = { "": base }, alvos = {}, total = 0, feito = 0, ultimo = 0;
+    var base = d.mem ? null : await (await raiz()).getDirectoryHandle(d.dest, { create: true }), pastas = { "": base }, alvos = {}, total = 0, feito = 0, ultimo = 0;
     async function pasta(cam) {
       if (pastas[cam]) return pastas[cam];
       var i = cam.lastIndexOf("/"), pai = await pasta(i < 0 ? "" : cam.slice(0, i));
       return (pastas[cam] = await pai.getDirectoryHandle(cam.slice(i + 1), { create: true }));
     }
     for (var k = 0; k < arquivos.length; k++) {
+      if (d.mem) { total += arquivos[k].tam; continue; }
       var c = arquivos[k].caminho, j = c.lastIndexOf("/");
       var dir = await pasta(j < 0 ? "" : c.slice(0, j)), fh = await dir.getFileHandle(c.slice(j + 1), { create: true });
       var h = await fh.createSyncAccessHandle(); h.truncate(0);
@@ -97,9 +100,20 @@ var ops = {
     if (d.sel) args = args.concat(d.sel);
     sz.callMain(args);
     fechar(alvos);
+    var mem = null;
+    if (d.mem) {
+      // each file leaves the 7-Zip memory as soon as it is copied out, so the peak is about the output once
+      mem = [];
+      arquivos.forEach(function (f) {
+        var p = "/out/" + f.caminho, dados = null;
+        try { dados = FS.readFile(p); FS.unlink(p); } catch (x) { return; }
+        escritos[p] = dados.length;
+        mem.push({ caminho: f.caminho, file: new File([dados], f.caminho.split("/").pop()) });
+      });
+    }
     var faltam = arquivos.filter(function (f) { return f.tam > 0 && (escritos["/out/" + f.caminho] || 0) < f.tam; });
     var e = erros();
-    return { lista: arquivos.map(function (f) { return { caminho: f.caminho, tam: f.tam }; }), total: total,
+    return { lista: arquivos.map(function (f) { return { caminho: f.caminho, tam: f.tam }; }), total: total, arquivos: mem,
       senhaErrada: /Wrong password/i.test(linhas.join(" ")),
       erro: faltam.length ? faltam.length + " files came out incomplete. " + e : e };
   },
@@ -109,9 +123,9 @@ var ops = {
     FS.mkdir("/in");
     FS.mount(sz.WORKERFS, { blobs: d.itens.map(function (i) { return { name: i.caminho, data: i.arq }; }) }, "/in");
     var topo = FS.readdir("/in").filter(function (n) { return n !== "." && n !== ".."; });
-    var pasta = await raiz(), alvos = {}, tar = /^tar\./.test(d.formato), tipo = tar ? d.formato.slice(4) : d.formato;
+    var pasta = d.mem ? null : await raiz(), alvos = {}, tar = /^tar\./.test(d.formato), tipo = tar ? d.formato.slice(4) : d.formato;
     var tmp = d.nome.replace(/\.(gz|bz2|xz)$/i, ""), passos = tar ? 2 : 1;
-    async function alvo(nome) { var h = await (await pasta.getFileHandle(nome, { create: true })).createSyncAccessHandle(); h.truncate(0); alvos["/out/" + nome] = h; }
+    async function alvo(nome) { if (d.mem) return; var h = await (await pasta.getFileHandle(nome, { create: true })).createSyncAccessHandle(); h.truncate(0); alvos["/out/" + nome] = h; }
     function progresso(n) {
       feito += n; var t = Date.now();
       if (t - ultimo > 300) { ultimo = t; estado("Compressing: " + megas(feito) + " of about " + megas(total * passos), Math.min(1, feito / (total * passos || 1))); }
@@ -125,7 +139,7 @@ var ops = {
       fechar(alvos); alvos = {};
       if (!r) {
         // second step in a fresh 7-Zip: the .tar (on the disk) is compressed into .gz, .bz2 or .xz
-        var arqTar = await (await pasta.getFileHandle(tmp)).getFile();
+        var arqTar = d.mem ? new File([FS.readFile("/out/" + tmp)], tmp) : await (await pasta.getFileHandle(tmp)).getFile();
         sz = await novo(); FS = sz.FS;
         FS.mkdir("/in"); FS.mount(sz.WORKERFS, { blobs: [{ name: tmp, data: arqTar }] }, "/in");
         await alvo(d.nome); ligar(sz, alvos, progresso); FS.chdir("/in");
@@ -138,8 +152,10 @@ var ops = {
     }
     try { tam = FS.lookupPath("/out/" + d.nome).node.usedBytes || 0; } catch (x) { tam = 0; }
     fechar(alvos);
-    if (tar) try { await pasta.removeEntry(tmp); } catch (x) {}
-    return { nome: d.nome, tam: tam, erro: r || !tam ? (erros() || linhas.slice(-3).join(" ") || "7-Zip could not create the archive.") : "" };
+    var arquivo = null;
+    if (d.mem) { try { arquivo = new File([FS.readFile("/out/" + d.nome)], d.nome); FS.unlink("/out/" + d.nome); } catch (x) {} }
+    else if (tar) try { await pasta.removeEntry(tmp); } catch (x) {}
+    return { nome: d.nome, tam: tam, arquivo: arquivo, erro: r || !tam ? (erros() || linhas.slice(-3).join(" ") || "7-Zip could not create the archive.") : "" };
   }
 };
 onmessage = async function (e) {
