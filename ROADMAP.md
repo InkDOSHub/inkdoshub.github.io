@@ -5,15 +5,15 @@ Rewritten on 2026-12-14 (the InkOS protocol items ended with InkOS and InkSoC, c
 
 ## Rule for every app (owner 2026-12-14)
 
-- **Two cores per heavy job, file read in place** (owner 2026-12-14, VIDEO-2CORES; was one core). HUB-CHECK v7 on the
-  iPhone, export 10 s 1080p to 720p, ffmpeg time: 1 core 13.6 s, 2 threads 6.2 s (2.19x), 4 threads 5.9 s (2.32x);
-  separate jobs on separate cores gained less (4 at once 1.63x, mixed jobs 0.85x). Never copy a whole file into memory
-  (the old multithread mode: +1338 MB). The Hub apps have no swap (that is only the terminal).
+- **One core per heavy job, file read in place** (owner 2026-12-15, ONE-CORE; replaces VIDEO-2CORES): steadier and
+  less memory. 2 threads were faster on the iPhone (HUB-CHECK v7: 13.6 s vs 6.2 s for 10 s 1080p to 720p) but cost
+  ~+500 MB and could get stuck. Never copy a whole file into memory (the old multithread mode: +1338 MB).
+  The Hub apps have no swap (that is only the terminal).
 - **Open a big worker (ffmpeg) once and reuse it**; if it dies before answering, open it again after 2 s (up to 3
   times). On the iPhone (Safari 27.2) a new ffmpeg worker opened right after another closed often died while loading.
 - Check on the device: https://hub.inkdos.workers.dev/testes/check/ (time, OK/FAIL, tab closed).
-- Where it applies (review 2026-12-15): Edit video and Video (ffmpeg, 2 threads, reused worker), Recorder (sound pieces
-  reused worker, whisper 2 threads), Zip (7-Zip already reads in place; up to 200 MB in memory, bigger to OPFS; its build is single-thread,
+- Where it applies (review 2026-12-15): Edit video and Video (ffmpeg, 1 core, reused worker), Recorder (sound pieces
+  reused worker, whisper 1 core), Zip (7-Zip already reads in place; up to 200 MB in memory, bigger to OPFS; its build is single-thread,
   so only the reopen-on-death rule). Not needed: Photos (canvas, ~0.2 s for 12 MP), Music, Webcam, Transfer (already
   sends in slices); InkTools lives in InkShell and ran without worker deaths on the iPhone
   (HUB-CHECK v2-v7). PDF tools are qpdf/ImageMagick (terminal engine, file read in pieces); OCR is the only BentoPDF page left.
@@ -31,6 +31,7 @@ Rewritten on 2026-12-14 (the InkOS protocol items ended with InkOS and InkSoC, c
 | NO-RECENTS: no Recent list in the InkDOS apps (it copied every opened file); recovery drafts only when the work changed; PDF drafts keep only the marks; big files from the home screen are chosen inside the app | Opening a 69 MB PDF wrote a 69 MB copy, and unsaved edits were rewritten whole every 45 s [Chromium, local, before] | Opening writes 0 bytes; a pen mark on the 69 MB PDF = 2.1 kB draft, recovered after a dropped tab by choosing the original again [Chromium, local, 9/9 + 6/6] |
 | ZIP-COPIES: Zip jobs up to 200 MB run in memory (no disk write); bigger ones use the private disk once and it is emptied as soon as the results are closed | Every extract/create wrote its whole output to the private disk, kept until the next visit | 5 MB: 0 bytes on disk; 260 MB: 260 MB once, 0 after closing [Chromium, local, 15/15] |
 | ARTCRAFT-OUT: ArtCraft editors removed (WordCraft, GridCraft, DeckCraft); Word, Excel and PowerPoint open in InkDOS; the 7-day document copies and the engine cache are deleted once on the device | 143 MB of editors, cache ~150 MB, 7-day copy per document | 0 (owner 2026-12-15) |
+| ONE-CORE: Edit video and transcription on one core; multithread ffmpeg build and the check page multithread/parallel steps removed | ffmpeg 2 threads, whisper 2 threads | 1 core each (owner 2026-12-15); 475 MB export +244 MB, 157 s [CI-Chromium] |
 | MEM-VIDEO: Edit video always single-thread (reads the file in place; the multithread build is removed) | 475 MB export: +1338 MB, 77 s [CI-Chromium] | +249 MB, 238 s [Chromium, local] |
 
 ## Ideas (not started)

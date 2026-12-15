@@ -20,7 +20,7 @@ This is not legal advice. For a paid product, check with a lawyer, especially th
 |---|---|---|
 | ArtCraft toolbar icons (`inkdos/shared/artcraft-icons.js`, drawn from the WordCraft, GridCraft and DeckCraft code; the editors themselves left the Hub on 2026-12-15) | MIT or Apache-2.0 | keep this notice |
 | jschardet (inside VS Code) | LGPL-2.1 | keep the license; the file is unmodified |
-| ffmpeg.wasm 0.12.5 (`apps/video/cortar/ffmpeg-core/`, single-thread: reading sound in pieces for the transcription, and export where the page is not isolated) and its multithread build (`apps/video/cortar/ffmpeg-core-mt/`, export with 2 threads) | GPL-2.0 or later | offer the source code: they are the `@ffmpeg/core@0.12.5` and `@ffmpeg/core-mt@0.12.10` packages unmodified, with source at https://github.com/ffmpegwasm/ffmpeg.wasm |
+| ffmpeg.wasm 0.12.5 (`apps/video/cortar/ffmpeg-core/`, single-thread: video export and reading sound in pieces for the transcription) | GPL-2.0 or later | offer the source code: it is the `@ffmpeg/core@0.12.5` package unmodified, with source at https://github.com/ffmpegwasm/ffmpeg.wasm |
 | Tesseract and tesseract.js (`apps/inktools/ocr/`, OCR in InkTools) | Apache-2.0 | keep the license files in that folder |
 
 The GPL does not "contaminate" the rest of XeOS: Linux runs as a separate program inside the emulator, which counts as
