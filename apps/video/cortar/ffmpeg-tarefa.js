@@ -4,10 +4,10 @@
    costs ~2.2 s. So: open once, reuse, and if it dies before answering, open it again (up to 3 times, 2 s apart).
    window.inkFfmpeg.rodar(pedido, aoProgresso(parte)) -> Promise({blob, ext}) ; error has .codigo (from the worker).
    window.inkFfmpeg.cancelar() ends the worker (the next export opens a new one).
-   Watchdog: if a reused worker (or a new one after its first progress) says nothing for 60 s, it is ended and the job
-   runs again once in a new worker. Always single-thread (ONE-CORE, owner 2026-12-15). */
+   Watchdog: MEM-WEBKIT (CI WebKit) saw a reused multithread ffmpeg stop answering on its 3rd job. If a reused worker
+   (or a new one after its first progress) says nothing for 60 s, it is ended and the job runs again on 1 core. */
 (function () {
-  var URL_W = new URL("cortar-worker.js?v=10", document.currentScript.src).href;
+  var URL_W = new URL("cortar-worker.js?v=11", document.currentScript.src).href;
   var w = null, atual = null, fila = Promise.resolve();
   function espera(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
   function uma(pedido, prog) {
@@ -49,7 +49,7 @@
         tentativa++;
         return uma(pedido, prog).catch(function (e) {
           if (e.reabrir && tentativa < 3) return espera(2000).then(tentar);
-          if (e.travou && !pedido.denovo) { pedido = Object.assign({}, pedido, { denovo: true }); return espera(2000).then(tentar); }
+          if (e.travou && !pedido.umNucleo) { pedido = Object.assign({}, pedido, { umNucleo: true }); return espera(2000).then(tentar); }
           throw e;
         });
       }
