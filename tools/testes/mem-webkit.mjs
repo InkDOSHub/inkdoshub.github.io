@@ -108,15 +108,24 @@ async function caseAudio() {
 }
 
 async function caseVideo(arq = 'video500.mp4') {
+  // VIDEO-MEM (16/12): page memory at each step before the export (WebKit starts the export at 1000-1431 MB with a 475 MB file)
+  const st = [], mark = async (n, ms = 3000) => { await new Promise((x) => setTimeout(x, ms)); st.push(`${n} ${webPss()}`); };
   const page = await fresh('apps/video/');
+  await mark('library open');
   await page.setInputFiles('#arquivos', media(arq));
   await page.waitForFunction(() => document.querySelectorAll('#lista > *').length > 0, null, { timeout: 120000 });
+  await mark('file in library');
   // NO-COPIES: a big video is not copied into the library, so Edit opens the editor and the video is chosen there (read in place)
   await page.evaluate(() => document.getElementById('editar').click()); // the button can be in the collapsed bar
   await page.waitForSelector('#p-botoes .principal', { timeout: 60000 });
+  await mark('editor open');
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#p-botoes .principal')]);
   await fc.setFiles(media(arq));
   await page.waitForSelector('#exportar:not([disabled])', { timeout: 120000 });
+  await mark('file chosen in editor');
+  await mark('+15 s idle', 15000);
+  say(`  VIDEO-MEM steps (web PSS MB): ${st.join(' | ')}`);
+  R.push(['videosteps', `Edit video steps before export (web PSS MB): ${st.join(' | ')}`, { base: 0, peak: 0, rise: 0, s: 0, v: 'steps' }]);
   await page.click('#qualidade [data-h="720"]');
   await page.waitForTimeout(2000);
   const m = await measure(async () => {
