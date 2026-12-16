@@ -134,16 +134,42 @@
     var t0 = Date.now(), arquivo = item.blob instanceof File ? item.blob : new File([item.blob], item.nome, { type: item.tipo || item.blob.type });
     var qual = altura + "p", audio = som === "so";
     painel(t("Exporting"), audio ? t("Preparing (sound only)…") : altura ? t("Preparing ({quality})…", { quality: qual }) : t("Preparing (original quality)…"), 0, [{ texto: t("Cancel"), acao: cancelar }]);
-    inkFfmpeg.rodar({ arquivo: arquivo, ini: ini, fim: fim, som: som !== "sem", soSom: audio, altura: audio ? 0 : altura }, function (parte) {
+    var porChip = !audio && altura > 0 && motor !== "ffmpeg", chipNota = "";
+    function prog(parte, rotulo) {
       var s = Math.round((Date.now() - t0) / 1000);
       var pct = Math.round(parte * 100).toLocaleString(InkIdioma.atual), seg = s.toLocaleString(InkIdioma.atual);
+      if (rotulo) qual = altura + "p (" + rotulo + ")";
       painel(t("Exporting"), audio ? t("Extracting the sound · {percent}% · {seconds} s", { percent: pct, seconds: seg }) : altura ? t("Converting to {quality} · {percent}% · {seconds} s", { quality: qual, percent: pct, seconds: seg }) : t("Trimming · {percent}% · {seconds} s", { percent: pct, seconds: seg }), parte, [{ texto: t("Cancel"), acao: cancelar }]);
-    }).then(function (d) { (audio ? guardarSom : guardar)(d.blob, d.ext); }, function (e) {
+    }
+    // VIDEO-CHIP: the video chip (WebCodecs) first for a conversion; ffmpeg (CPU) when the chip cannot, or with ?motor=ffmpeg
+    var job = porChip ? viaChip({ arquivo: arquivo, ini: ini, fim: fim, som: som !== "sem", altura: altura }, function (p) { prog(p, "video chip"); })
+      .catch(function (e) { if (e.cancelado) throw e; chipNota = " · chip: " + e.message; return null; }) : Promise.resolve(null);
+    job.then(function (d) {
+      if (d) return d;
+      return inkFfmpeg.rodar({ arquivo: arquivo, ini: ini, fim: fim, som: som !== "sem", soSom: audio, altura: audio ? 0 : altura }, function (p) { prog(p, porChip ? "ffmpeg" : ""); })
+        .then(function (r) { r.info = { motor: "ffmpeg", s: Math.round((Date.now() - t0) / 100) / 10 }; return r; });
+    }).then(function (d) { ultimoInfo = d.info ? " · " + (d.info.motor === "chip" ? "video chip" : "ffmpeg") + ", " + d.info.s + " s" + (d.info.fps ? ", " + d.info.fps + " fps" : "") + chipNota : ""; (audio ? guardarSom : guardar)(d.blob, d.ext); }, function (e) {
       if (e.cancelado) return;
       painel(t("Could not export"), e.codigo === "vazio" ? t("ffmpeg did not produce the video.") : e.codigo === "semaudio" ? t("This video has no sound, or its sound could not be read.") : e.message || t("ffmpeg error"), null, [{ texto: t("OK"), acao: fecharPainel }]);
     });
   };
-  function cancelar() { inkFfmpeg.cancelar(); fecharPainel(); }
+  function cancelar() { if (chipW) { chipW.terminate(); chipW = null; if (chipErro) chipErro(Object.assign(new Error("cancelled"), { cancelado: true })); } inkFfmpeg.cancelar(); fecharPainel(); }
+  // VIDEO-CHIP: one export in chip-worker.js (WebCodecs); rejects with codigo "semchip" when this browser cannot
+  var chipW = null, chipErro = null, ultimoInfo = "", motor = new URLSearchParams(location.search).get("motor");
+  function viaChip(pedido, prog) {
+    return new Promise(function (ok, erro) {
+      var w = chipW = new Worker("chip-worker.js?v=1"); chipErro = erro;
+      var fim = function () { w.terminate(); if (chipW === w) chipW = null; chipErro = null; };
+      w.onmessage = function (e) {
+        var d = e.data;
+        if (d.tipo === "progresso") { prog(d.parte); return; }
+        fim();
+        if (d.tipo === "pronto") ok(d); else erro(Object.assign(new Error(d.texto), { codigo: d.codigo }));
+      };
+      w.onerror = function (e) { fim(); erro(Object.assign(new Error((e && e.message) || "chip worker stopped"), { codigo: "semchip" })); };
+      w.postMessage(pedido);
+    });
+  }
 
   function guardar(blob, ext) {
     var base = item.nome.replace(/\.[^.]+$/, "");
@@ -151,7 +177,7 @@
     bib.adicionar([arq], true).then(function (novos) {
       var novo = novos[0];
       try { localStorage.setItem("inkdoshub-video-atual", String(novo.id)); } catch (_) {}
-      painel(t("Done"), t("{name} ({size}) is in the Video list.", { name: arq.name, size: inkTamanho(arq.size) }), null, [
+      painel(t("Done"), t("{name} ({size}) is in the Video list.", { name: arq.name, size: inkTamanho(arq.size) }) + ultimoInfo, null, [
         { texto: t("Save to device"), acao: function () { inkPartilhar(arq); } },
         { texto: t("View in Video"), principal: true, acao: function () { location.href = "../"; } },
       ]);
