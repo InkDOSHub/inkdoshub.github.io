@@ -213,7 +213,7 @@
   bib.listar().then(function (lst) {
     var achado = q.has("id") && lst.filter(function (v) { return v.id === id; })[0];
     if (achado) { carregar(achado); return; }
-    painel(t("Choose the video"), q.has("escolher") ? t("Big videos are not copied into the Hub. Choose it again (from Files is faster than Photos).") : t("Open a video in Video and tap Edit."), null, [
+    painel(t("Choose the video"), q.get("escolher") === "novo" ? t("Choose the video to edit (from Files is faster than Photos).") : q.has("escolher") ? t("Big videos are not copied into the Hub. Choose it again (from Files is faster than Photos).") : t("Open a video in Video and tap Edit."), null, [
       { texto: t("Go to Video"), acao: function () { location.href = "../"; } },
       { texto: t("Choose video"), principal: true, acao: escolher },
     ]);
