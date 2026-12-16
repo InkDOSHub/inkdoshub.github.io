@@ -13,7 +13,7 @@ try { posicoes = JSON.parse(localStorage.getItem("inkdoshub-video-posicoes") || 
 function desenhar() {
   lista.innerHTML = "";
   document.documentElement.classList.toggle("md-sem-itens", !itens.length);
-  $("editar").disabled = atual < 0;
+  $("editar").disabled = false; // EDIT-DIRECT (owner 16/12): with no video open, Edit goes straight to the editor's chooser
   if (!itens.length) { lista.innerHTML = '<li style="cursor:default;color:var(--muted)"></li>'; lista.firstChild.textContent = t("No videos."); return; }
   itens.forEach((v, i) => {
     const li = document.createElement("li");
@@ -93,7 +93,9 @@ $("blista").onclick = () => { const h = $("lado").classList.toggle("md-hide"); $
 $("blista").classList.add("on");
 $("editar").onclick = () => {
   const v = itens[atual];
-  if (!v) return;
+  // EDIT-DIRECT (owner 16/12, "I have to load it twice"): a big video is not kept in the Hub, so the editor must pick the file itself;
+  // with no video, or a big one, Edit opens the editor's chooser directly (pick it there once, no need to open it here first)
+  if (!v) { location.href = "cortar/?escolher=novo"; return; }
   video.pause(); guardarPosicao();
   location.href = v.sessao ? "cortar/?escolher=1" : "cortar/?id=" + v.id;
 };
