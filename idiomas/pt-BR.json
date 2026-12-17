@@ -96,6 +96,7 @@
 "Connecting…": "Conectando…",
 "Connection lost. Waiting…": "Conexão perdida. Aguardando…",
 "Continue": "Continuar",
+"Paused at {percent}%: the work done so far is kept. It goes on from there when this page is in front.": "Pausado em {percent}%: o que já foi feito está guardado. Continua daí quando esta página estiver na frente.",
 "Contrast": "Contraste",
 "Converting to {quality} · {percent}% · {seconds} s": "Convertendo para {quality} · {percent}% · {seconds} s",
 "Copied": "Copiado",

@@ -135,10 +135,14 @@ function mp4Mux(io, fd) {
   return {
     /** kind 'vide' (time = presentation time) or 'soun' (time = duration; stsd = the source's stsd payload) */
     track(kind, scale, w = 0, h = 0, stsd = null) {
-      const t = { kind, scale, w, h, stsd, entry: null, n: 0, size: new Grow(Uint32Array), off: new Grow(Float64Array), time: new Grow(Float64Array), key: new Grow(Uint8Array) };
+      const t = { kind, scale, w, h, stsd, entries: [], n: 0, size: new Grow(Uint32Array), off: new Grow(Float64Array), time: new Grow(Float64Array), key: new Grow(Uint8Array), di: new Grow(Uint8Array) };
       tracks.push(t); return t;
     },
-    sample(t, data, time, key) { put(data); t.size.push(data.length); t.off.push(pos); t.time.push(time); t.key.push(key ? 1 : 0); t.n++; pos += data.length; },
+    /** di = 1-based index of the sample entry (a new encoder after a resume may give other parameter sets) */
+    sample(t, data, time, key, di = 1) { put(data); t.size.push(data.length); t.off.push(pos); t.time.push(time); t.key.push(key ? 1 : 0); t.di.push(di); t.n++; pos += data.length; },
+    /** VIDEO-RESUME: a point to come back to (output written so far) and the cut back to it */
+    mark() { return { pos, parts: io.count(), n: tracks.map((t) => t.n) }; },
+    cut(m) { pos = m.pos; io.cut(m.parts); tracks.forEach((t, k) => { t.n = m.n[k] || 0; for (const g of [t.size, t.off, t.time, t.key, t.di]) g.n = t.n; }); },
     finish() {
       const sz = new Uint8Array(8); new DataView(sz.buffer).setBigUint64(0, BigInt(pos - mdatAt));
       if (!io.pwrite(fd, sz, mdatAt + 8)) throw new Error('pwrite of the mdat size failed');
@@ -169,10 +173,13 @@ function moov(tracks, big) {
       return box(type, b);
     };
     const keys = []; for (let k = 0; k < n; k++) if (key[k]) keys.push(k + 1);
-    const stsd = t.kind === 'vide' ? box('stsd', new Uint8Array([0, 0, 0, 0, 0, 0, 0, 1]), t.entry) : box('stsd', t.stsd);
+    const stsd = t.kind === 'vide' ? box('stsd', new Uint8Array([0, 0, 0, 0, 0, 0, 0, t.entries.length]), ...t.entries) : box('stsd', t.stsd);
+    const di = t.di.v, sc = []; for (let k = 0; k < n; k++) if (!k || di[k] !== di[k - 1]) sc.push([k + 1, 1, di[k]]); // one chunk per sample
+    const stsc = new Uint8Array(8 + 12 * sc.length), scv = new DataView(stsc.buffer); scv.setUint32(4, sc.length);
+    sc.forEach((e, k) => e.forEach((x, j) => scv.setUint32(8 + 12 * k + 4 * j, x)));
     const stbl = box('stbl', stsd, pairs('stts', runs(dur)), ...(cto.some((x) => x) ? [pairs('ctts', runs(cto))] : []),
       ...(keys.length < n ? [list('stss', keys, 4)] : []),
-      box('stsc', new Uint8Array([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1])),
+      box('stsc', stsc),
       list('stsz', size, 4, [0]), big ? list('co64', off, 8) : list('stco', off, 4));
     const vid = t.kind === 'vide';
     const tk = new Uint8Array(84), tv = new DataView(tk.buffer);
@@ -197,7 +204,15 @@ function moov(tracks, big) {
 const has = () => typeof VideoDecoder === 'function' && typeof VideoEncoder === 'function' && typeof EncodedVideoChunk === 'function' && typeof OffscreenCanvas === 'function' && typeof FileReaderSync === 'function';
 const semchip = (t) => Object.assign(new Error(t), { codigo: 'semchip' });
 
+// VIDEO-RESUME (owner 17/12: "do not lose the work already done"): when the screen locks or the page leaves the front, Safari
+// takes the codecs back (error or a closed codec) while this worker and the output in memory stay. The export then pauses,
+// cuts the output back to its last keyframe (at most ~2 s of video) and, when the page says it is in front again, starts a
+// new decoder and encoder from that point. Only "this browser cannot" (semchip) before any output goes to ffmpeg.
+let seguir = null, visivel = true, teste = null;
 onmessage = async ({ data }) => {
+  if (data && data.tipo === 'seguir') { if (seguir) { const r = seguir; seguir = null; r(); } return; }
+  if (data && data.tipo === 'visivel') { visivel = !!data.v; return; }
+  if (data && data.tipo === 'teste-falha') { teste = 'test: codec taken back'; return; } // tests: what Safari does on a screen lock
   try { await exportar(data); }
   catch (e) { postMessage({ tipo: 'erro', texto: String((e && e.message) || e), codigo: (e && e.codigo) || '' }); }
 };
@@ -208,83 +223,116 @@ async function exportar({ arquivo, ini, fim, som, altura }) {
   const io = { pread: (fd, off, n) => new Uint8Array(rd.readAsArrayBuffer(arquivo.slice(off, off + n))) };
   const src = mp4(io, 0, arquivo.size);
   if (!src) throw semchip('not an MP4/MOV with H.264/HEVC/VP9/AV1 video');
-  // the output, in memory: chunks + the mdat size patched at the end (pwrite of the muxer)
-  const parts = []; let len = 0;
+  // the output, in memory: one part per write + the mdat size patched at the end (pwrite of the muxer); cut back on a resume
+  const parts = [];
   const out = {
-    write: (fd, b) => { parts.push(b.slice()); len += b.length; return true; },
+    write: (fd, b) => { parts.push(b.slice()); return true; },
     pwrite: (fd, b, off) => { let o = 0; for (const p of parts) { if (off >= o && off + b.length <= o + p.length) { p.set(b, off - o); return true; } o += p.length; } return false; },
+    count: () => parts.length, cut: (k) => { parts.length = k; },
   };
   const dcfg = { codec: src.codec, hardwareAcceleration: 'prefer-hardware', optimizeForLatency: false, ...(src.description ? { description: src.description } : {}) };
   if (!(await VideoDecoder.isConfigSupported(dcfg).catch(() => ({}))).supported) dcfg.hardwareAcceleration = 'no-preference';
   if (!(await VideoDecoder.isConfigSupported(dcfg).catch(() => ({}))).supported) throw semchip(src.codec + ': this browser cannot decode it');
-  const fps = src.fps || 30;
+  const fps = src.fps || 30, gop = Math.max(1, Math.round(fps * 2));
   // presentation times start after the B-frame delay (ctts, no edit list applied): the first time is the video's 0
   let t0v = Infinity; { const m = src.walk(); for (let i = 0, s; i < 64 && (s = m.next(true)); i++) t0v = Math.min(t0v, s.ts); }
   if (!isFinite(t0v)) t0v = 0;
   const I = t0v + Math.round(ini * 1e6), F = t0v + Math.round(fim * 1e6);
-  // start at the last keyframe at or before ini (a table pass, no media read)
-  let k0 = 0; { const m = src.walk(); for (let i = 0, s; (s = m.next(true));) { if (s.ts > I) break; if (s.key) k0 = i; i++; } }
-  const vw = src.walk(); for (let i = 0; i < k0; i++) vw.next(true);
   const mux = mp4Mux(out, 0);
-  let fail = null, w = 0, h = 0, sw = 0, sh = 0, encoder = null, ecodec = '', ecfg = null, vt = null, cv = null, cx = null, n = 0, lastTs = I, hw = '';
-  const ready = [], encoded = [];
-  let wake = null; const kick = () => { if (wake) { const r = wake; wake = null; r(); } };
-  const idle = () => new Promise((r) => { wake = r; setTimeout(kick, 4); });
-  const dec = new VideoDecoder({ output: (f) => { ready.push(f); kick(); }, error: (x) => { fail = fail || x; kick(); } });
-  dec.configure(dcfg);
-  const startEncoder = async () => {
-    const px = w * h, lv = hex2(px > 2228224 ? 0x33 : px > 983040 ? 0x28 : 0x1f);
-    let c = null;
-    for (const acc of ['prefer-hardware', 'no-preference']) {
-      for (const codec of ['avc1.6400' + lv, 'avc1.4d00' + lv, 'avc1.42e0' + lv]) {
-        const t = { codec, width: w, height: h, bitrate: Math.round(w * h * Math.min(fps, 60) * 0.1), framerate: fps, hardwareAcceleration: acc, avc: { format: 'avc' } };
-        if ((await VideoEncoder.isConfigSupported(t).catch(() => ({}))).supported) { c = t; hw = acc === 'prefer-hardware' ? 'chip' : 'any'; break; }
+  // kept across resumes: output size, encoder setup, the sample entries, the last keyframe written (point to come back to)
+  let w = 0, h = 0, sw = 0, sh = 0, ecfgC = null, ecodec = '', vt = null, n = 0, hw = '', pausas = 0;
+  let ponto = { de: I, mark: mux.mark(), n: 0 }; // de = source time to start from; frames before it are already in the output
+
+  const tentativa = async () => {
+    let fail = null, encoder = null, ecfg = null, di = 0, cv = null, cx = null, lastTs = ponto.de, gopN = 0;
+    const ready = [], encoded = [];
+    let wake = null; const kick = () => { if (wake) { const r = wake; wake = null; r(); } };
+    const idle = () => new Promise((r) => { wake = r; setTimeout(kick, 4); });
+    const dec = new VideoDecoder({ output: (f) => { ready.push(f); kick(); }, error: (x) => { fail = fail || x; kick(); } });
+    const fecha = () => { for (const f of ready.splice(0)) f.close(); for (const c of [dec, encoder]) try { if (c && c.state !== 'closed') c.close(); } catch (_) {} };
+    try {
+      dec.configure(dcfg);
+      // start at the last source keyframe at or before the point (a table pass, no media read)
+      let k0 = 0; { const m = src.walk(); for (let i = 0, s; (s = m.next(true));) { if (s.ts > ponto.de) break; if (s.key) k0 = i; i++; } }
+      const vw = src.walk(); for (let i = 0; i < k0; i++) vw.next(true);
+      const startEncoder = async () => {
+        if (!ecfgC) {
+          const px = w * h, lv = hex2(px > 2228224 ? 0x33 : px > 983040 ? 0x28 : 0x1f);
+          for (const acc of ['prefer-hardware', 'no-preference']) {
+            for (const codec of ['avc1.6400' + lv, 'avc1.4d00' + lv, 'avc1.42e0' + lv]) {
+              const t = { codec, width: w, height: h, bitrate: Math.round(w * h * Math.min(fps, 60) * 0.1), framerate: fps, hardwareAcceleration: acc, avc: { format: 'avc' } };
+              if ((await VideoEncoder.isConfigSupported(t).catch(() => ({}))).supported) { ecfgC = t; hw = acc === 'prefer-hardware' ? 'chip' : 'any'; break; }
+            }
+            if (ecfgC) break;
+          }
+          if (!ecfgC) throw semchip('H.264 ' + w + 'x' + h + ': this browser cannot encode it');
+          ecodec = ecfgC.codec;
+        }
+        encoder = new VideoEncoder({ output: (ch, m) => { encoded.push(ch); if (m && m.decoderConfig && !ecfg) ecfg = m.decoderConfig; }, error: (x) => { fail = fail || x; kick(); } });
+        encoder.configure(ecfgC);
+        if (!vt) { vt = mux.track('vide', 90000, w, h); vt.matrix = src.matrix; }
+      };
+      const drain = async () => {
+        while (ready.length) {
+          const f = ready.shift();
+          if (f.timestamp < ponto.de || f.timestamp < I || f.timestamp >= F) { f.close(); continue; }
+          if (!w) {
+            sw = f.visibleRect ? f.visibleRect.width : f.displayWidth; sh = f.visibleRect ? f.visibleRect.height : f.displayHeight;
+            const k = altura ? Math.min(1, altura / Math.min(sw, sh)) : 1;
+            w = Math.max(2, Math.round(sw * k / 2) * 2); h = Math.max(2, Math.round(sh * k / 2) * 2);
+          }
+          if (!encoder) await startEncoder();
+          // always through an OffscreenCanvas (GPU): scales, and turns a 10-bit HDR frame (iPhone HEVC) into the 8-bit H.264 input
+          if (!cv) { cv = new OffscreenCanvas(w, h); cx = cv.getContext('2d', { alpha: false }); }
+          cx.drawImage(f, 0, 0, w, h);
+          const g = new VideoFrame(cv, { timestamp: f.timestamp - I, ...(f.duration != null ? { duration: f.duration } : {}) });
+          lastTs = f.timestamp;
+          encoder.encode(g, { keyFrame: gopN++ % gop === 0 }); // the first frame of each attempt is a keyframe
+          g.close(); f.close();
+        }
+        while (encoded.length) {
+          const ch = encoded.shift(), b = new Uint8Array(ch.byteLength); ch.copyTo(b);
+          if (!di) { // this encoder's sample entry: the same as an earlier one when the parameter sets match
+            const e = sampleEntry({ codec: ecodec, ...(ecfg || {}) }, w, h);
+            di = vt.entries.findIndex((x) => x.length === e.length && x.every((v, k) => v === e[k])) + 1;
+            if (!di) { vt.entries.push(e); di = vt.entries.length; }
+          }
+          const key = ch.type === 'key';
+          if (key) ponto = { de: I + ch.timestamp, mark: mux.mark(), n }; // coming back here rewrites this keyframe onward
+          mux.sample(vt, b, Math.round(ch.timestamp * 0.09), key, di); n++;
+        }
+      };
+      let last = 0;
+      for (let s; (s = vw.next());) {
+        if (teste) { const x = teste; teste = null; throw new Error(x); }
+        if (fail) throw fail;
+        if (s.ts > F + 2e6 && s.key) break; // well past the end (B-frames: a margin, up to the next keyframe)
+        dec.decode(new EncodedVideoChunk({ type: s.key ? 'key' : 'delta', timestamp: s.ts, data: s.data }));
+        await drain();
+        let espera = performance.now();
+        while (!fail && (dec.decodeQueueSize > 6 || (encoder && encoder.encodeQueueSize > 6))) {
+          await idle(); await drain();
+          if (!visivel) espera = performance.now();
+          else if (performance.now() - espera > 20000) throw new Error('the video chip stopped answering');
+        }
+        const now = performance.now(); if (now - last > 500) { last = now; postMessage({ tipo: 'progresso', parte: Math.max(0, Math.min(1, (lastTs - I) / Math.max(1, F - I))) }); }
       }
-      if (c) break;
-    }
-    if (!c) throw semchip('H.264 ' + w + 'x' + h + ': this browser cannot encode it');
-    ecodec = c.codec;
-    encoder = new VideoEncoder({ output: (ch, m) => { encoded.push(ch); if (m && m.decoderConfig && !ecfg) ecfg = m.decoderConfig; }, error: (x) => { fail = fail || x; kick(); } });
-    encoder.configure(c);
-    vt = mux.track('vide', 90000, w, h); vt.matrix = src.matrix;
+      await dec.flush(); await drain();
+      if (encoder) { await encoder.flush(); await drain(); }
+      if (fail) throw fail;
+      fecha();
+    } catch (e) { fecha(); throw e; }
   };
-  const drain = async () => {
-    while (ready.length) {
-      const f = ready.shift();
-      if (f.timestamp < I || f.timestamp >= F) { f.close(); continue; }
-      if (!w) {
-        sw = f.visibleRect ? f.visibleRect.width : f.displayWidth; sh = f.visibleRect ? f.visibleRect.height : f.displayHeight;
-        const k = altura ? Math.min(1, altura / Math.min(sw, sh)) : 1;
-        w = Math.max(2, Math.round(sw * k / 2) * 2); h = Math.max(2, Math.round(sh * k / 2) * 2);
-        await startEncoder();
-      }
-      // always through an OffscreenCanvas (GPU): scales, and turns a 10-bit HDR frame (iPhone HEVC) into the 8-bit H.264 input
-      if (!cv) { cv = new OffscreenCanvas(w, h); cx = cv.getContext('2d', { alpha: false }); }
-      cx.drawImage(f, 0, 0, w, h);
-      const g = new VideoFrame(cv, { timestamp: f.timestamp - I, ...(f.duration != null ? { duration: f.duration } : {}) });
-      n++; lastTs = f.timestamp;
-      encoder.encode(g, { keyFrame: n % Math.max(1, Math.round(fps * 2)) === 1 });
-      g.close(); f.close();
+
+  for (;;) {
+    try { await tentativa(); break; }
+    catch (e) {
+      if (e && e.codigo === 'semchip' && !n) throw e; // this browser cannot: ffmpeg from the start (nothing lost)
+      mux.cut(ponto.mark); n = ponto.n; pausas++;
+      postMessage({ tipo: 'pausa', parte: Math.max(0, Math.min(1, (ponto.de - I) / Math.max(1, F - I))), motivo: String((e && e.message) || e) });
+      await new Promise((r) => { seguir = r; });
     }
-    while (encoded.length) {
-      const ch = encoded.shift(), b = new Uint8Array(ch.byteLength); ch.copyTo(b);
-      if (!vt.entry) vt.entry = sampleEntry({ codec: ecodec, ...(ecfg || {}) }, w, h);
-      mux.sample(vt, b, Math.round(ch.timestamp * 0.09), ch.type === 'key');
-    }
-  };
-  let last = 0;
-  for (let s; (s = vw.next());) {
-    if (fail) throw fail;
-    if (s.ts > F + 2e6 && s.key) break; // well past the end (B-frames: a margin, up to the next keyframe)
-    dec.decode(new EncodedVideoChunk({ type: s.key ? 'key' : 'delta', timestamp: s.ts, data: s.data }));
-    await drain();
-    while (!fail && (dec.decodeQueueSize > 6 || (encoder && encoder.encodeQueueSize > 6))) { await idle(); await drain(); }
-    const now = performance.now(); if (now - last > 500) { last = now; postMessage({ tipo: 'progresso', parte: Math.max(0, Math.min(1, (lastTs - I) / Math.max(1, F - I))) }); }
   }
-  await dec.flush(); await drain();
-  if (encoder) { await encoder.flush(); await drain(); encoder.close(); }
-  dec.close();
-  if (fail) throw fail;
   if (!vt || !vt.n) throw Object.assign(new Error('no frames in this segment'), { codigo: 'vazio' });
   let acount = 0;
   if (som && src.audio) { // the sound copied as it is (AAC...), only the samples inside the segment
@@ -294,5 +342,5 @@ async function exportar({ arquivo, ini, fim, som, altura }) {
   mux.finish();
   const secs = (performance.now() - t0) / 1000;
   postMessage({ tipo: 'pronto', blob: new Blob(parts, { type: 'video/mp4' }), ext: '.mp4',
-    info: { motor: 'chip', hw, quadros: n, de: sw + 'x' + sh, para: w + 'x' + h, codec: src.codec + ' -> ' + ecodec, som: acount, s: +secs.toFixed(1), fps: +(n / Math.max(secs, 1e-3)).toFixed(1) } });
+    info: { motor: 'chip', hw, quadros: n, de: sw + 'x' + sh, para: w + 'x' + h, codec: src.codec + ' -> ' + ecodec, som: acount, pausas, s: +secs.toFixed(1), fps: +(n / Math.max(secs, 1e-3)).toFixed(1) } });
 }

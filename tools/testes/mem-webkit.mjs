@@ -121,10 +121,15 @@ async function caseVideo(arq = 'video500.mp4') {
   await page.waitForTimeout(2000);
   const m = await measure(async () => {
     await page.click('#exportar');
+    // VIDEO-RESUME: at 30% make the chip fail as on a screen lock; the export must go on from there (Done says "resumed")
+    const chip = await page.waitForFunction(() => { const x = document.getElementById('p-texto').textContent, m = x.match(/video chip\) · (\d+)%/);
+      return /ffmpeg|Done|Could not/.test(x + document.getElementById('p-titulo').textContent) ? 'no' : m && +m[1] >= 30 ? 'yes' : false; }, null, { timeout: 600000 }).then((h) => h.jsonValue());
+    if (chip === 'yes') await page.evaluate(() => window.inkChipTeste());
     await page.waitForFunction(() => /Done|Could not|Concluído|Não/.test(document.getElementById('p-titulo').textContent), null, { timeout: 1500000 });
     return await page.evaluate(() => document.getElementById('p-titulo').textContent + ' · ' + document.getElementById('p-texto').textContent);
   });
   if (m.v && !/Done/.test(m.v)) m.err = new Error(m.v);
+  else if (m.v && /video chip/.test(m.v) && !/resumed/.test(m.v)) m.err = new Error('chip export did not resume: ' + m.v);
   R.push(['video', `Edit video: export ${mb(arq)} MB 1080p to 720p (Edit video as shipped: 2 threads where isolated)`, m]);
 }
 
