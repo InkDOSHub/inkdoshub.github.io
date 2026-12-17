@@ -7,7 +7,7 @@
    Watchdog: MEM-WEBKIT (CI WebKit) saw a reused multithread ffmpeg stop answering on its 3rd job. If a reused worker
    (or a new one after its first progress) says nothing for 60 s, it is ended and the job runs again on 1 core. */
 (function () {
-  var URL_W = new URL("cortar-worker.js?v=11", document.currentScript.src).href;
+  var URL_W = new URL("cortar-worker.js?v=12", document.currentScript.src).href;
   var w = null, atual = null, fila = Promise.resolve();
   function espera(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
   function uma(pedido, prog) {

@@ -1,6 +1,6 @@
 // Offline transcription (AI): whisper.cpp compiled to WebAssembly (apps/gravador/whisper/, built by
 // .github/workflows/whisper.yml). The model (quantized tiny or base) is downloaded once from Hugging
-// Face and kept in the browser cache. Audio is read with ffmpeg (som-worker.js) one 10-minute piece at a time, as 16 kHz mono,
+// Face and kept in the browser cache. Audio is read with ffmpeg (som-worker.js) one 30-second piece at a time, as 16 kHz mono,
 // so memory stays low on the iPad (MEM-AUDIO). Needs cross-origin isolation (threads).
 (function () {
   "use strict";
@@ -12,7 +12,7 @@
     base: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin",
     small: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin"
   };
-  var PARTE = 16000 * 600; // 10 minutes
+  var PARTE = 16000 * 30; // 30 s (owner 17/12: a lost piece must be short; also whisper's own window)
   var INTEIRO = 200e6; // bytes: above this, never read the whole file into memory (it fails on the iPhone)
   var motor = null, instancia = 0, modeloAtual = "", ocupado = false;
   var segmentos = [], deslocamento = 0, fimParte = null, durParte = 1, nomeBase = "transcription";
@@ -160,10 +160,12 @@
       a.src = u;
     });
   }
-  // MEM-AUDIO: reads and transcribes one 10-minute piece at a time, so memory stays at about one piece (~38 MB of
-  // 16 kHz sound) instead of the whole file. Rejects before the first piece is transcribed if ffmpeg cannot read the
+  // MEM-AUDIO: reads and transcribes one piece at a time (30 s since JOBS-JOURNAL; 10 min before repeated and lost
+  // sentences), so memory stays at about one piece instead of the whole file. Rejects before the first piece is transcribed if ffmpeg cannot read the
   // file (the caller then decodes it whole, as before).
-  function porPartes(M, arquivo, t0) {
+  // JOBS-JOURNAL: after each piece the text so far and the next start go to the disk (InkTrabalhos), so a closed tab
+  // continues from the last piece (at most 30 s of sound redone). job = {id, pos (s), base (state fields)}
+  function porPartes(M, arquivo, t0, job) {
     // the worker is opened once; if it dies before answering (seen on the iPhone right after another ffmpeg closed,
     // HUB-CHECK), it is opened again, up to 3 times, 2 s apart
     var w = null, seg = PARTE / 16000;
@@ -181,10 +183,10 @@
     }
     var comecou = false;
     return duracaoDe(arquivo).then(function (total) {
-      var n = 0;
+      var pos = job.pos || 0;
       function proxima(pcm) {
         if (!pcm.length) return Promise.resolve();
-        var ini = n * PARTE;
+        var ini = Math.round(pos * 16000), k0 = segmentos.length;
         progresso = function (p) {
           var feito = ini / 16000 + p * pcm.length / 16000, s = Math.round((Date.now() - t0) / 1000);
           if (total) { barra(feito / total); estado(t("Transcribing · {percent}% · {seconds} s", { percent: Math.min(100, Math.round(feito / total * 100)), seconds: s })); }
@@ -193,37 +195,55 @@
         progresso(0);
         comecou = true;
         return rodarParte(M, pcm, ini).then(function () {
-          n++;
+          // a sentence cut at the end of a full piece: dropped here and read again at the start of the next piece
+          var novos = segmentos.slice(k0), ult = novos[novos.length - 1], cheio = pcm.length >= PARTE * 0.98, prox = pos + pcm.length / 16000;
+          if (cheio && novos.length > 1 && ult.b > prox - 3 && ult.a > pos + 1) { segmentos.pop(); mostrar(); prox = ult.a; }
+          pos = prox;
           // no length test: a piece can come a few samples short (Opus in WebM), so read until a piece is empty
           pcm = null;
-          return ler(n * seg).then(proxima);
+          var est = Object.assign({}, job.base, { pos: pos, total: total, parte: total ? Math.min(1, pos / total) : 0, segmentos: segmentos });
+          return InkTrabalhos.gravar(job.id, est).catch(function () {}).then(function () { return ler(pos); }).then(proxima);
         });
       }
-      return ler(0).then(function (pcm) {
+      return ler(pos).then(function (pcm) {
         if (!pcm.length) throw new Error("ffmpeg read no sound");
         return proxima(pcm);
       });
     }).then(function (r) { if (w) w.terminate(); return r; }, function (e) { if (w) w.terminate(); if (comecou) e.comecou = true; throw e; });
   }
 
-  function transcrever(arquivo) {
+  // origem: {musica: id} when the file is a Music track (kept in the Hub); retomar: a saved state from InkTrabalhos
+  function transcrever(arquivo, origem, retomar) {
     if (ocupado || !arquivo) return;
     if (!window.crossOriginIsolated) { estado(t("Transcription needs multithreading, which this page does not have here. Reload the page and try again."), true); return; }
     ocupado = true; $("tr-escolher").disabled = true;
     nomeBase = arquivo.name.replace(/\.[^.]+$/, "") || "transcription";
-    segmentos = []; mostrar(); $("tr-texto").hidden = true; barra(0);
-    var t0 = Date.now(), M, audio;
+    segmentos = retomar ? retomar.segmentos.slice() : []; mostrar(); $("tr-texto").hidden = !segmentos.length; barra(retomar ? retomar.parte : 0);
+    $("tr-pendente").hidden = true;
+    if (retomar) { $("tr-modelo").value = retomar.modelo; $("tr-idioma").value = retomar.idioma; $("tr-saida").value = retomar.saida; }
+    var job = { id: retomar ? retomar.id : InkTrabalhos.novoId(), pos: retomar ? retomar.pos : 0 };
+    job.base = { app: "transcricao", nome: arquivo.name, tamanho: arquivo.size, tipo: arquivo.type, musica: (origem && origem.musica) || (retomar && retomar.musica) || null,
+      copia: !!(retomar && retomar.copia), modelo: $("tr-modelo").value, idioma: $("tr-idioma").value, saida: $("tr-saida").value };
+    trabalhoAtual = job.id; telaAcesa(true);
+    var t0 = Date.now(), M, audio, falhou = false;
     estado(t("Loading the engine…"));
     var pronto = antes || Promise.resolve(); antes = null;
     pronto.then(carregarMotor).then(function (m) {
       M = m;
       return prepararModelo(M, $("tr-modelo").value);
     }).then(function () {
+      // VIDEO-COPY: a file that is not in the Hub (not a Music track) is copied once, so Continue needs no new pick
+      if (retomar || job.base.musica) return null;
+      return InkTrabalhos.copiar(job.id, arquivo, function (p) { barra(p); estado(t("Keeping a safe copy, so the work can continue if the tab closes · {percent}%", { percent: Math.round(p * 100) })); })
+        .then(function (c) { if (c) { arquivo = c; job.base.copia = true; } });
+    }).then(function () {
+      return InkTrabalhos.gravar(job.id, Object.assign({}, job.base, { pos: job.pos, parte: retomar ? retomar.parte : 0, segmentos: segmentos })).catch(function () {});
+    }).then(function () {
       barra(0); estado(t("Reading the sound…"));
-      // MEM-AUDIO: one 10-minute piece at a time (ffmpeg in som-worker.js); the whole-file decode stays as the fallback
+      // MEM-AUDIO: one 30-second piece at a time (ffmpeg in som-worker.js); the whole-file decode stays as the fallback
       // a big file is never read whole: show what ffmpeg said instead
-      return porPartes(M, arquivo, t0).then(function () { return null; }, function (e) {
-        if (e.comecou || arquivo.size > INTEIRO) throw new Error(t("Could not read the sound of this file: {error}", { error: e && e.message || String(e) }));
+      return porPartes(M, arquivo, t0, job).then(function () { return null; }, function (e) {
+        if (e.comecou || retomar || arquivo.size > INTEIRO) throw new Error(t("Could not read the sound of this file: {error}", { error: e && e.message || String(e) }));
         return decodificar(arquivo);
       });
     }).then(function (a) {
@@ -244,9 +264,12 @@
     }).then(function () {
       barra(1);
       estado(segmentos.length ? t("Done in {seconds} s.", { seconds: Math.round((Date.now() - t0) / 1000) }) : t("No speech was found."));
+      // the finished text stays on the disk until the next transcription (a tab closed before saving it loses nothing)
+      return InkTrabalhos.apagar(job.id).then(function () { if (segmentos.length) return InkTrabalhos.gravar(job.id, Object.assign({}, job.base, { copia: false, pronto: true, parte: 1, segmentos: segmentos })); }).catch(function () {});
     }, function (e) {
       estado(e && e.message ? e.message : String(e), true);
-    }).then(function () { ocupado = false; progresso = null; audio = null; $("tr-escolher").disabled = false; });
+      falhou = true; // the part done stays: Continue / Discard
+    }).then(function () { ocupado = false; progresso = null; audio = null; trabalhoAtual = null; telaAcesa(false); $("tr-escolher").disabled = false; if (falhou) pendente(); });
   }
   window.inkTranscrever = transcrever;
   // frees the space of the downloaded models (they come back when used again)
@@ -267,7 +290,51 @@
       if (!ocupado) { barra(0); estado(t("Model ready.")); }
     }, function () { antes = null; });
   };
-  $("tr-arquivo").onchange = function (e) { var f = e.target.files[0]; e.target.value = ""; transcrever(f); };
+  $("tr-arquivo").onchange = function (e) { var f = e.target.files[0]; e.target.value = ""; if (!f) return; limparProntos().then(function () { transcrever(f); }); };
+  function limparProntos() { return InkTrabalhos.listar("transcricao").then(function (l) { return Promise.all(l.filter(function (j) { return j.pronto; }).map(function (j) { return InkTrabalhos.apagar(j.id); })); }); }
+  // JOBS-JOURNAL: on open, an unfinished transcription (Continue / Discard) or the last finished text (shown again)
+  var trabalhoAtual = null;
+  function pendente() {
+    return InkTrabalhos.orfaos([trabalhoAtual]).then(function () { return InkTrabalhos.listar("transcricao"); }).then(function (l) {
+      var j = l[0], box = $("tr-pendente");
+      if (!j || ocupado) { box.hidden = true; return false; }
+      var b = document.querySelector('#modos [data-modo="transcrever"]'); if (b && !b.classList.contains("ativo") && b.getAttribute("aria-pressed") !== "true") b.click();
+      if (j.pronto) { segmentos = j.segmentos || []; nomeBase = j.nome.replace(/\.[^.]+$/, "") || "transcription"; mostrar(); box.hidden = true; estado(t("Last transcription: {name}.", { name: j.nome })); return true; }
+      $("tr-pendente-texto").textContent = t("Unfinished transcription: {name}, stopped at {percent}% ({when}). The text so far is kept.", { name: j.nome, percent: Math.round((j.parte || 0) * 100), when: new Date(j.quando).toLocaleString(InkIdioma.atual) });
+      segmentos = j.segmentos || []; nomeBase = j.nome.replace(/\.[^.]+$/, "") || "transcription"; mostrar();
+      box.hidden = false;
+      $("tr-descartar").onclick = function () { InkTrabalhos.apagar(j.id).then(function () { box.hidden = true; segmentos = []; mostrar(); $("tr-texto").hidden = true; estado(""); }); };
+      $("tr-continuar").onclick = function () { continuar(j); };
+      return true;
+    });
+  }
+  function continuar(j) {
+    var achar = j.copia ? InkTrabalhos.copia(j.id, j.nome, j.tipo) : Promise.resolve(null);
+    achar.then(function (f) {
+      if (f) return f;
+      if (j.musica != null && window.InkBiblioteca) return InkBiblioteca("inkdoshub-musica").listar().then(function (l) {
+        var it = l.filter(function (x) { return String(x.id) === String(j.musica); })[0];
+        return it ? (it.blob instanceof File ? it.blob : new File([it.blob], it.nome, { type: it.tipo || it.blob.type })) : null;
+      });
+      return null;
+    }).then(function (f) {
+      if (f) { transcrever(f, null, j); return; }
+      estado(t("Choose {name} again to continue.", { name: j.nome }));
+      $("tr-arquivo").onchange = function (e) {
+        var g = e.target.files[0]; e.target.value = ""; $("tr-arquivo").onchange = null; restaurarEscolha();
+        if (!g) return;
+        if (g.name !== j.nome || g.size !== j.tamanho) { estado(t("Not the same file. Choose {name} ({size}).", { name: j.nome, size: inkTamanho(j.tamanho) }), true); return; }
+        transcrever(g, null, j);
+      };
+      $("tr-arquivo").click();
+    });
+  }
+  var escolhaPadrao = $("tr-arquivo").onchange;
+  function restaurarEscolha() { $("tr-arquivo").onchange = escolhaPadrao; }
+  // screen kept on and (on computers) a question before the tab closes, while a job runs: assets/trabalhos.js
+  var querTrava = false;
+  function telaAcesa(sim) { sim = !!sim; if (sim === querTrava || !window.InkTrabalhos) return; querTrava = sim; InkTrabalhos.emAndamento(sim); }
+  if (!new URLSearchParams(location.search).get("transcrever")) pendente();
   // "Transcribe" in Music opens this page with ?transcrever=<id of the track in the Music list>
   (function () {
     var q = new URLSearchParams(location.search), id = q.get("transcrever");
@@ -277,7 +344,7 @@
     InkBiblioteca("inkdoshub-musica").listar().then(function (l) {
       var it = l.filter(function (x) { return String(x.id) === id; })[0];
       if (!it) { estado(t("That track is no longer in Music."), true); return; }
-      transcrever(it.blob instanceof File ? it.blob : new File([it.blob], it.nome, { type: it.tipo || it.blob.type }));
+      limparProntos().then(function () { transcrever(it.blob instanceof File ? it.blob : new File([it.blob], it.nome, { type: it.tipo || it.blob.type }), { musica: it.id }); });
     });
   })();
 

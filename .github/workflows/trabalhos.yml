@@ -1,0 +1,111 @@
+name: JOBS-JOURNAL work survives a closed tab (real sizes)
+# Owner 17/12: a closed tab, a locked screen or a left app must not lose the work, in every Hub job; real sizes (3 GB
+# video, big zip, 48 MP photo). Each case closes the tab in the middle, reopens the app, taps Continue and checks the
+# result against the source (frames, SHA-256, text). WebKit has a ~1 GB storage quota in CI, so it runs smaller files;
+# Chromium runs the real sizes (the runner's disk holds ~14 GB, so the zips stop at 4.5 GB / 1.2 GB, not 10 GB).
+on:
+  pull_request:
+    paths: ['.github/workflows/trabalhos.yml', 'tools/testes/trabalhos/**', 'assets/trabalhos.js', 'assets/disco-worker.js',
+            'apps/video/cortar/**', 'apps/zip/**', 'apps/gravador/transcrever.js', 'apps/inktools/app.js', 'apps/foto/editor.js']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, chromium]
+        case: [video-chip, video-ffmpeg, transcrever, zip-extrair, zip-criar, inktools, foto]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        if: matrix.case == 'inktools'
+        with:
+          repository: InkDOSHub/InkShell
+          path: InkShell-src
+          sparse-checkout: inktools
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Playwright 1.65.1
+        timeout-minutes: 12
+        run: timeout 600 sh -c 'npm i -s --no-save --no-package-lock playwright@1.65.1 && npx playwright install --with-deps ${{ matrix.browser }}'
+      - name: Media
+        env:
+          BIG: ${{ matrix.browser == 'chromium' && '1' || '0' }}
+        run: |
+          sudo apt-get install -y -qq ffmpeg zip unzip espeak-ng >/dev/null
+          mkdir -p /tmp/m && cd /tmp/m
+          case "${{ matrix.case }}" in
+          video-chip) # Chromium: the owner's case, ~2.8 GB 1080p of 5:45; WebKit: 400 MB
+            d=$([ "$BIG" = 1 ] && echo 345 || echo 50)
+            ffmpeg -v error -y -f lavfi -i testsrc2=size=1920x1080:rate=30 -f lavfi -i sine=f=300 -t $d -c:v libx264 -preset ultrafast -b:v 64M -minrate 64M -maxrate 64M -bufsize 32M -pix_fmt yuv420p -c:a aac -shortest v.mp4 ;;
+          video-ffmpeg)
+            ffmpeg -v error -y -f lavfi -i testsrc2=size=1920x1080:rate=30 -f lavfi -i sine=f=300 -t 75 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -shortest v.mp4 ;;
+          transcrever) # ~3.5 min of speech, 20 numbered sentences said twice each with pauses
+            for i in $(seq 1 20); do espeak-ng -w s$i.wav "Sentence number $i. The quick brown fox jumps over the lazy dog near the river bank. This is the end of sentence number $i."; done
+            ls s*.wav | sort -V | sed 's/.*/file &/' > l.txt; ffmpeg -v error -y -f concat -i l.txt -af apad=pad_dur=1 -ar 16000 -c:a aac sp.m4a
+            mkdir -p mod && curl -sSfL -o mod/ggml-tiny-q5_1.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin ;;
+          zip-extrair) # Chromium 4.5 GB (past the 4 GB ZIP64 line), WebKit 200 MB (its CI quota of ~1 GB must hold the copy and the files); 100 MB files of random bytes
+            n=$([ "$BIG" = 1 ] && echo 45 || echo 2); mkdir -p in
+            for i in $(seq 1 $n); do head -c 100M /dev/urandom > in/f$i.bin; done
+            (cd in && sha256sum *.bin | sed 's#  #  #' > ../sums.txt); (cd in && zip -q -0 ../big.zip *.bin); rm -rf in; ls -la ;;
+          zip-criar) # Chromium 1.2 GB, WebKit 250 MB (over the 200 MB in-memory line; its CI quota of ~1 GB must hold the copies and the archive): one big .mp4 (stored) and text (deflated)
+            mkdir -p cin; m=$([ "$BIG" = 1 ] && echo 1100 || echo 170)
+            head -c ${m}M /dev/urandom > cin/film.mp4; for i in $(seq 1 20); do yes "line $i of a text file for the zip test" | head -c 4M > cin/t$i.txt; done ;;
+          inktools|foto)
+            ffmpeg -v error -y -f lavfi -i "testsrc2=s=8064x6048:d=1,noise=alls=18:allf=t" -frames:v 1 -q:v 2 f48.jpg ;;
+          esac
+          df -h /tmp | tail -1
+      - name: ${{ matrix.case }} [CI-${{ matrix.browser }}]
+        timeout-minutes: 45
+        env:
+          BROWSER: ${{ matrix.browser }}
+          SHELL_ROOT: ${{ github.workspace }}/InkShell-src
+        run: |
+          set -o pipefail; R=$PWD; T=tools/testes/trabalhos; ok=1
+          say() { echo "$1" | tee -a sum.txt; }
+          echo "=== SUMMARY ===" > sum.txt
+          case "${{ matrix.case }}" in
+          video-chip|video-ffmpeg)
+            timeout 2600 node $T/${{ matrix.case }}.cjs $R /tmp/m/v.mp4 /tmp/m/out.mp4 45 2>&1 | tee run.log || ok=0
+            want=$(ffprobe -v error -select_streams v:0 -count_packets -show_entries stream=nb_read_packets -of csv=p=0 /tmp/m/v.mp4)
+            got=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 /tmp/m/out.mp4 2>/dev/null || echo 0)
+            psnr=$(ffmpeg -i /tmp/m/out.mp4 -i /tmp/m/v.mp4 -filter_complex "[1:v]scale=1280:720[r];[0:v][r]psnr" -f null - 2>&1 | grep -o 'average:[0-9.inf]*' | tail -1)
+            grep -q 'continued alone' run.log || ok=0; [ "$got" = "$want" ] || ok=0
+            say "$([ $ok = 1 ] && echo 'OK  ' || echo 'FAIL') ${{ matrix.case }}: source $(du -m /tmp/m/v.mp4 | cut -f1) MB, closed at 45%, continued with no new pick: $got of $want frames, PSNR $psnr" ;;
+          transcrever)
+            timeout 1300 node $T/transcrever.cjs $R /tmp/m/mod /tmp/m/sp.m4a 0 /tmp/m/a.txt 2>&1 | tee run0.log || ok=0
+            timeout 1300 node $T/transcrever.cjs $R /tmp/m/mod /tmp/m/sp.m4a 55 /tmp/m/b.txt 2>&1 | tee run.log || ok=0
+            cmp -s /tmp/m/a.txt /tmp/m/b.txt || ok=0
+            n=$(grep -o 'number [0-9]*' /tmp/m/b.txt | sort -u | wc -l)
+            say "$([ $ok = 1 ] && echo 'OK  ' || echo 'FAIL') transcription: closed at 55% and continued: text $(cmp -s /tmp/m/a.txt /tmp/m/b.txt && echo identical || echo DIFFERENT) to a run with no close; $n of 20 sentence numbers heard" ;;
+          zip-extrair)
+            timeout 2600 node $T/zip-extrair.cjs $R /tmp/m/big.zip 40 2>&1 | tee run.log || ok=0
+            grep -q 'all equal: true' run.log || ok=0
+            grep -q 'continued alone' run.log || ok=0
+            say "$([ $ok = 1 ] && echo 'OK  ' || echo 'FAIL') zip extract $(du -m /tmp/m/big.zip | cut -f1) MB: closed at 40%, $(grep -o 'continued alone\|asked to choose again' run.log | head -1): $(grep -o 'files [0-9]* of [0-9]* all equal: [a-z]*' run.log)" ;;
+          zip-criar)
+            timeout 2600 node $T/zip-criar.cjs $R /tmp/m/cin 50 /tmp/m/out.zip 2>&1 | tee run.log || ok=0
+            grep -q 'continued alone' run.log || ok=0
+            mkdir -p /tmp/m/x && unzip -q -o /tmp/m/out.zip -d /tmp/m/x || ok=0
+            (cd /tmp/m/cin && sha256sum * | sort) > /tmp/m/a.sum; (cd /tmp/m/x && sha256sum * | sort) > /tmp/m/b.sum; cmp -s /tmp/m/a.sum /tmp/m/b.sum || ok=0
+            say "$([ $ok = 1 ] && echo 'OK  ' || echo 'FAIL') zip create $(du -sm /tmp/m/cin | cut -f1) MB: closed at 50%, $(grep -o 'continued alone\|asked to choose again' run.log | head -1); unzip $(cmp -s /tmp/m/a.sum /tmp/m/b.sum && echo 'gives every file back (SHA-256 equal)' || echo FAILED)" ;;
+          inktools)
+            timeout 900 node $T/inktools.cjs $R /tmp/m/f48.jpg 2>&1 | tee run.log || ok=0
+            say "$(grep -A1 '=== SUMMARY ===' run.log | tail -1)" ;;
+          foto)
+            timeout 900 node $T/foto.cjs $R /tmp/m/f48.jpg gpu /tmp/m/g.png 2>&1 | tee run.log || ok=0
+            timeout 900 node $T/foto.cjs $R /tmp/m/f48.jpg cpu /tmp/m/c.png 2>&1 | tee -a run.log || ok=0
+            psnr=$(ffmpeg -i /tmp/m/g.png -i /tmp/m/c.png -lavfi psnr -f null - 2>&1 | grep -o 'average:[0-9.inf]*' | tail -1)
+            g=$(grep '^gpu' run.log | head -1); c=$(grep '^cpu' run.log | head -1)
+            [ -n "$g" ] && [ -n "$c" ] || ok=0
+            say "$([ $ok = 1 ] && echo 'OK  ' || echo 'FAIL') photo 48 MP (26 MB): chip $g | CPU $c | chip vs CPU $psnr" ;;
+          esac
+          [ $ok = 1 ]
+      - name: Summary
+        if: always()
+        run: cat sum.txt 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || echo "no summary"

@@ -63,8 +63,11 @@
   }
   const vivos = {};
   function umaVez(k, url, msg, fim, limite) {
-    return new Promise((ok, erro) => {
-      if (limite) setTimeout(() => { if (vivos[k]) { vivos[k].terminate(); delete vivos[k]; } erro(new Error('no answer in ' + limite / 1000 + ' s (stuck)')); }, limite);
+    return new Promise((ok0, erro0) => {
+      // the time limit ends with this call (v10: it stayed armed, so a reused worker was killed 90 s after the call before
+      // it, in the middle of the next one: "round 3 ... no answer in 90 s (stuck)")
+      let tl = 0; const ok = (v) => { clearTimeout(tl); ok0(v); }, erro = (e) => { clearTimeout(tl); erro0(e); };
+      if (limite) tl = setTimeout(() => { if (vivos[k]) { vivos[k].terminate(); delete vivos[k]; } erro(new Error('no answer in ' + limite / 1000 + ' s (stuck)')); }, limite);
       const novo = !vivos[k];
       const w = vivos[k] || (vivos[k] = new Worker(url, { type: 'module' })), t0 = performance.now();
       let fase = novo ? 'loading the worker' : 'reused worker';
@@ -125,11 +128,11 @@
       som = new File([await gerar(['-hide_banner', '-f', 'lavfi', '-i', 'sine=f=440:d=1200', '-c:a', 'aac', '-b:a', '48k', '-y', '/a.m4a'], '/a.m4a')], 'som.m4a', { type: 'audio/mp4' });
       return mb(som.size);
     });
-    await passo('Transcription: read the sound in 10-min pieces (16 kHz)', async () => {
+    await passo('Transcription: read the sound in 30-s pieces (16 kHz), as the Recorder does', async () => {
       pular(som, 'sound');
       let total = 0, n = 0;
       for (;;) {
-        const r = await chamar('../../apps/gravador/som-worker.js?v=1', { arquivo: som, ini: n * 600, dur: 600 }, () => true);
+        const r = await chamar('../../apps/gravador/som-worker.js?v=1', { arquivo: som, ini: n * 30, dur: 30 }, () => true);
         if (!r.pcm.length) break;
         total += r.pcm.length; n++;
       }
@@ -144,7 +147,7 @@
     });
     await passo('Edit video: export 10 s to 720p (single-thread, reads the file in place)', async () => {
       pular(video, 'video');
-      const a = aberturas.length, r = await (chamar('../../apps/video/cortar/cortar-worker.js?v=11', { arquivo: video, ini: 0, fim: 10, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso'));
+      const a = aberturas.length, r = await (chamar('../../apps/video/cortar/cortar-worker.js?v=12', { arquivo: video, ini: 0, fim: 10, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso'));
       return [mb(r.blob.size), nota(a)].filter(Boolean).join(' · ');
     });
     // HUB-CHECK v7: v6 timed the multithread runs with the worker opening, the 2 s pauses and the ffmpeg load inside, so
@@ -174,7 +177,7 @@
     fechar(MTW, 'st'); fechar(MTW, 'mt');
     await passo('Video: extract the sound', async () => {
       pular(video, 'video');
-      const a = aberturas.length, r = await (chamar('../../apps/video/cortar/cortar-worker.js?v=11', { arquivo: video, ini: 0, fim: 10, som: true, soSom: true, altura: 0 }, (d) => d.tipo !== 'progresso'));
+      const a = aberturas.length, r = await (chamar('../../apps/video/cortar/cortar-worker.js?v=12', { arquivo: video, ini: 0, fim: 10, som: true, soSom: true, altura: 0 }, (d) => d.tipo !== 'progresso'));
       return [mb(r.blob.size), nota(a)].filter(Boolean).join(' · ');
     });
     const IT = window.InkTools;
@@ -202,7 +205,7 @@
     });
     // CORES: the same jobs one at a time, then several at the same time. Each job has its own single-thread worker
     // that reads the file in place and is ended right after (memory back), like the terminal does with its programs.
-    const cortar = (slot) => chamar('../../apps/video/cortar/cortar-worker.js?v=11', { arquivo: video, ini: 0, fim: 5, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso', slot);
+    const cortar = (slot) => chamar('../../apps/video/cortar/cortar-worker.js?v=12', { arquivo: video, ini: 0, fim: 5, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso', slot);
     async function lote(juntos, jobs) { // runs the jobs, at most `juntos` at the same time
       let i = 0;
       const fila = async (slot) => { while (i < jobs.length) { const j = jobs[i++]; await j(slot); } };
@@ -212,7 +215,7 @@
     // open the 4 export workers first, outside the timing (v6: reopen pauses were inside the times)
     if (video) await passo('Cores: open 4 export workers (not timed in the next steps)', async () => {
       const a = aberturas.length;
-      for (let slot = 0; slot < 4; slot++) await chamar('../../apps/video/cortar/cortar-worker.js?v=11', { arquivo: video, ini: 0, fim: 0.5, som: false, soSom: false, altura: 0 }, (d) => d.tipo !== 'progresso', slot);
+      for (let slot = 0; slot < 4; slot++) await chamar('../../apps/video/cortar/cortar-worker.js?v=12', { arquivo: video, ini: 0, fim: 0.5, som: false, soSom: false, altura: 0 }, (d) => d.tipo !== 'progresso', slot);
       return nota(a);
     });
     for (const n of [1, 2, 4]) {
