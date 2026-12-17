@@ -10,6 +10,13 @@
 (function () {
   "use strict";
   var DIR = "trabalhos", W = null, prox = 1, espera = {};
+  var ativos = 0, trava = null;
+  function travar() {
+    if (trava || !ativos || !navigator.wakeLock || document.visibilityState !== "visible") return;
+    navigator.wakeLock.request("screen").then(function (l) { if (!ativos) { l.release().catch(function () {}); return; } trava = l; l.onrelease = function () { if (trava === l) trava = null; }; }).catch(function () {});
+  }
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") travar(); });
+  function avisar(e) { e.preventDefault(); e.returnValue = ""; return ""; }
   var BASE = new URL(".", document.currentScript.src).href;
   function worker() {
     if (W) return W;
@@ -55,11 +62,12 @@
       estado.quando = Date.now();
       return disponivel().then(function (ok) { if (ok) return pedir({ op: "gravar", dir: DIR, nome: id + ".json", texto: JSON.stringify(estado) }); });
     },
-    copiar: function (id, arquivo, prog) {
+    // extra: bytes the job itself will still write (e.g. the files an extraction makes), so the copy never takes their room
+    copiar: function (id, arquivo, prog, extra) {
       return disponivel().then(function (ok) {
         if (!ok) return null;
         return (navigator.storage.estimate ? navigator.storage.estimate() : Promise.resolve(null)).then(function (e) {
-          if (!e || e.quota - e.usage < arquivo.size * 1.2 + 200e6) return null; // no room: Continue will ask for the file
+          if (!e || e.quota - e.usage < arquivo.size * 1.2 + (extra || 0) + 200e6) return null; // no room: Continue will ask for the file
           return pedir({ op: "copiar", dir: DIR, nome: id + ".src", arquivo: arquivo }, prog).then(function () {
             return InkTrabalhos.copia(id, arquivo.name, arquivo.type);
           }, function () { return pasta().then(function (d) { return d.removeEntry(id + ".src"); }).catch(function () {}).then(function () { return null; }); });
@@ -74,6 +82,14 @@
       return pasta().then(function (d) {
         return entradas(d).then(function (hs) { return Promise.all(hs.filter(function (h) { return h.name.indexOf(id + ".") === 0; }).map(function (h) { return d.removeEntry(h.name).catch(function () {}); })); });
       }).catch(function () {});
+    },
+    /* A job running: keeps the screen on (Wake Lock; the auto-lock after 2 min stopped the video chip) and, where the
+       browser shows it (computers), asks before the tab is closed. iPhone and iPad show no such question: the journal
+       on the disk is what protects the work there. Counted, so two jobs at once keep it on until both end. */
+    emAndamento: function (sim) {
+      ativos = Math.max(0, ativos + (sim ? 1 : -1));
+      if (ativos) { travar(); window.addEventListener("beforeunload", avisar); }
+      else { if (trava) trava.release().catch(function () {}); trava = null; window.removeEventListener("beforeunload", avisar); }
     },
     // files of a job whose state was never written (tab closed while copying): removed; ativos = ids running in this tab
     orfaos: function (ativos) {

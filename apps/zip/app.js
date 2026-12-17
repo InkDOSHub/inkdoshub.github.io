@@ -30,9 +30,11 @@
     });
     return limpando;
   }
+  var jobPronto = null; // a finished extraction kept on the disk until its results are closed (a closed tab loses nothing)
   function limparLinks() {
     links.forEach(URL.revokeObjectURL); links = []; $("pronto").hidden = true; $("pronto").innerHTML = "";
     if (noDisco.length) { limparDisco(noDisco); noDisco = []; }
+    if (jobPronto) { var j = jobPronto; jobPronto = null; InkTrabalhos.listar("zip").then(function (l) { l.forEach(function (x) { if (x.id === j) { limparDisco([x.dest]); InkTrabalhos.apagar(j); } }); }); }
   }
   // a job is small enough for memory when every size is known and the sum is under MEMORIA
   function cabe(lista) {
@@ -42,18 +44,27 @@
   }
 
   async function pastaZip() { return (await navigator.storage.getDirectory()).getDirectoryHandle("zip", { create: true }); }
-  // results of a previous visit
-  limparDisco();
+  // results of a previous visit (but not the folders of a job kept for Continue or of extracted files still kept)
+  var jobsZip = window.InkTrabalhos ? InkTrabalhos.listar("zip") : Promise.resolve([]);
+  limpando = jobsZip.then(function (l) {
+    var manter = {}; l.forEach(function (j) { if (j.dest) manter[j.dest] = 1; });
+    return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle("zip"); }).then(function (z) {
+      var it = z.keys(), apagar = [];
+      function prox() { return it.next().then(function (x) { if (x.done) return Promise.all(apagar); if (!manter[x.value]) apagar.push(z.removeEntry(x.value, { recursive: true }).catch(function () {})); return prox(); }); }
+      return prox();
+    });
+  }).catch(function () {});
 
   // HUB-CHECK (iPhone, Safari 27.2): a worker opened right after another closed can die while loading, with no message.
   // If the 7-Zip worker dies before saying anything, it is opened again, up to 3 times, 2 s apart.
+  var aoProgresso = null; // JOBS-JOURNAL: the running extraction writes its progress to the journal
   function rodar(dados, vez) {
     vez = vez || 1;
     return new Promise(function (ok) {
       var w = new Worker("worker.js?v=2"), falou = false;
       w.onmessage = function (e) {
         falou = true;
-        if (e.data.estado) return trabalhando(e.data.estado, e.data.p);
+        if (e.data.estado) { if (aoProgresso) aoProgresso(e.data.p); return trabalhando(e.data.estado, e.data.p); }
         if (e.data.fim) { w.terminate(); trabalhando(""); ok(e.data); }
       };
       w.onerror = function (e) {
@@ -94,6 +105,7 @@
     $("arq-info").textContent = t("{n} files · {size} unpacked · {packed} archive", { n: arqs.length, size: tam(total), packed: tam(arq.size) }) + (r.cripto ? " · " + t("password protected") : "");
     desenhar();
     resumoIpa(arq);
+    if (retomarDepois && senha) { var j = retomarDepois; retomarDepois = null; extrairRetomar(j); }
   }
 
   /* ---------- list: folders (tap to enter) or, while searching, every match ---------- */
@@ -190,13 +202,56 @@
   }
 
   /* Extracts to zip/<dest>/ and returns [{caminho, file}] */
-  async function extrair(sel, quieto, manter) { // manter: the result stays on the disk (the .tar opened next)
+  /* JOBS-JOURNAL (owner 17/12: a 10 GB archive is a heavy job and must survive a closed tab): an extraction that goes to
+     the disk keeps a journal (InkTrabalhos, app "zip"); the archive is copied once when it is not in the Hub and there is
+     room (so Continue needs no new pick); files already extracted whole are kept, Continue extracts only the others
+     (at most the file in progress is redone). The password is never written: an encrypted archive asks for it again. */
+  var jobZip = null;
+  async function faltando(dest, arqs) { // files of arqs not yet whole in zip/<dest>/
+    var base; try { base = await (await pastaZip()).getDirectoryHandle(dest); } catch (x) { return arqs.map(function (f) { return f.caminho; }); }
+    var falta = [];
+    for (var k = 0; k < arqs.length; k++) {
+      var partes = arqs[k].caminho.split("/"), d = base, ok = false;
+      try { for (var j = 0; j < partes.length - 1; j++) d = await d.getDirectoryHandle(partes[j]); ok = (await (await d.getFileHandle(partes[partes.length - 1])).getFile()).size === arqs[k].tam; } catch (x) {}
+      if (!ok) falta.push(arqs[k].caminho);
+    }
+    return falta;
+  }
+  async function extrair(sel, quieto, manter, retomar) { // manter: the result stays on the disk (the .tar opened next)
     if (atual && atual.local) return (sel || Object.keys(atual.local)).filter(function (c) { return atual.local[c]; }).map(function (c) { return { caminho: c, file: atual.local[c] }; });
-    var dest = "x" + (++seq) + "-" + Date.now().toString(36);
+    var dest = retomar ? retomar.dest : "x" + (++seq) + "-" + Date.now().toString(36);
     msg("");
-    var mem = cabe((atual.lista || []).filter(function (f) { return !f.pasta && (!sel || sel.indexOf(f.caminho) >= 0); }));
+    var escolhidos = (atual.lista || []).filter(function (f) { return !f.pasta && (!sel || sel.indexOf(f.caminho) >= 0); });
+    var mem = !retomar && cabe(escolhidos);
     await limpando;
-    var r = await rodar({ op: "extract", arq: atual.arq, senha: atual.senha, sel: sel, dest: dest, mem: mem });
+    var jid = null, base = null, selRodar = sel, ultimo = 0;
+    if (!mem && !manter && window.InkTrabalhos && await InkTrabalhos.disponivel()) {
+      jid = jobZip = retomar ? retomar.id : InkTrabalhos.novoId();
+      var total = 0; escolhidos.forEach(function (f) { total += f.tam; });
+      base = { app: "zip", op: "extract", nome: atual.arq.name, tamanho: atual.arq.size, tipo: atual.arq.type, copia: !!atual.copia, sel: sel, dest: dest, total: total, n: escolhidos.length, cripto: !!atual.senha };
+      if (!retomar && !atual.copia) {
+        var c = await InkTrabalhos.copiar(jid, atual.arq, function (p) { trabalhando(t("Keeping a safe copy, so the work can continue if the tab closes · {percent}%", { percent: Math.round(p * 100) }), p); }, total);
+        trabalhando("");
+        if (c) { atual.arq = c; atual.copia = true; base.copia = true; }
+      }
+      await InkTrabalhos.gravar(jid, Object.assign({}, base, { parte: retomar ? retomar.parte : 0 }));
+      if (retomar) selRodar = await faltando(dest, escolhidos);
+      aoProgresso = function (p) { var now = Date.now(); if (now - ultimo > 2000) { ultimo = now; InkTrabalhos.gravar(jid, Object.assign({}, base, { parte: p })).catch(function () {}); } };
+      InkTrabalhos.emAndamento(true);
+    }
+    var r = !retomar || selRodar.length ? await rodar({ op: "extract", arq: atual.arq, senha: atual.senha, sel: selRodar, dest: dest, mem: mem }) : { lista: [] };
+    if (jid) { aoProgresso = null; InkTrabalhos.emAndamento(false); jobZip = null; }
+    if (jid && (r.erro || r.senhaErrada)) { // the part done stays: Continue on the next open (or now, from the start page)
+      var resta = await faltando(dest, escolhidos);
+      msg((r.erro || t("Wrong password.")) + " " + t("The files already extracted are kept: Continue from the start page (free some space first if it is full)."));
+      InkTrabalhos.gravar(jid, Object.assign({}, base, { parte: 1 - resta.length / Math.max(1, escolhidos.length) })).catch(function () {});
+      pendenteZip();
+    }
+    if (jid && !r.erro && !r.senhaErrada) {
+      InkTrabalhos.apagar(jid).then(function () { return InkTrabalhos.gravar(jid, Object.assign({}, base, { copia: false, pronto: true, parte: 1 })); }).catch(function () {});
+      jobPronto = jid;
+      r.lista = escolhidos.map(function (f) { return { caminho: f.caminho, tam: f.tam }; });
+    }
     if (r.senhaErrada) { $("senha-linha").hidden = false; msg(t("Type the archive's password and try again.")); return null; }
     if (r.erro) msg(r.erro);
     if (mem) {
@@ -204,7 +259,7 @@
       if (!lm.length && !quieto && !r.erro) msg(t("Nothing was extracted."));
       return lm;
     }
-    if (!manter) noDisco.push(dest);
+    if (!manter && !jid) noDisco.push(dest);
     var base = await (await pastaZip()).getDirectoryHandle(dest), out = [];
     for (var k = 0; k < (r.lista || []).length; k++) {
       var c = r.lista[k].caminho, partes = c.split("/"), d = base;
@@ -598,7 +653,11 @@
   $("btn-criar").addEventListener("click", function () { itens = []; $("c-nome").value = ""; $("mais").value = ""; $("mais").click(); });
   $("btn-pasta").addEventListener("click", function () { itens = []; $("c-nome").value = ""; $("pasta").value = ""; $("pasta").click(); });
   $("c-mais").addEventListener("click", function () { $("mais").value = ""; $("mais").click(); });
-  $("arquivos").addEventListener("change", function () { var f = this.files && this.files[0]; if (f) abrir(f); });
+  $("arquivos").addEventListener("change", function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    if (escolhaRetomar) { var fn = escolhaRetomar; escolhaRetomar = null; fn(f); return; }
+    abrir(f);
+  });
   $("mais").addEventListener("change", function () { if (this.files.length) juntar(this.files, false); });
   $("pasta").addEventListener("change", function () { if (this.files.length) juntar(this.files, true); });
   $("btn-ver-pasta").addEventListener("click", function () { $("ver-pasta").value = ""; $("ver-pasta").click(); });
@@ -626,5 +685,56 @@
     if (!f.length) return;
     if (f.length === 1 && (ARQUIVO.test(f[0].name) || SO_VER.test(f[0].name))) abrir(f[0]); else juntar(f, false);
   });
+  /* ---------- JOBS-JOURNAL: an unfinished extraction (Continue / Discard) or kept results (Show / Discard) ---------- */
+  var retomarDepois = null, escolhaRetomar = null; // an encrypted archive: Continue after the password is typed
+  async function lerDest(dest) {
+    var out = [];
+    async function anda(d, pre) { for await (var par of d.entries()) { if (par[1].kind === "directory") await anda(par[1], pre + par[0] + "/"); else out.push({ caminho: pre + par[0], file: await par[1].getFile() }); } }
+    try { await anda(await (await pastaZip()).getDirectoryHandle(dest), ""); } catch (x) {}
+    return out.sort(function (a, b) { return a.caminho.localeCompare(b.caminho); });
+  }
+  function pendenteZip() {
+    if (!window.InkTrabalhos) return;
+    InkTrabalhos.orfaos([jobZip]).then(function () { return InkTrabalhos.listar("zip"); }).then(function (l) {
+      var j = l[0], box = $("pendente");
+      if (!j || jobZip) { box.hidden = true; return; }
+      box.hidden = false;
+      if (j.pronto) {
+        $("pendente-texto").textContent = t("Files extracted from {name} are kept ({n} files).", { name: j.nome, n: j.n });
+        $("pendente-ir").textContent = t("Show");
+        $("pendente-ir").onclick = async function () { box.hidden = true; jobPronto = j.id; var out = await lerDest(j.dest); pronto(t("{n} files extracted:", { n: out.length }), out); mostrar("inicio"); };
+      } else {
+        $("pendente-texto").textContent = t("Unfinished extraction: {name}, stopped at {percent}% ({when}). The files already extracted are kept.", { name: j.nome, percent: Math.round((j.parte || 0) * 100), when: new Date(j.quando).toLocaleString(InkIdioma.atual) });
+        $("pendente-ir").textContent = t("Continue");
+        $("pendente-ir").onclick = function () { box.hidden = true; continuarZip(j); };
+      }
+      $("pendente-descartar").onclick = function () { box.hidden = true; limparDisco([j.dest]); InkTrabalhos.apagar(j.id).then(pendenteZip); };
+    });
+  }
+  async function continuarZip(j) {
+    var f = j.copia ? await InkTrabalhos.copia(j.id, j.nome, j.tipo) : null;
+    var seguir = async function (arq) {
+      await abrir(arq);
+      if (!atual || atual.arq !== arq) return;
+      atual.copia = !!j.copia;
+      if (!atual.lista.length) { retomarDepois = j; return; } // password asked: Continue after it
+      extrairRetomar(j);
+    };
+    if (f) return seguir(f);
+    msg(t("Choose {name} again to continue.", { name: j.nome }));
+    $("arquivos").value = "";
+    escolhaRetomar = function (g) {
+      if (g.name !== j.nome || g.size !== j.tamanho) { msg(t("Not the same file. Choose {name} ({size}).", { name: j.nome, size: tam(j.tamanho) })); pendenteZip(); return; }
+      msg(""); seguir(g);
+    };
+    $("arquivos").click();
+  }
+  async function extrairRetomar(j) {
+    limparLinks();
+    var out = await extrair(j.sel, false, false, j);
+    if (!out || !out.length) return;
+    pronto(out.length === 1 ? t("Ready:") : t("{n} files extracted:", { n: out.length }), out);
+  }
+  pendenteZip();
   if (!navigator.storage || !navigator.storage.getDirectory) msg(t("This browser has no private disk (OPFS), which Zip needs. Update it to open archives here."));
 })();

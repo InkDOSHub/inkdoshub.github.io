@@ -92,6 +92,8 @@
       <button type="button" id="btn-ver-pasta"><strong>Open a folder</strong><span class="nota">An .app or any folder: browse and view its files</span></button>
       <button type="button" id="btn-pasta"><strong>Compress a folder</strong><span class="nota">Keeps the folders inside</span></button>
     </div>
+    <div id="pendente" class="nota" hidden style="margin-top:12px"><p id="pendente-texto" data-idioma-nao></p>
+      <div class="linha"><button type="button" class="ink-btn" id="pendente-descartar">Discard</button> <button type="button" class="ink-btn acao" id="pendente-ir">Continue</button></div></div>
     <p class="nota" style="margin-top:12px">Runs on this device; nothing is uploaded. While a big job runs, keep this page in front. If the device runs out of memory, Safari may close the tab: open it again and try a smaller file.</p>
   </section>
 
@@ -150,6 +152,7 @@
 <input type="file" id="pasta" webkitdirectory multiple data-inkdos-no-resume>
 <input type="file" id="ver-pasta" webkitdirectory multiple>
 <script src="../../inkdos/shared/tab-resume.js?v=9" data-recent-host="#inicio" data-scroll="off"></script><script src="ios.js?v=1"></script>
-<script src="app.js?v=8"></script>
+<script src="../../assets/trabalhos.js?v=1"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
