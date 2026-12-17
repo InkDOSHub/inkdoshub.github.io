@@ -15,13 +15,13 @@ const [root, dirIn, killAt, outp] = process.argv.slice(2);
   await p.selectOption('#c-formato', 'zip'); await p.fill('#c-nome', 'saida');
   const t0 = Date.now(); await p.click('#c-ir');
   if (+killAt) {
-    await p.waitForFunction((at) => /Compressing/.test(document.getElementById('trab-texto').textContent) && parseFloat(document.getElementById('trab-barra').style.width) >= at, +killAt, { timeout: 24000000, polling: 50 });
+    await p.waitForFunction((at) => /Compressing/.test(document.getElementById('trab-texto').textContent) && parseFloat(document.getElementById('trab-barra').style.width) >= at, +killAt, { timeout: 2400000, polling: 50 });
     console.log('killing at:', await st(p), Math.round((Date.now() - t0) / 1000), 's'); await p.close();
     p = await ctx.newPage(); p.on('console', (m) => { if (m.type() === 'error') console.log('console:', m.text().slice(0, 200)); });
     await p.goto(U); await p.waitForSelector('#pendente:not([hidden])', { timeout: 20000 });
     console.log('reopen:', await p.$eval('#pendente-texto', (e) => e.textContent)); await p.click('#pendente-ir');
   }
-  await p.waitForFunction(() => /Archive ready/.test(document.getElementById('pronto').textContent) || /error|failed|missing/i.test(document.getElementById('msg').textContent), null, { timeout: 400000 });
+  await p.waitForFunction(() => /Archive ready/.test(document.getElementById('pronto').textContent) || /error|failed|missing/i.test(document.getElementById('msg').textContent), null, { timeout: 2400000 });
   console.log('end:', await p.$eval('#pronto p', (e) => e.textContent).catch(() => ''), '|', await st(p), '| s', Math.round((Date.now() - t0) / 1000));
   await p.waitForTimeout(1000);
   const size = await p.evaluate(async () => (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('zip')).getFileHandle('saida.zip')).getFile()).size);
