@@ -78,6 +78,12 @@
       return pasta().then(function (d) { return d.getFileHandle(id + ".src"); }).then(function (h) { return h.getFile(); })
         .then(function (f) { return new File([f], nome, { type: tipo || f.type }); }).catch(function () { return null; });
     },
+    // a piece of a job (e.g. 30 s of converted video) kept as trabalhos/<id><sufixo>; arquivo() gives it back or null
+    guardar: function (id, sufixo, blob) { return pedir({ op: "copiar", dir: DIR, nome: id + sufixo, arquivo: blob }); },
+    arquivo: function (id, sufixo, nome) {
+      return pasta().then(function (d) { return d.getFileHandle(id + sufixo); }).then(function (h) { return h.getFile(); })
+        .then(function (f) { return nome ? new File([f], nome, { type: f.type }) : f; }).catch(function () { return null; });
+    },
     apagar: function (id) {
       return pasta().then(function (d) {
         return entradas(d).then(function (hs) { return Promise.all(hs.filter(function (h) { return h.name.indexOf(id + ".") === 0; }).map(function (h) { return d.removeEntry(h.name).catch(function () {}); })); });

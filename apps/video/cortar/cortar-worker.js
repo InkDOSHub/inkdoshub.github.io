@@ -14,6 +14,10 @@ const contar = (e) => postMessage({ tipo: "erro", texto: "worker: " + String((e 
 self.addEventListener("error", (e) => contar(e));
 self.addEventListener("unhandledrejection", (e) => contar(e));
 let core = null, duracao = 1;
+const logProg = ({ message }) => {
+  const m = /time=(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(message || "");
+  if (m) postMessage({ tipo: "progresso", parte: Math.min(1, (+m[1] * 3600 + +m[2] * 60 + +m[3]) / duracao) });
+};
 async function carregar() {
   if (core) return core;
   const { default: createFFmpegCore } = await import(PASTA + "ffmpeg-core.js");
@@ -24,10 +28,7 @@ async function carregar() {
     // like @ffmpeg/ffmpeg 0.12 does: the .wasm (and thread worker) addresses go after the "#", in base64
     mainScriptUrlOrBlob: u("ffmpeg-core.js") + "#" + btoa(JSON.stringify(extra)),
   });
-  core.setLogger(({ message }) => {
-    const m = /time=(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(message || "");
-    if (m) postMessage({ tipo: "progresso", parte: Math.min(1, (+m[1] * 3600 + +m[2] * 60 + +m[3]) / duracao) });
-  });
+  core.setLogger(logProg);
   return core;
 }
 
@@ -50,7 +51,59 @@ onmessage = async ({ data }) => {
     postMessage({ tipo: "erro", texto: String((e && e.message) || e), codigo: (e && e.codigo) || "" });
   }
 };
+// VIDEO-PIECES (owner 17/12: no lost work; a stuck ffmpeg must cost little): a conversion runs in pieces of ~30 s of
+// video only (each piece starts with a keyframe and has a whole number of frames), each saved on the disk by the page;
+// the last step joins the pieces (copy) and adds the sound, encoded once from the source (no clicks at the joins).
+//   {peca: {a (s), quadros}} -> {tipo: "pronto", blob (video-only mp4)}       {info: true} -> {tipo: "pronto", fps, dur}
+//   {juntar: [File...]} + ini, fim, som -> {tipo: "pronto", blob}
+async function info(data) {
+  const c = await carregar(); let txt = '';
+  c.setLogger(({ message }) => { txt += (message || '') + '\n'; });
+  try { c.FS.unmount("/in"); } catch (_) {} try { c.FS.mkdir("/in"); } catch (_) {}
+  c.FS.mount(c.FS.filesystems.WORKERFS, { files: [data.arquivo] }, "/in");
+  c.exec("-hide_banner", "-i", "/in/" + data.arquivo.name); c.reset && c.reset();
+  c.FS.unmount("/in"); c.setLogger(logProg);
+  const f = /(\d+(?:\.\d+)?) fps/.exec(txt), r = /(\d+(?:\.\d+)?) tbr/.exec(txt), d = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/.exec(txt);
+  postMessage({ tipo: "pronto", fps: f ? +f[1] : r ? +r[1] : 30, dur: d ? +d[1] * 3600 + +d[2] * 60 + +d[3] : 0 });
+}
+async function peca(data) {
+  const { arquivo, altura } = data, { a, quadros } = data.peca;
+  const c = await carregar();
+  duracao = Math.max(0.1, quadros / (data.fps || 30));
+  try { c.FS.unmount("/in"); } catch (_) {} try { c.FS.mkdir("/in"); } catch (_) {}
+  c.FS.mount(c.FS.filesystems.WORKERFS, { files: [arquivo] }, "/in");
+  const s = `scale='if(gte(iw,ih),-2,min(${altura},iw))':'if(gte(iw,ih),min(${altura},ih),-2)'`;
+  try { c.FS.unlink("/p.mp4"); } catch (_) {}
+  const ret = rodar(c, ["-hide_banner", "-ss", f3(a), "-i", "/in/" + arquivo.name, "-frames:v", String(quadros), "-an", "-sn", "-dn",
+    "-vf", s, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-video_track_timescale", "90000", "-y", "/p.mp4"]);
+  c.reset && c.reset();
+  let dados = new Uint8Array(0); try { dados = c.FS.readFile("/p.mp4"); c.FS.unlink("/p.mp4"); } catch (_) {}
+  c.FS.unmount("/in");
+  if (ret || !dados.length) throw Object.assign(new Error("ffmpeg did not produce the piece (" + ret + ")"), { codigo: "vazio" });
+  postMessage({ tipo: "pronto", blob: new Blob([dados], { type: "video/mp4" }) });
+}
+async function juntar(data) {
+  const { arquivo, ini, fim, som } = data, c = await carregar();
+  duracao = Math.max(0.1, fim - ini);
+  for (const d of ["/in", "/p"]) { try { c.FS.unmount(d); } catch (_) {} try { c.FS.mkdir(d); } catch (_) {} }
+  c.FS.mount(c.FS.filesystems.WORKERFS, { files: [arquivo] }, "/in");
+  c.FS.mount(c.FS.filesystems.WORKERFS, { files: data.juntar }, "/p");
+  c.FS.writeFile("/lista.txt", data.juntar.map((f) => "file '/p/" + f.name + "'").join("\n") + "\n");
+  try { c.FS.unlink("/saida.mp4"); } catch (_) {}
+  const args = ["-hide_banner", "-f", "concat", "-safe", "0", "-i", "/lista.txt"];
+  if (som) args.push("-ss", f3(ini), "-t", f3(duracao), "-i", "/in/" + arquivo.name, "-map", "0:v:0", "-map", "1:a:0?", "-c:a", "aac", "-b:a", "128k");
+  else args.push("-map", "0:v:0");
+  args.push("-c:v", "copy", "-map_metadata", "-1", "-movflags", "+faststart", "-y", "/saida.mp4");
+  const ret = c.exec(...args); c.reset && c.reset();
+  let dados = new Uint8Array(0); try { dados = c.FS.readFile("/saida.mp4"); c.FS.unlink("/saida.mp4"); } catch (_) {}
+  c.FS.unmount("/in"); c.FS.unmount("/p");
+  if (ret || !dados.length) throw Object.assign(new Error("ffmpeg could not join the pieces (" + ret + ")"), { codigo: "vazio" });
+  postMessage({ tipo: "pronto", blob: new Blob([dados], { type: "video/mp4" }), ext: ".mp4" });
+}
 async function exportar(data) {
+  if (data.info) return info(data);
+  if (data.peca) return peca(data);
+  if (data.juntar) return juntar(data);
   const { arquivo, ini, fim, som, soSom, altura } = data;
   {
     const c = await carregar();

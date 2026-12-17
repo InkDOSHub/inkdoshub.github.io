@@ -130,13 +130,13 @@
 
   $("exportar").onclick = function () { exportar(null); };
   // retomar: id of an unfinished chip export kept on the disk (VIDEO-JOURNAL), or null for a new export
-  function exportar(retomar) {
+  function exportar(retomar, motorR) {
     if (!item) return;
     video.pause();
     var t0 = Date.now(), arquivo = item.blob instanceof File ? item.blob : new File([item.blob], item.nome, { type: item.tipo || item.blob.type });
     var qual = altura + "p", audio = som === "so";
     painel(t("Exporting"), audio ? t("Preparing (sound only)…") : altura ? t("Preparing ({quality})…", { quality: qual }) : t("Preparing (original quality)…"), 0, [{ texto: t("Cancel"), acao: cancelar }]);
-    var porChip = !!retomar || (!audio && altura > 0 && motor !== "ffmpeg"), chipNota = "";
+    var porChip = retomar ? motorR !== "ff" : (!audio && altura > 0 && motor !== "ffmpeg"), chipNota = "";
     function prog(parte, rotulo) {
       var s = Math.round((Date.now() - t0) / 1000);
       var pct = Math.round(parte * 100).toLocaleString(InkIdioma.atual), seg = s.toLocaleString(InkIdioma.atual);
@@ -154,19 +154,70 @@
       .catch(function (e) { if (e.cancelado || retomar) throw e; chipNota = " · chip: " + e.message; apagarTrabalho(jid); return null; }) : Promise.resolve(null);
     job.then(function (d) {
       if (d) return d;
-      return inkFfmpeg.rodar({ arquivo: arquivo, ini: ini, fim: fim, som: som !== "sem", soSom: audio, altura: audio ? 0 : altura }, function (p) { prog(p, porChip ? "ffmpeg" : ""); })
-        .then(function (r) { r.info = { motor: "ffmpeg", s: Math.round((Date.now() - t0) / 100) / 10 }; return r; });
-    }).then(function (d) { ultimoInfo = d.info ? " · " + (d.info.motor === "chip" ? "video chip" : "ffmpeg") + ", " + d.info.s + " s" + (d.info.fps ? ", " + d.info.fps + " fps" : "") + (d.info.pausas ? ", " + d.info.pausas + "× resumed" : "") + chipNota : ""; telaAcesa(false); (audio ? guardarSom : guardar)(d.blob, d.ext, d.opfs); }, function (e) {
-      telaAcesa(false);
+      if (!audio && altura > 0 && window.InkTrabalhos) return InkTrabalhos.disponivel().then(function (ok) {
+        if (!ok) return semPecas();
+        return pecas(retomar && motorR === "ff" ? retomar : Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+      });
+      return semPecas();
+    }).then(function (d) { ultimoInfo = d.info ? " · " + (d.info.motor === "chip" ? "video chip" : "ffmpeg") + ", " + d.info.s + " s" + (d.info.fps ? ", " + d.info.fps + " fps" : "") + (d.info.pausas ? ", " + d.info.pausas + "× resumed" : "") + (d.info.pecas ? ", " + d.info.pecas + " pieces" + (d.info.retomadas ? " (" + d.info.retomadas + " kept)" : "") : "") + chipNota : ""; telaAcesa(false); (audio ? guardarSom : guardar)(d.blob, d.ext, d.opfs); }, function (e) {
+      ffAtivo = null; telaAcesa(false);
       if (e.cancelado) return;
       if (retomar) { painel(t("Could not continue"), e.message, null, [{ texto: t("OK"), acao: function () { fecharPainel(); pendentes(); } }]); return; }
       painel(t("Could not export"), e.codigo === "vazio" ? t("ffmpeg did not produce the video.") : e.codigo === "semaudio" ? t("This video has no sound, or its sound could not be read.") : e.message || t("ffmpeg error"), null, [{ texto: t("OK"), acao: fecharPainel }]);
     });
+    function semPecas() {
+      return inkFfmpeg.rodar({ arquivo: arquivo, ini: ini, fim: fim, som: som !== "sem", soSom: audio, altura: audio ? 0 : altura }, function (p) { prog(p, porChip ? "ffmpeg" : ""); })
+        .then(function (r) { r.info = { motor: "ffmpeg", s: Math.round((Date.now() - t0) / 100) / 10 }; return r; });
+    }
+    /* VIDEO-PIECES: the ffmpeg conversion in pieces of ~30 s of video, each kept on the private disk with the journal
+       (trabalhos/<id>.json + .p<k>). A closed tab, a locked screen or a stuck ffmpeg (the watchdog reruns that piece on
+       1 core) costs at most one piece; Continue goes on from the first missing piece. The sound is added once at the end. */
+    function pecas(fid) {
+      ffAtivo = jobAtual = fid;
+      var est = null, kept = 0;
+      var inicio = retomar && motorR === "ff" ? trabalhos().then(function (l) { est = l.filter(function (x) { return x.id === fid; })[0] || null; })
+        : copiar ? InkTrabalhos.copiar(fid, arquivo, function (p) { painel(t("Exporting"), t("Keeping a safe copy, so the work can continue if the tab closes · {percent}%", { percent: Math.round(p * 100).toLocaleString(InkIdioma.atual) }), p, [{ texto: t("Cancel"), acao: cancelar }]); }).then(function (f) { est = { copia: !!f }; })
+        : Promise.resolve();
+      return inicio.then(function () {
+        if (est && est.fps) return est;
+        return inkFfmpeg.rodar({ arquivo: arquivo, info: true }).then(function (r) {
+          var fps = r.fps > 0 && r.fps < 1000 ? r.fps : 30;
+          est = { app: "video-ff", nome: item.nome, tamanho: arquivo.size, tipo: arquivo.type, copia: !!(est && est.copia), pedido: { ini: ini, fim: fim, som: som !== "sem", altura: altura },
+            fps: fps, quadros: Math.round(30 * fps), total: Math.max(1, Math.round((fim - ini) * fps)), feitas: 0, parte: 0 };
+          est.n = Math.ceil(est.total / est.quadros);
+          return InkTrabalhos.gravar(fid, est).then(function () { return est; });
+        });
+      }).then(function () {
+        kept = est.feitas;
+        function proxima(k) {
+          if (ffAtivo !== fid) throw Object.assign(new Error("cancelled"), { cancelado: true });
+          if (k >= est.n) return null;
+          var a = est.pedido.ini + k * est.quadros / est.fps, q = Math.min(est.quadros, est.total - k * est.quadros);
+          return inkFfmpeg.rodar({ arquivo: arquivo, peca: { a: a, quadros: q }, fps: est.fps, altura: est.pedido.altura }, function (p) { prog((k + p) / est.n * 0.95, "ffmpeg"); })
+            .then(function (r) { return InkTrabalhos.guardar(fid, ".p" + k, r.blob); })
+            .then(function () { est.feitas = k + 1; est.parte = (k + 1) / est.n * 0.95; return InkTrabalhos.gravar(fid, est); })
+            .then(function () { return proxima(k + 1); });
+        }
+        return proxima(est.feitas);
+      }).then(function () {
+        var l = [];
+        for (var k = 0; k < est.n; k++) l.push(InkTrabalhos.arquivo(fid, ".p" + k, k + ".mp4"));
+        return Promise.all(l);
+      }).then(function (fs) {
+        if (fs.some(function (f) { return !f; })) throw new Error(t("A converted piece is missing on the disk."));
+        prog(0.95, "ffmpeg");
+        return inkFfmpeg.rodar({ arquivo: arquivo, juntar: fs, ini: est.pedido.ini, fim: est.pedido.fim, som: est.pedido.som }, function (p) { prog(0.95 + p * 0.05, "ffmpeg"); });
+      }).then(function (r) {
+        ffAtivo = null;
+        r.info = { motor: "ffmpeg", s: Math.round((Date.now() - t0) / 100) / 10, pecas: est.n, retomadas: kept };
+        return InkTrabalhos.apagar(fid).then(function () { return r; });
+      });
+    }
   }
   // Cancel of a chip export: stops it, the part done stays on the disk unless the person discards it (a tap by mistake loses nothing)
-  var jobAtual = null;
+  var jobAtual = null, ffAtivo = null;
   function cancelar() {
-    var jid = jobAtual, tinha = !!chipW; jobAtual = null;
+    var jid = jobAtual, tinha = !!chipW || !!ffAtivo; jobAtual = ffAtivo = null;
     parar();
     if (!tinha || !jid) return;
     trabalhos().then(function (l) {
@@ -175,7 +226,7 @@
       painel(t("Export stopped"), t("The part already done ({percent}%) is kept.", { percent: Math.round(j.parte * 100).toLocaleString(InkIdioma.atual) }), j.parte, [
         { texto: t("Discard"), acao: function () { apagarTrabalho(jid).then(fecharPainel); } },
         { texto: t("Keep for later"), acao: fecharPainel },
-        { texto: t("Continue"), principal: true, acao: function () { exportar(jid); } },
+        { texto: t("Continue"), principal: true, acao: function () { exportar(jid, j.app === "video-ff" ? "ff" : null); } },
       ]);
     });
   }
@@ -216,15 +267,9 @@
   }
   // tests: make the chip fail as Safari does when the screen locks (the export must pause and go on, not start over)
   window.inkChipTeste = function () { if (chipW) chipW.postMessage({ tipo: "teste-falha" }); };
-  // VIDEO-RESUME: keep the screen on while exporting (the auto-lock after 2 min stopped the chip), as the Recorder does
-  var trava = null, querTrava = false;
-  function telaAcesa(sim) {
-    querTrava = sim;
-    if (!sim) { if (trava) trava.release().catch(function () {}); trava = null; return; }
-    if (trava || !navigator.wakeLock || document.visibilityState !== "visible") return;
-    navigator.wakeLock.request("screen").then(function (l) { if (!querTrava) { l.release().catch(function () {}); return; } trava = l; l.onrelease = function () { if (trava === l) trava = null; }; }).catch(function () {});
-  }
-  document.addEventListener("visibilitychange", function () { if (querTrava && document.visibilityState === "visible") telaAcesa(true); });
+  // screen kept on and (on computers) a question before the tab closes, while a job runs: assets/trabalhos.js
+  var querTrava = false;
+  function telaAcesa(sim) { sim = !!sim; if (sim === querTrava || !window.InkTrabalhos) return; querTrava = sim; InkTrabalhos.emAndamento(sim); }
 
   function guardar(blob, ext, opfs) {
     var base = item.nome.replace(/\.[^.]+$/, "");
@@ -277,7 +322,7 @@
           if (x.done) return l;
           if (!/\.json$/.test(x.value.name)) return prox();
           return x.value.getFile().then(function (f) { return f.text(); }).then(function (tx) {
-            try { var j = JSON.parse(tx); if (j.app === "video") { j.id = x.value.name.replace(/\.json$/, ""); l.push(j); } } catch (_) {}
+            try { var j = JSON.parse(tx); if (j.app === "video" || j.app === "video-ff") { j.id = x.value.name.replace(/\.json$/, ""); l.push(j); } } catch (_) {}
             return prox();
           });
         });
@@ -289,6 +334,7 @@
     if (!navigator.storage || !navigator.storage.getDirectory) return Promise.resolve();
     return navigator.storage.getDirectory().then(function (r) {
       return Promise.all([
+        window.InkTrabalhos ? InkTrabalhos.apagar(jid) : null,
         r.getDirectoryHandle("trabalhos").then(function (d) { return Promise.all([".json", ".idx", ".src"].map(function (x) { return d.removeEntry(jid + x).catch(function () {}); })); }).catch(function () {}),
         r.getDirectoryHandle("hub-arquivos").then(function (d) { return d.removeEntry(jid + ".mp4").catch(function () {}); }).catch(function () {}),
       ]);
@@ -322,7 +368,7 @@
           { texto: t("Back"), acao: function () { pendentes(); } }, { texto: t("Choose video"), principal: true, acao: function () { continuar(j); } }]);
         return;
       }
-      carregar(it, function () { ini = j.pedido.ini; fim = j.pedido.fim; altura = j.pedido.altura; som = j.pedido.som ? "com" : "sem"; desenhar(); exportar(j.id); });
+      carregar(it, function () { ini = j.pedido.ini; fim = j.pedido.fim; altura = j.pedido.altura; som = j.pedido.som ? "com" : "sem"; desenhar(); exportar(j.id, j.app === "video-ff" ? "ff" : null); });
     };
     var copia = !j.copia ? Promise.resolve(null) : navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle("trabalhos"); })
       .then(function (d) { return d.getFileHandle(j.id + ".src"); }).then(function (h) { return h.getFile(); })
