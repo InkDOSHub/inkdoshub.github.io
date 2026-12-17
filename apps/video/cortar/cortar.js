@@ -136,7 +136,7 @@
     var t0 = Date.now(), arquivo = item.blob instanceof File ? item.blob : new File([item.blob], item.nome, { type: item.tipo || item.blob.type });
     var qual = altura + "p", audio = som === "so";
     painel(t("Exporting"), audio ? t("Preparing (sound only)…") : altura ? t("Preparing ({quality})…", { quality: qual }) : t("Preparing (original quality)…"), 0, [{ texto: t("Cancel"), acao: cancelar }]);
-    var porChip = retomar ? motorR !== "ff" : (!audio && altura > 0 && motor !== "ffmpeg"), chipNota = "";
+    var porChip = retomar ? motorR !== "ff" : (!audio && altura > 0 && motor !== "ffmpeg"), chipNota = "", trocar = false;
     function prog(parte, rotulo) {
       var s = Math.round((Date.now() - t0) / 1000);
       var pct = Math.round(parte * 100).toLocaleString(InkIdioma.atual), seg = s.toLocaleString(InkIdioma.atual);
@@ -152,12 +152,19 @@
     var job = porChip ? viaChip({ arquivo: arquivo, ini: ini, fim: fim, som: som !== "sem", altura: altura, id: jid, retomar: !!retomar, copiar: copiar }, function (p, copia) {
       if (copia) painel(t("Exporting"), t("Keeping a safe copy, so the work can continue if the tab closes · {percent}%", { percent: Math.round(p * 100).toLocaleString(InkIdioma.atual) }), p, [{ texto: t("Cancel"), acao: cancelar }]);
       else prog(p, "video chip"); })
-      .catch(function (e) { if (e.cancelado || retomar) throw e; chipNota = " · chip: " + e.message; apagarTrabalho(jid); return null; }) : Promise.resolve(null);
+      .catch(function (e) {
+        if (e.cancelado || (retomar && e.codigo !== "chipparou")) throw e;
+        chipNota = " · chip: " + e.message;
+        if (e.codigo !== "chipparou") { apagarTrabalho(jid); return null; }
+        // CHIP-GIVEUP: the same job goes on with ffmpeg; its source copy (.src) stays, the chip's partial output goes
+        trocar = true; prog(0, "ffmpeg");
+        return limparChip(jid).then(function () { return null; });
+      }) : Promise.resolve(null);
     job.then(function (d) {
       if (d) return d;
       if (!audio && altura > 0 && window.InkTrabalhos) return InkTrabalhos.disponivel().then(function (ok) {
         if (!ok) return semPecas();
-        return pecas(retomar && motorR === "ff" ? retomar : Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+        return pecas(retomar && motorR === "ff" ? retomar : trocar ? jid : Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
       });
       return semPecas();
     }).then(function (d) { ultimoInfo = d.info ? " · " + (d.info.motor === "chip" ? "video chip" : "ffmpeg") + ", " + d.info.s + " s" + (d.info.fps ? ", " + d.info.fps + " fps" : "") + (d.info.pausas ? ", " + d.info.pausas + "× resumed" : "") + (d.info.pecas ? ", " + d.info.pecas + " pieces" + (d.info.retomadas ? " (" + d.info.retomadas + " kept)" : "") : "") + chipNota : ""; telaAcesa(false); (audio ? guardarSom : guardar)(d.blob, d.ext, d.opfs); }, function (e) {
@@ -177,6 +184,7 @@
       ffAtivo = jobAtual = fid;
       var est = null, kept = 0;
       var inicio = retomar && motorR === "ff" ? trabalhos().then(function (l) { est = l.filter(function (x) { return x.id === fid; })[0] || null; })
+        : trocar ? InkTrabalhos.copia(fid, item.nome, arquivo.type).then(function (f) { est = { copia: !!f }; })
         : copiar ? InkTrabalhos.copiar(fid, arquivo, function (p) { painel(t("Exporting"), t("Keeping a safe copy, so the work can continue if the tab closes · {percent}%", { percent: Math.round(p * 100).toLocaleString(InkIdioma.atual) }), p, [{ texto: t("Cancel"), acao: cancelar }]); }).then(function (f) { est = { copia: !!f }; })
         : Promise.resolve();
       return inicio.then(function () {
@@ -251,6 +259,9 @@
         if (d.tipo === "copia") { prog(d.parte, true); return; }
         if (d.tipo === "pausa") { // VIDEO-RESUME: the chip stopped (screen locked...); the part already done is kept
           pausas = d.parte > ultimaParte ? 1 : pausas + 1; ultimaParte = d.parte;
+          // CHIP-GIVEUP (owner 17/12, iPad: "Decoder failure" at 2% again and again, Continue did nothing): the 4th stop at the
+          // same point with the page in front is not a screen lock but this video on this chip: go on with ffmpeg (CPU) instead
+          if (pausas > 3 && document.visibilityState === "visible") { fim(); erro(Object.assign(new Error(d.motivo), { codigo: "chipparou" })); return; }
           var pct = Math.round(d.parte * 100).toLocaleString(InkIdioma.atual);
           w.pausado = true; w.auto = pausas <= 3; // up to 3 automatic tries at the same point, then the button
           painel(t("Exporting"), t("Paused at {percent}%: the work done so far is kept. It goes on from there when this page is in front.", { percent: pct }) + " (" + d.motivo + ")", d.parte,
@@ -330,6 +341,16 @@
       }
       return prox();
     }).catch(function () { return []; });
+  }
+  // CHIP-GIVEUP: only what the chip wrote (its index and partial output); the source copy and the journal stay for ffmpeg
+  function limparChip(jid) {
+    if (!navigator.storage || !navigator.storage.getDirectory) return Promise.resolve();
+    return navigator.storage.getDirectory().then(function (r) {
+      return Promise.all([
+        r.getDirectoryHandle("trabalhos").then(function (d) { return d.removeEntry(jid + ".idx").catch(function () {}); }).catch(function () {}),
+        r.getDirectoryHandle("hub-arquivos").then(function (d) { return d.removeEntry(jid + ".mp4").catch(function () {}); }).catch(function () {}),
+      ]);
+    }).catch(function () {});
   }
   function apagarTrabalho(jid) {
     if (!navigator.storage || !navigator.storage.getDirectory) return Promise.resolve();
