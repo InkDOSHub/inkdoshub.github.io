@@ -207,12 +207,14 @@
      room (so Continue needs no new pick); files already extracted whole are kept, Continue extracts only the others
      (at most the file in progress is redone). The password is never written: an encrypted archive asks for it again. */
   var jobZip = null;
-  async function faltando(dest, arqs) { // files of arqs not yet whole in zip/<dest>/
+  // desde (a Continue): a file written at or after the journal's last save (5 s margin) may be the one cut mid-write, which
+  // can already have its full size (the writer sizes it first), so it is redone; the others are whole (CI: one differed)
+  async function faltando(dest, arqs, desde) { // files of arqs not yet whole in zip/<dest>/
     var base; try { base = await (await pastaZip()).getDirectoryHandle(dest); } catch (x) { return arqs.map(function (f) { return f.caminho; }); }
     var falta = [];
     for (var k = 0; k < arqs.length; k++) {
       var partes = arqs[k].caminho.split("/"), d = base, ok = false;
-      try { for (var j = 0; j < partes.length - 1; j++) d = await d.getDirectoryHandle(partes[j]); ok = (await (await d.getFileHandle(partes[partes.length - 1])).getFile()).size === arqs[k].tam; } catch (x) {}
+      try { for (var j = 0; j < partes.length - 1; j++) d = await d.getDirectoryHandle(partes[j]); var fz = await (await d.getFileHandle(partes[partes.length - 1])).getFile(); ok = fz.size === arqs[k].tam && !(desde && fz.lastModified >= desde); } catch (x) {}
       if (!ok) falta.push(arqs[k].caminho);
     }
     return falta;
@@ -235,7 +237,7 @@
         if (c) { atual.arq = c; atual.copia = true; base.copia = true; }
       }
       await InkTrabalhos.gravar(jid, Object.assign({}, base, { parte: retomar ? retomar.parte : 0 }));
-      if (retomar) selRodar = await faltando(dest, escolhidos);
+      if (retomar) selRodar = await faltando(dest, escolhidos, (retomar.quando || Date.now()) - 5000);
       aoProgresso = function (p) { var now = Date.now(); if (now - ultimo > 2000) { ultimo = now; InkTrabalhos.gravar(jid, Object.assign({}, base, { parte: p })).catch(function () {}); } };
       InkTrabalhos.emAndamento(true);
     }
