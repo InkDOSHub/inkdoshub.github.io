@@ -79,7 +79,9 @@
         .then(function (f) { return new File([f], nome, { type: tipo || f.type }); }).catch(function () { return null; });
     },
     // a piece of a job (e.g. 30 s of converted video) kept as trabalhos/<id><sufixo>; arquivo() gives it back or null
-    guardar: function (id, sufixo, blob) { return pedir({ op: "copiar", dir: DIR, nome: id + sufixo, arquivo: blob }); },
+    guardar: function (id, sufixo, blob, prog) { return pedir({ op: "copiar", dir: DIR, nome: id + sufixo, arquivo: blob }, prog); },
+    // free room on the private disk for a copy of n bytes (with the margin copiar() keeps)
+    cabe: function (n) { return navigator.storage.estimate ? navigator.storage.estimate().then(function (e) { return e.quota - e.usage > n * 1.2 + 200e6; }, function () { return false; }) : Promise.resolve(false); },
     arquivo: function (id, sufixo, nome) {
       return pasta().then(function (d) { return d.getFileHandle(id + sufixo); }).then(function (h) { return h.getFile(); })
         .then(function (f) { return nome ? new File([f], nome, { type: f.type }) : f; }).catch(function () { return null; });

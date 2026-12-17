@@ -303,6 +303,67 @@
     result(stem + '.txt', new Blob([text.join('\n\f')], { type: 'text/plain' }));
     return 2;
   }
+  /* INKTOOLS-JOURNAL (owner 17/12: a closed tab, a locked screen or a left app must not lose the work): before a run the
+     chosen files are copied to the private disk with the tool and its options (InkTrabalhos, never the password); the
+     copy is removed when the run ends. A run cut short is offered again on the next visit: Run again needs no new pick. */
+  const T = () => window.InkTrabalhos;
+  let again = null; // a run offered again: its journal id (the files are its copies)
+  function formState() {
+    const o = {};
+    for (const el of document.querySelectorAll('#opts [id^="o-"]')) {
+      if (el.classList.contains('xt-seg')) o[el.id] = seg(el.id);
+      else if (el.type === 'checkbox') o[el.id] = el.checked;
+      else if (el.tagName === 'INPUT' && el.type !== 'password') o[el.id] = el.value;
+    }
+    return o;
+  }
+  function setForm(o) {
+    for (const [k, v] of Object.entries(o || {})) {
+      const el = $(k); if (!el) continue;
+      if (el.classList.contains('xt-seg')) { for (const b of el.children) b.classList.toggle('on', b.dataset.v === v); }
+      else if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
+    }
+  }
+  async function jobStart(say) {
+    const J = T(); if (!J || !files.length || !(await J.disponivel().catch(() => false))) return null;
+    const id = J.novoId(), total = files.reduce((n, f) => n + f.size, 0);
+    const st = { app: 'inktools', route: cur, op, form: formState(), nomes: files.map((f) => ({ name: f.name, size: f.size, type: f.type })), copias: 0, parte: 0 };
+    if (await J.cabe(total)) {
+      let feito = 0;
+      try {
+        for (let k = 0; k < files.length; k++) {
+          await J.guardar(id, '.in' + k, files[k], (p) => say(Math.round(100 * (feito + p * files[k].size) / total)));
+          feito += files[k].size; st.copias = k + 1;
+        }
+      } catch (_) { /* no room after all: the next visit asks for the files */ }
+    }
+    await J.gravar(id, st).catch(() => {});
+    return id;
+  }
+  async function pending() {
+    const J = T(); if (!J) return;
+    const l = await J.listar('inktools'); if (!l.length) return;
+    await J.orfaos(l.map((j) => j.id)).catch(() => {});
+    const j = l[0], t = BY[j.route], box = document.createElement('section');
+    box.className = 'xt-card'; box.id = 'pending'; box.style.cssText = 'margin:0 0 14px;padding:14px;display:flex;flex-direction:column;gap:10px';
+    const p = document.createElement('div'), n = j.nomes.length;
+    p.textContent = 'Unfinished: ' + (t ? t.name : j.op) + ' on ' + n + ' file' + (n > 1 ? 's' : '') + ' (' + new Date(j.quando).toLocaleString() + '). ' + (j.copias >= n ? 'The files are kept: Run again needs no new pick.' : 'Choose the files again to run it.');
+    const r = document.createElement('div'); r.className = 'xt-row';
+    const go = document.createElement('button'); go.type = 'button'; go.className = 'xt-btn xt-go'; go.textContent = 'Run again';
+    const no = document.createElement('button'); no.type = 'button'; no.className = 'xt-btn'; no.textContent = 'Discard';
+    no.onclick = async () => { await J.apagar(j.id); box.remove(); for (const x of l.slice(1)) J.apagar(x.id); };
+    go.onclick = async () => {
+      box.remove();
+      location.hash = '#' + j.route; route(); setForm(j.form);
+      files = [];
+      if (j.copias >= n) { for (let k = 0; k < n; k++) { const f = await J.arquivo(j.id, '.in' + k, j.nomes[k].name); if (f) files.push(new File([f], j.nomes[k].name, { type: j.nomes[k].type || f.type })); } }
+      show();
+      if (files.length === n) { again = j.id; if (['lock', 'unlock'].includes(j.op)) { $('o-pass').focus(); $('res').hidden = false; $('st').className = 'xt-st'; $('st').textContent = 'Type the password again (it is never saved), then Run.'; return; } run(); }
+      else { J.apagar(j.id); $('res').hidden = false; $('st').className = 'xt-st'; $('st').textContent = 'Choose the files again, then Run.'; }
+    };
+    r.append(no, go); box.append(p, r);
+    $('home').prepend(box);
+  }
   async function run() {
     for (const u of urls.splice(0)) URL.revokeObjectURL(u);
     $('res').hidden = false; $('out').textContent = ''; $('log').textContent = ''; $('log').hidden = true;
@@ -319,7 +380,9 @@
     };
     const tick = setInterval(show, 1000);
     if (window.InkTrabalhos) InkTrabalhos.emAndamento(true); // screen on; on computers, a question before the tab closes
+    let jid = again; again = null;
     try {
+      if (!jid) { jid = await jobStart((pc) => { step = ' (keeping a safe copy, so the work can continue if the tab closes: ' + pc + '%)'; show(); }).catch(() => null); step = ''; }
       const input = {}; for (const f of files) input[f.name] = f;
       if (op === 'ocr') { for (const f of files) made += await ocr(f, (s) => { step = s; show(); }); }
       const list = op === 'ocr' ? [] : jobs();
@@ -341,7 +404,7 @@
       $('st').classList.add(bad ? 'bad' : 'ok');
     } catch (e) {
       $('st').textContent = String(e && e.message || e); $('st').classList.add('bad');
-    } finally { clearInterval(tick); if (window.InkTrabalhos) InkTrabalhos.emAndamento(false); $('go').disabled = !files.length && op !== 'cmd'; setTimeout(() => { $('bar').hidden = true; }, 600); }
+    } finally { clearInterval(tick); if (window.InkTrabalhos) InkTrabalhos.emAndamento(false); if (jid) T().apagar(jid); $('go').disabled = !files.length && op !== 'cmd'; setTimeout(() => { $('bar').hidden = true; }, 600); }
   }
 
   // ---------- events ----------
@@ -364,6 +427,7 @@
   const q = new URLSearchParams(location.search).get('op');
   if (q && (BY[q] || SAME[q]) && !location.hash) history.replaceState(null, '', location.pathname + '#' + (BY[q] ? q : SAME[q]));
   route();
+  pending();
   window.addEventListener('inkos:file', (e) => { const f = e.detail && (e.detail.file || e.detail); if (f instanceof Blob) add([f]); });
   if (!window.InkTools) { $('st').textContent = 'InkTools did not load (InkShell/inktools). Check the connection and reload.'; $('res').hidden = false; $('st').classList.add('bad'); }
 })();
