@@ -225,7 +225,10 @@
     msg("");
     var escolhidos = (atual.lista || []).filter(function (f) { return !f.pasta && (!sel || sel.indexOf(f.caminho) >= 0); });
     var mem = !retomar && cabe(escolhidos);
-    await limpando;
+    // ZIP-TAP (owner 17/12, iPad: View and Extract of one file did nothing): a job in memory does not wait for the private
+    // disk to be emptied (a previous 3 GB result can take a long time to delete there); a disk job says it is working meanwhile
+    trabalhando(t("Reading…"), 0);
+    if (!mem) await limpando;
     var jid = null, base = null, selRodar = sel, ultimo = 0;
     if (!mem && !manter && window.InkTrabalhos && await InkTrabalhos.disponivel()) {
       jid = jobZip = retomar ? retomar.id : InkTrabalhos.novoId();
