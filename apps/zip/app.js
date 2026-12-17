@@ -482,6 +482,21 @@
     });
     try {
       var cab = new Uint8Array(await file.slice(0, 8).arrayBuffer()), m = cab.length >= 4 ? new DataView(cab.buffer).getUint32(0) : 0;
+      // ZIP-VIEW-PDF (owner 17/12, iPad: a PDF showed as hex): PDF, video and sound are shown by the browser itself, read in place
+      var midia = /\.pdf$/i.test(nome) || (cab[0] === 0x25 && cab[1] === 0x50 && cab[2] === 0x44 && cab[3] === 0x46) ? "application/pdf"
+        : /\.(mp4|m4v|mov|webm)$/i.test(nome) ? "video" : /\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(nome) ? "audio" : "";
+      if (midia) {
+        var mb = midia === "application/pdf" ? new Blob([file], { type: midia }) : file;
+        verUrl = URL.createObjectURL(mb);
+        var el = document.createElement(midia === "application/pdf" ? "iframe" : midia);
+        el.src = verUrl; el.title = nome;
+        el.style.cssText = "width:100%;border:0;border-radius:12px;background:#fff;" + (midia === "application/pdf" ? "height:75vh" : "max-height:70vh");
+        if (midia !== "application/pdf") { el.controls = true; el.playsInline = true; el.style.background = "#000"; }
+        corpo.appendChild(el);
+        var ab = document.createElement("a"); ab.className = "ink-btn"; ab.href = verUrl; ab.target = "_blank"; ab.rel = "noopener"; ab.textContent = t("Open");
+        $("ver-acoes").insertBefore(ab, $("ver-acoes").firstChild);
+        return;
+      }
       // programs and libraries (Mach-O)
       if (m === 0xCAFEBABE || m === 0xCAFEBABF || m === 0xCFFAEDFE || m === 0xCEFAEDFE) {
         var arqs = await IOS.macho(file);
