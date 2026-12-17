@@ -635,11 +635,44 @@
   }
   function senhaVisivel() { $("c-senha-campo").hidden = !/^(zip|7z)$/.test($("c-formato").value); }
 
+  /* ZIP-RESUME: a big .zip with no password is written by zip-escritor.js (the browser's deflate, ~8x faster than 7-Zip's
+     zip here; resumable entry by entry, a stored file every 64 MB). 7z, tar.* and password zips stay on 7-Zip. */
+  function escritor(dados) {
+    return new Promise(function (ok) {
+      var w = new Worker("zip-escritor.js?v=1");
+      w.onmessage = function (e) {
+        if (e.data.copia) return trabalhando(t("Keeping a safe copy, so the work can continue if the tab closes · {percent}%", { percent: Math.round(e.data.p * 100) }), e.data.p);
+        if (e.data.estado) return trabalhando(e.data.estado, e.data.p);
+        if (e.data.fim) { w.terminate(); trabalhando(""); ok(e.data); }
+      };
+      w.onerror = function (e) { w.terminate(); trabalhando(""); ok({ erro: (e && e.message) || "zip writer stopped" }); };
+      w.postMessage(dados);
+    });
+  }
+  async function criarRetomavel(lista, nome, nivel, retomar) {
+    var jid = jobZip = retomar ? retomar.id : InkTrabalhos.novoId(), soma = 0;
+    lista.forEach(function (i) { soma += i.arq.size || 0; });
+    var copiar = false;
+    if (!retomar) {
+      var e = navigator.storage.estimate ? await navigator.storage.estimate().catch(function () { return null; }) : null;
+      copiar = !!(e && e.quota - e.usage > soma * 2.3 + 200e6); // the copies + the archive itself
+    }
+    var base = { app: "zip", op: "create", nome: nome, nivel: nivel, n: lista.length, total: soma, dest: nome, copia: retomar ? !!retomar.copia : false };
+    InkTrabalhos.emAndamento(true);
+    var r = await escritor({ id: jid, itens: lista, nome: nome, nivel: nivel, copiar: copiar, retomar: !!retomar, base: Object.assign({}, base, { copia: copiar || base.copia }) });
+    InkTrabalhos.emAndamento(false); jobZip = null;
+    if (r.erro) { msg(r.erro + " " + t("The part already done is kept: Continue from the start page (free some space first if it is full).")); pendenteZip(); return; }
+    InkTrabalhos.apagar(jid).then(function () { return InkTrabalhos.gravar(jid, Object.assign({}, base, { copia: false, pronto: true, parte: 1 })); }).catch(function () {});
+    jobPronto = jid;
+    var file = await (await (await pastaZip()).getFileHandle(r.nome)).getFile();
+    pronto(t("Archive ready ({size}):", { size: tam(file.size) }), [{ caminho: r.nome, file: file }]);
+  }
   async function criar(lista, nome, formato, nivel, senha) {
     msg("");
     var soma = 0; lista.forEach(function (i) { soma += i.arq.size || 0; });
     var mem = soma <= MEMORIA;
     await limpando;
+    if (!mem && formato === "zip" && !senha && window.InkTrabalhos && await InkTrabalhos.disponivel()) return criarRetomavel(lista, nome, nivel, null);
     var r = await rodar({ op: "create", itens: lista, nome: nome, formato: formato, nivel: nivel, senha: senha, mem: mem });
     if (r.erro) { msg(r.erro); return; }
     if (!mem) noDisco.push(r.nome);
@@ -658,8 +691,8 @@
     if (escolhaRetomar) { var fn = escolhaRetomar; escolhaRetomar = null; fn(f); return; }
     abrir(f);
   });
-  $("mais").addEventListener("change", function () { if (this.files.length) juntar(this.files, false); });
-  $("pasta").addEventListener("change", function () { if (this.files.length) juntar(this.files, true); });
+  $("mais").addEventListener("change", function () { if (!this.files.length) return; if (escolhaCriar) { var fn = escolhaCriar; escolhaCriar = null; return fn(this.files, false); } juntar(this.files, false); });
+  $("pasta").addEventListener("change", function () { if (!this.files.length) return; if (escolhaCriar) { var fn = escolhaCriar; escolhaCriar = null; return fn(this.files, true); } juntar(this.files, true); });
   $("btn-ver-pasta").addEventListener("click", function () { $("ver-pasta").value = ""; $("ver-pasta").click(); });
   $("ver-pasta").addEventListener("change", function () { if (this.files.length) abrirPastaLocal(this.files); });
   $("fechar").addEventListener("click", function () { atual = null; limparLinks(); msg(""); $("ipa").hidden = true; mostrar("inicio"); });
@@ -699,7 +732,15 @@
       var j = l[0], box = $("pendente");
       if (!j || jobZip) { box.hidden = true; return; }
       box.hidden = false;
-      if (j.pronto) {
+      if (j.pronto && j.op === "create") {
+        $("pendente-texto").textContent = t("The archive {name} is ready and kept.", { name: j.nome });
+        $("pendente-ir").textContent = t("Show");
+        $("pendente-ir").onclick = async function () { box.hidden = true; jobPronto = j.id; var f = await (await (await pastaZip()).getFileHandle(j.dest)).getFile(); pronto(t("Archive ready ({size}):", { size: tam(f.size) }), [{ caminho: j.dest, file: f }]); mostrar("inicio"); };
+      } else if (j.op === "create") {
+        $("pendente-texto").textContent = t("Unfinished archive: {name}, stopped at {percent}% ({when}). The part already done is kept.", { name: j.nome, percent: Math.round((j.parte || 0) * 100), when: new Date(j.quando).toLocaleString(InkIdioma.atual) });
+        $("pendente-ir").textContent = t("Continue");
+        $("pendente-ir").onclick = function () { box.hidden = true; continuarCriar(j); };
+      } else if (j.pronto) {
         $("pendente-texto").textContent = t("Files extracted from {name} are kept ({n} files).", { name: j.nome, n: j.n });
         $("pendente-ir").textContent = t("Show");
         $("pendente-ir").onclick = async function () { box.hidden = true; jobPronto = j.id; var out = await lerDest(j.dest); pronto(t("{n} files extracted:", { n: out.length }), out); mostrar("inicio"); };
@@ -729,6 +770,30 @@
     };
     $("arquivos").click();
   }
+  async function continuarCriar(j) {
+    var dT = await (await navigator.storage.getDirectory()).getDirectoryHandle("trabalhos");
+    var lista = JSON.parse(await (await (await dT.getFileHandle(j.id + ".lista")).getFile()).text());
+    var itensR = null;
+    if (j.copia) {
+      try {
+        var dIn = await dT.getDirectoryHandle(j.id + ".in"); itensR = [];
+        for (var k = 0; k < lista.length; k++) { var f = await (await dIn.getFileHandle(String(k))).getFile(); if (f.size !== lista[k].tamanho) throw new Error("copy"); itensR.push({ caminho: lista[k].caminho, arq: new File([f], lista[k].nome, { type: lista[k].tipo, lastModified: lista[k].data }) }); }
+      } catch (x) { itensR = null; }
+    }
+    if (itensR) return criarRetomavel(itensR, j.nome, j.nivel, j);
+    // no copies: the same files (or folder) chosen again, matched by path and size
+    msg(t("Choose the same files or folder again to continue."));
+    escolhaCriar = function (files, pasta) {
+      var mapa = {}; [].forEach.call(files, function (f) { mapa[((pasta && f.webkitRelativePath) || f.name) + "|" + f.size] = f; });
+      var r = [], falta = 0;
+      lista.forEach(function (i) { var f = mapa[i.caminho + "|" + i.tamanho]; if (f) r.push({ caminho: i.caminho, arq: f }); else falta++; });
+      if (falta) { msg(t("{n} files are missing or changed: choose the same files again.", { n: falta })); pendenteZip(); return; }
+      msg(""); criarRetomavel(r, j.nome, j.nivel, j);
+    };
+    var pastaQ = lista.some(function (i) { return i.caminho.indexOf("/") > 0; });
+    var inp = $(pastaQ ? "pasta" : "mais"); inp.value = ""; inp.click();
+  }
+  var escolhaCriar = null;
   async function extrairRetomar(j) {
     limparLinks();
     var out = await extrair(j.sel, false, false, j);
