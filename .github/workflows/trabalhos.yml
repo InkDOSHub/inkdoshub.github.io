@@ -49,8 +49,8 @@ jobs:
             for i in $(seq 1 20); do espeak-ng -w s$i.wav "Sentence number $i. The quick brown fox jumps over the lazy dog near the river bank. This is the end of sentence number $i."; done
             ls s*.wav | sort -V | sed 's/.*/file &/' > l.txt; ffmpeg -v error -y -f concat -i l.txt -af apad=pad_dur=1 -ar 16000 -c:a aac sp.m4a
             mkdir -p mod && curl -sSfL -o mod/ggml-tiny-q5_1.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin ;;
-          zip-extrair) # Chromium 4.5 GB (past the 4 GB ZIP64 line), WebKit 600 MB; 100 MB files of random bytes
-            n=$([ "$BIG" = 1 ] && echo 45 || echo 6); mkdir -p in
+          zip-extrair) # Chromium 4.5 GB (past the 4 GB ZIP64 line), WebKit 200 MB (its CI quota of ~1 GB must hold the copy and the files); 100 MB files of random bytes
+            n=$([ "$BIG" = 1 ] && echo 45 || echo 2); mkdir -p in
             for i in $(seq 1 $n); do head -c 100M /dev/urandom > in/f$i.bin; done
             (cd in && sha256sum *.bin | sed 's#  #  #' > ../sums.txt); (cd in && zip -q -0 ../big.zip *.bin); rm -rf in; ls -la ;;
           zip-criar) # Chromium 1.2 GB, WebKit 180 MB (its CI quota of ~1 GB must hold the copies and the archive): one big .mp4 (stored) and text (deflated)
@@ -86,7 +86,8 @@ jobs:
           zip-extrair)
             timeout 2600 node $T/zip-extrair.cjs $R /tmp/m/big.zip 40 2>&1 | tee run.log || ok=0
             grep -q 'all equal: true' run.log || ok=0
-            say "$([ $ok = 1 ] && echo 'OK  ' || echo 'FAIL') zip extract $(du -m /tmp/m/big.zip | cut -f1) MB: closed at 40%, continued: $(grep -o 'files [0-9]* of [0-9]* all equal: [a-z]*' run.log)" ;;
+  grep -q 'continued alone' run.log || ok=0
+            say "$([ $ok = 1 ] && echo 'OK  ' || echo 'FAIL') zip extract $(du -m /tmp/m/big.zip | cut -f1) MB: closed at 40%, $(grep -o 'continued alone\|asked to choose again' run.log | head -1): $(grep -o 'files [0-9]* of [0-9]* all equal: [a-z]*' run.log)" ;;
           zip-criar)
             timeout 2600 node $T/zip-criar.cjs $R /tmp/m/cin 50 /tmp/m/out.zip 2>&1 | tee run.log || ok=0
   grep -q 'continued alone' run.log || ok=0
