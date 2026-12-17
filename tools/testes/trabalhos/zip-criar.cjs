@@ -19,7 +19,9 @@ const [root, dirIn, killAt, outp] = process.argv.slice(2);
     console.log('killing at:', await st(p), Math.round((Date.now() - t0) / 1000), 's'); await p.close();
     p = await ctx.newPage(); p.on('console', (m) => { if (m.type() === 'error') console.log('console:', m.text().slice(0, 200)); });
     await p.goto(U); await p.waitForSelector('#pendente:not([hidden])', { timeout: 20000 });
-    console.log('reopen:', await p.$eval('#pendente-texto', (e) => e.textContent)); await p.click('#pendente-ir');
+    console.log('reopen:', await p.$eval('#pendente-texto', (e) => e.textContent));
+    const [fc] = await Promise.all([p.waitForEvent('filechooser', { timeout: 8000 }).catch(() => null), p.click('#pendente-ir')]);
+    if (fc) { console.log('asked to choose again'); await fc.setFiles(files); } else console.log('continued alone');
   }
   await p.waitForFunction(() => /Archive ready/.test(document.getElementById('pronto').textContent) || /error|failed|missing/i.test(document.getElementById('msg').textContent), null, { timeout: 2400000 });
   console.log('end:', await p.$eval('#pronto p', (e) => e.textContent).catch(() => ''), '|', await st(p), '| s', Math.round((Date.now() - t0) / 1000));
