@@ -217,19 +217,56 @@ onmessage = async ({ data }) => {
   catch (e) { postMessage({ tipo: 'erro', texto: String((e && e.message) || e), codigo: (e && e.codigo) || '' }); }
 };
 
-async function exportar({ arquivo, ini, fim, som, altura }) {
+// VIDEO-JOURNAL (owner 17/12: "it must survive every kind of user error"): the output goes to this site's private disk
+// (OPFS) as it is made, once: hub-arquivos/<id>.mp4 is the result itself (the Video list points to it, no second copy).
+// Next to it, trabalhos/<id>.idx (22 bytes per video sample: size, offset, time, key, entry) and trabalhos/<id>.json (the
+// state at the last keyframe, ~1 kB). A tab that is closed, killed or reloaded leaves these; the editor then offers
+// Continue (same file chosen again, checked by name and size) or Discard. Without OPFS sync handles: in memory, as before.
+const REC = 22;
+async function diario(id) {
+  try {
+    if (!self.navigator.storage || !navigator.storage.getDirectory) return null;
+    const raiz = await navigator.storage.getDirectory();
+    const dT = await raiz.getDirectoryHandle('trabalhos', { create: true }), dA = await raiz.getDirectoryHandle('hub-arquivos', { create: true });
+    const abre = async (d, nome) => { const fh = await d.getFileHandle(nome, { create: true }); if (!fh.createSyncAccessHandle) throw new Error('no sync handle'); return fh.createSyncAccessHandle(); };
+    const mp = await abre(dA, id + '.mp4'), ix = await abre(dT, id + '.idx'), js = await abre(dT, id + '.json');
+    if (typeof mp.getSize() !== 'number') { for (const h of [mp, ix, js]) try { h.close(); } catch (_) {} return null; } // an old async-handle Safari
+    const enc = new TextEncoder();
+    return {
+      mp, ix, js, dT, dA,
+      lerEstado() { const n = js.getSize(); if (!n) return null; const b = new Uint8Array(n); js.read(b, { at: 0 }); try { return JSON.parse(new TextDecoder().decode(b)); } catch (_) { return null; } },
+      gravar(est) { mp.flush(); ix.flush(); const b = enc.encode(JSON.stringify(est)); js.truncate(0); js.write(b, { at: 0 }); js.flush(); }, // data first, then the state
+      fechar() { for (const h of [mp, ix, js]) try { h.close(); } catch (_) {} },
+      async apagarDiario() { this.fechar(); for (const x of ['.idx', '.json']) await dT.removeEntry(id + x).catch(() => {}); },
+    };
+  } catch (_) { return null; }
+}
+const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+async function exportar({ arquivo, ini, fim, som, altura, id, retomar }) {
   if (!has()) throw semchip('no WebCodecs in this browser');
   const t0 = performance.now(), rd = new FileReaderSync();
   const io = { pread: (fd, off, n) => new Uint8Array(rd.readAsArrayBuffer(arquivo.slice(off, off + n))) };
   const src = mp4(io, 0, arquivo.size);
   if (!src) throw semchip('not an MP4/MOV with H.264/HEVC/VP9/AV1 video');
-  // the output, in memory: one part per write + the mdat size patched at the end (pwrite of the muxer); cut back on a resume
-  const parts = [];
-  const out = {
+  const dia = id ? await diario(id) : null;
+  const est0 = retomar && dia ? dia.lerEstado() : null;
+  if (retomar && !est0) { if (dia) await dia.apagarDiario(); throw new Error('the unfinished export could not be read'); }
+  if (est0 && (est0.tamanho !== arquivo.size || est0.nome !== arquivo.name)) { dia.fechar(); throw Object.assign(new Error('this is not the same video (' + est0.nome + ')'), { codigo: 'outro' }); }
+  if (est0) ({ ini, fim, som, altura } = est0.pedido);
+  // the output: on the private disk (journal) or in memory; the mdat size is patched at the end (pwrite); cut back on a resume
+  const parts = []; let flen = 0;
+  const out = dia ? {
+    write: (fd, b) => { if (dia.mp.write(b, { at: flen }) !== b.length) return false; flen += b.length; return true; },
+    pwrite: (fd, b, off) => dia.mp.write(b, { at: off }) === b.length,
+    count: () => flen, cut: (k) => { dia.mp.truncate(k); flen = k; },
+  } : {
     write: (fd, b) => { parts.push(b.slice()); return true; },
     pwrite: (fd, b, off) => { let o = 0; for (const p of parts) { if (off >= o && off + b.length <= o + p.length) { p.set(b, off - o); return true; } o += p.length; } return false; },
     count: () => parts.length, cut: (k) => { parts.length = k; },
   };
+  if (dia && !est0) { dia.mp.truncate(0); dia.ix.truncate(0); }
   const dcfg = { codec: src.codec, hardwareAcceleration: 'prefer-hardware', optimizeForLatency: false, ...(src.description ? { description: src.description } : {}) };
   if (!(await VideoDecoder.isConfigSupported(dcfg).catch(() => ({}))).supported) dcfg.hardwareAcceleration = 'no-preference';
   if (!(await VideoDecoder.isConfigSupported(dcfg).catch(() => ({}))).supported) throw semchip(src.codec + ': this browser cannot decode it');
@@ -242,6 +279,21 @@ async function exportar({ arquivo, ini, fim, som, altura }) {
   // kept across resumes: output size, encoder setup, the sample entries, the last keyframe written (point to come back to)
   let w = 0, h = 0, sw = 0, sh = 0, ecfgC = null, ecodec = '', vt = null, n = 0, hw = '', pausas = 0;
   let ponto = { de: I, mark: mux.mark(), n: 0 }; // de = source time to start from; frames before it are already in the output
+  const rec = new Uint8Array(REC), rv = new DataView(rec.buffer);
+  const salvar = () => { if (!dia) return; dia.gravar({ v: 1, app: 'video', nome: arquivo.name, tamanho: arquivo.size, pedido: { ini, fim, som, altura }, quando: Date.now(),
+    parte: Math.max(0, Math.min(1, (ponto.de - I) / Math.max(1, F - I))), w, h, sw, sh, ecfgC, ecodec, hw, matrix: src.matrix, entries: vt ? vt.entries.map(b64) : [],
+    ponto: { de: ponto.de, n: ponto.n, pos: ponto.mark.pos, bytes: ponto.mark.parts } }); };
+  if (est0) { // back from a closed tab: the output up to the last keyframe, its sample table from the .idx
+    ({ w, h, sw, sh, ecfgC, ecodec, hw } = est0);
+    const P = est0.ponto; out.cut(P.bytes); dia.ix.truncate(P.n * REC);
+    vt = mux.track('vide', 90000, w, h); vt.matrix = est0.matrix; vt.entries = est0.entries.map(unb64);
+    const all = new Uint8Array(P.n * REC); if (P.n) dia.ix.read(all, { at: 0 }); const av = new DataView(all.buffer);
+    for (let k = 0; k < P.n; k++) { const o = k * REC; vt.size.push(av.getUint32(o)); vt.off.push(av.getFloat64(o + 4)); vt.time.push(av.getFloat64(o + 12)); vt.key.push(all[o + 20]); vt.di.push(all[o + 21]); }
+    vt.n = n = P.n;
+    mux.cut({ pos: P.pos, parts: P.bytes, n: [P.n] });
+    ponto = { de: P.de, mark: mux.mark(), n: P.n };
+    postMessage({ tipo: 'progresso', parte: est0.parte });
+  }
 
   const tentativa = async () => {
     let fail = null, encoder = null, ecfg = null, di = 0, cv = null, cx = null, lastTs = ponto.de, gopN = 0;
@@ -298,8 +350,10 @@ async function exportar({ arquivo, ini, fim, som, altura }) {
             if (!di) { vt.entries.push(e); di = vt.entries.length; }
           }
           const key = ch.type === 'key';
-          if (key) ponto = { de: I + ch.timestamp, mark: mux.mark(), n }; // coming back here rewrites this keyframe onward
-          mux.sample(vt, b, Math.round(ch.timestamp * 0.09), key, di); n++;
+          if (key) { ponto = { de: I + ch.timestamp, mark: mux.mark(), n }; salvar(); } // coming back here rewrites this keyframe onward
+          const tm = Math.round(ch.timestamp * 0.09);
+          if (dia) { rv.setUint32(0, b.length); rv.setFloat64(4, mux.mark().pos); rv.setFloat64(12, tm); rec[20] = key ? 1 : 0; rec[21] = di; dia.ix.write(rec, { at: n * REC }); }
+          mux.sample(vt, b, tm, key, di); n++;
         }
       };
       let last = 0;
@@ -328,7 +382,7 @@ async function exportar({ arquivo, ini, fim, som, altura }) {
     try { await tentativa(); break; }
     catch (e) {
       if (e && e.codigo === 'semchip' && !n) throw e; // this browser cannot: ffmpeg from the start (nothing lost)
-      mux.cut(ponto.mark); n = ponto.n; pausas++;
+      mux.cut(ponto.mark); n = ponto.n; pausas++; if (dia) dia.ix.truncate(n * REC);
       postMessage({ tipo: 'pausa', parte: Math.max(0, Math.min(1, (ponto.de - I) / Math.max(1, F - I))), motivo: String((e && e.message) || e) });
       await new Promise((r) => { seguir = r; });
     }
@@ -340,7 +394,10 @@ async function exportar({ arquivo, ini, fim, som, altura }) {
     for (let s; (s = aw.next(out));) { if (s.ts >= FA) break; if (s.data) { mux.sample(at, s.data, s.dur, true); acount++; } }
   }
   mux.finish();
+  let blob, opfs = '';
+  if (dia) { dia.mp.flush(); await dia.apagarDiario(); blob = await (await dia.dA.getFileHandle(id + '.mp4')).getFile(); opfs = 'hub-arquivos/' + id + '.mp4'; }
+  else blob = new Blob(parts, { type: 'video/mp4' });
   const secs = (performance.now() - t0) / 1000;
-  postMessage({ tipo: 'pronto', blob: new Blob(parts, { type: 'video/mp4' }), ext: '.mp4',
+  postMessage({ tipo: 'pronto', blob, opfs, ext: '.mp4',
     info: { motor: 'chip', hw, quadros: n, de: sw + 'x' + sh, para: w + 'x' + h, codec: src.codec + ' -> ' + ecodec, som: acount, pausas, s: +secs.toFixed(1), fps: +(n / Math.max(secs, 1e-3)).toFixed(1) } });
 }

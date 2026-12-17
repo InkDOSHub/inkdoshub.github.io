@@ -128,13 +128,15 @@
   /* ---------- Exportar ---------- */
   var painel = inkPainel, fecharPainel = inkFecharPainel;
 
-  $("exportar").onclick = function () {
+  $("exportar").onclick = function () { exportar(null); };
+  // retomar: id of an unfinished chip export kept on the disk (VIDEO-JOURNAL), or null for a new export
+  function exportar(retomar) {
     if (!item) return;
     video.pause();
     var t0 = Date.now(), arquivo = item.blob instanceof File ? item.blob : new File([item.blob], item.nome, { type: item.tipo || item.blob.type });
     var qual = altura + "p", audio = som === "so";
     painel(t("Exporting"), audio ? t("Preparing (sound only)…") : altura ? t("Preparing ({quality})…", { quality: qual }) : t("Preparing (original quality)…"), 0, [{ texto: t("Cancel"), acao: cancelar }]);
-    var porChip = !audio && altura > 0 && motor !== "ffmpeg", chipNota = "";
+    var porChip = !!retomar || (!audio && altura > 0 && motor !== "ffmpeg"), chipNota = "";
     function prog(parte, rotulo) {
       var s = Math.round((Date.now() - t0) / 1000);
       var pct = Math.round(parte * 100).toLocaleString(InkIdioma.atual), seg = s.toLocaleString(InkIdioma.atual);
@@ -143,24 +145,42 @@
     }
     // VIDEO-CHIP: the video chip (WebCodecs) first for a conversion; ffmpeg (CPU) when the chip cannot, or with ?motor=ffmpeg
     telaAcesa(true);
-    var job = porChip ? viaChip({ arquivo: arquivo, ini: ini, fim: fim, som: som !== "sem", altura: altura }, function (p) { prog(p, "video chip"); })
-      .catch(function (e) { if (e.cancelado) throw e; chipNota = " · chip: " + e.message; return null; }) : Promise.resolve(null);
+    var jid = jobAtual = retomar || Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    var job = porChip ? viaChip({ arquivo: arquivo, ini: ini, fim: fim, som: som !== "sem", altura: altura, id: jid, retomar: !!retomar }, function (p) { prog(p, "video chip"); })
+      .catch(function (e) { if (e.cancelado || retomar) throw e; chipNota = " · chip: " + e.message; apagarTrabalho(jid); return null; }) : Promise.resolve(null);
     job.then(function (d) {
       if (d) return d;
       return inkFfmpeg.rodar({ arquivo: arquivo, ini: ini, fim: fim, som: som !== "sem", soSom: audio, altura: audio ? 0 : altura }, function (p) { prog(p, porChip ? "ffmpeg" : ""); })
         .then(function (r) { r.info = { motor: "ffmpeg", s: Math.round((Date.now() - t0) / 100) / 10 }; return r; });
-    }).then(function (d) { ultimoInfo = d.info ? " · " + (d.info.motor === "chip" ? "video chip" : "ffmpeg") + ", " + d.info.s + " s" + (d.info.fps ? ", " + d.info.fps + " fps" : "") + (d.info.pausas ? ", " + d.info.pausas + "× resumed" : "") + chipNota : ""; telaAcesa(false); (audio ? guardarSom : guardar)(d.blob, d.ext); }, function (e) {
+    }).then(function (d) { ultimoInfo = d.info ? " · " + (d.info.motor === "chip" ? "video chip" : "ffmpeg") + ", " + d.info.s + " s" + (d.info.fps ? ", " + d.info.fps + " fps" : "") + (d.info.pausas ? ", " + d.info.pausas + "× resumed" : "") + chipNota : ""; telaAcesa(false); (audio ? guardarSom : guardar)(d.blob, d.ext, d.opfs); }, function (e) {
       telaAcesa(false);
       if (e.cancelado) return;
+      if (retomar) { painel(t("Could not continue"), e.message, null, [{ texto: t("OK"), acao: function () { fecharPainel(); pendentes(); } }]); return; }
       painel(t("Could not export"), e.codigo === "vazio" ? t("ffmpeg did not produce the video.") : e.codigo === "semaudio" ? t("This video has no sound, or its sound could not be read.") : e.message || t("ffmpeg error"), null, [{ texto: t("OK"), acao: fecharPainel }]);
     });
-  };
-  function cancelar() { telaAcesa(false); if (chipW) { chipW.terminate(); chipW = null; if (chipErro) chipErro(Object.assign(new Error("cancelled"), { cancelado: true })); } inkFfmpeg.cancelar(); fecharPainel(); }
+  }
+  // Cancel of a chip export: stops it, the part done stays on the disk unless the person discards it (a tap by mistake loses nothing)
+  var jobAtual = null;
+  function cancelar() {
+    var jid = jobAtual, tinha = !!chipW; jobAtual = null;
+    parar();
+    if (!tinha || !jid) return;
+    trabalhos().then(function (l) {
+      var j = l.filter(function (x) { return x.id === jid; })[0];
+      if (!j) return;
+      painel(t("Export stopped"), t("The part already done ({percent}%) is kept.", { percent: Math.round(j.parte * 100).toLocaleString(InkIdioma.atual) }), j.parte, [
+        { texto: t("Discard"), acao: function () { apagarTrabalho(jid).then(fecharPainel); } },
+        { texto: t("Keep for later"), acao: fecharPainel },
+        { texto: t("Continue"), principal: true, acao: function () { exportar(jid); } },
+      ]);
+    });
+  }
+  function parar() { telaAcesa(false); if (chipW) { chipW.terminate(); chipW = null; if (chipErro) chipErro(Object.assign(new Error("cancelled"), { cancelado: true })); } inkFfmpeg.cancelar(); fecharPainel(); }
   // VIDEO-CHIP: one export in chip-worker.js (WebCodecs); rejects with codigo "semchip" when this browser cannot
   var chipW = null, chipErro = null, ultimoInfo = "", motor = new URLSearchParams(location.search).get("motor");
   function viaChip(pedido, prog) {
     return new Promise(function (ok, erro) {
-      var w = chipW = new Worker("chip-worker.js?v=2"); chipErro = erro;
+      var w = chipW = new Worker("chip-worker.js?v=3"); chipErro = erro;
       var fim = function () { document.removeEventListener("visibilitychange", vis); w.terminate(); if (chipW === w) chipW = null; chipErro = null; };
       var pausas = 0, ultimaParte = -1;
       var seguir = function () { if (chipW !== w) return; telaAcesa(true); prog(ultimaParte < 0 ? 0 : ultimaParte); w.postMessage({ tipo: "seguir" }); };
@@ -201,9 +221,10 @@
   }
   document.addEventListener("visibilitychange", function () { if (querTrava && document.visibilityState === "visible") telaAcesa(true); });
 
-  function guardar(blob, ext) {
+  function guardar(blob, ext, opfs) {
     var base = item.nome.replace(/\.[^.]+$/, "");
     var arq = new File([blob], t("{name} (edited)", { name: base }) + ext, { type: blob.type });
+    if (opfs) arq.inkOpfs = opfs; // already on the private disk: the Video list points to it (no second copy)
     bib.adicionar([arq], true).then(function (novos) {
       var novo = novos[0];
       try { localStorage.setItem("inkdoshub-video-atual", String(novo.id)); } catch (_) {}
@@ -229,26 +250,85 @@
   $("nome").textContent = t("Edit");
   var q = new URLSearchParams(location.search), id = +q.get("id");
   // a big video is not copied into the Hub, so it cannot travel by ?id=: the person picks it here (read in place)
-  function escolher() {
+  function escolher(depois) {
     var inp = document.createElement("input");
     inp.type = "file"; inp.accept = "video/*,.mp4,.mov,.m4v,.webm,.mkv";
     inp.onchange = function () {
       var f = inp.files[0];
       if (!f) return;
       fecharPainel();
+      if (depois) { depois(f); return; }
       carregar({ nome: f.name, tipo: f.type, tamanho: f.size, blob: f, sessao: true });
     };
     inp.click();
   }
-  bib.listar().then(function (lst) {
+  // VIDEO-JOURNAL: an export left unfinished (tab closed, app left, Safari killed the tab) is offered first
+  function trabalhos() {
+    if (!navigator.storage || !navigator.storage.getDirectory) return Promise.resolve([]);
+    return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle("trabalhos"); }).then(function (d) {
+      var l = [], it = d.values();
+      function prox() {
+        return it.next().then(function (x) {
+          if (x.done) return l;
+          if (!/\.json$/.test(x.value.name)) return prox();
+          return x.value.getFile().then(function (f) { return f.text(); }).then(function (tx) {
+            try { var j = JSON.parse(tx); if (j.app === "video") { j.id = x.value.name.replace(/\.json$/, ""); l.push(j); } } catch (_) {}
+            return prox();
+          });
+        });
+      }
+      return prox();
+    }).catch(function () { return []; });
+  }
+  function apagarTrabalho(jid) {
+    if (!navigator.storage || !navigator.storage.getDirectory) return Promise.resolve();
+    return navigator.storage.getDirectory().then(function (r) {
+      return Promise.all([
+        r.getDirectoryHandle("trabalhos").then(function (d) { return Promise.all([".json", ".idx"].map(function (x) { return d.removeEntry(jid + x).catch(function () {}); })); }).catch(function () {}),
+        r.getDirectoryHandle("hub-arquivos").then(function (d) { return d.removeEntry(jid + ".mp4").catch(function () {}); }).catch(function () {}),
+      ]);
+    });
+  }
+  function pendentes() {
+    return trabalhos().then(function (l) {
+      if (!l.length) return false;
+      var j = l.sort(function (a, b) { return b.quando - a.quando; })[0];
+      var pct = Math.round(j.parte * 100).toLocaleString(InkIdioma.atual), qual = j.pedido.altura + "p";
+      painel(t("Unfinished export"), t("{name} to {quality} stopped at {percent}% ({when}). The part already done is kept.", { name: j.nome, quality: qual, percent: pct, when: new Date(j.quando).toLocaleString(InkIdioma.atual) }), j.parte, [
+        { texto: t("Discard"), acao: function () { apagarTrabalho(j.id).then(function () { fecharPainel(); inicio(); }); } },
+        { texto: t("Continue"), principal: true, acao: function () { continuar(j); } },
+      ]);
+      return true;
+    });
+  }
+  function continuar(j) {
+    var segue = function (it) {
+      if (it.tamanho !== j.tamanho || it.nome !== j.nome) {
+        painel(t("Not the same video"), t("Choose {name} ({size}) to continue.", { name: j.nome, size: inkTamanho(j.tamanho) }), null, [
+          { texto: t("Back"), acao: function () { pendentes(); } }, { texto: t("Choose video"), principal: true, acao: function () { continuar(j); } }]);
+        return;
+      }
+      carregar(it, function () { ini = j.pedido.ini; fim = j.pedido.fim; altura = j.pedido.altura; som = j.pedido.som ? "com" : "sem"; desenhar(); exportar(j.id); });
+    };
+    bib.listar().then(function (lst) {
+      var noHub = lst.filter(function (v) { return !v.sessao && v.nome === j.nome && v.tamanho === j.tamanho; })[0];
+      if (noHub) { segue(noHub); return; }
+      painel(t("Unfinished export"), t("Choose {name} ({size}) again to continue (Safari does not keep access to a file from Files after the tab closes).", { name: j.nome, size: inkTamanho(j.tamanho) }), null, [
+        { texto: t("Back"), acao: function () { pendentes(); } },
+        { texto: t("Choose video"), principal: true, acao: function () { escolher(function (f) { segue({ nome: f.name, tipo: f.type, tamanho: f.size, blob: f, sessao: true }); }); } },
+      ]);
+    });
+  }
+  pendentes().then(function (tem) { if (!tem) inicio(); });
+  function inicio() { bib.listar().then(function (lst) {
     var achado = q.has("id") && lst.filter(function (v) { return v.id === id; })[0];
     if (achado) { carregar(achado); return; }
     painel(t("Choose the video"), q.get("escolher") === "novo" ? t("Choose the video to edit (from Files is faster than Photos).") : q.has("escolher") ? t("Big videos are not copied into the Hub. Choose it again (from Files is faster than Photos).") : t("Open a video in Video and tap Edit."), null, [
       { texto: t("Go to Video"), acao: function () { location.href = "../"; } },
-      { texto: t("Choose video"), principal: true, acao: escolher },
+      { texto: t("Choose video"), principal: true, acao: function () { escolher(); } },
     ]);
-  });
-  function carregar(achado) {
+  }); }
+  function carregar(achado, pronto) {
     item = achado;
     $("nome").textContent = item.nome;
     document.title = t("{name} · Edit video", { name: item.nome });
@@ -260,6 +340,7 @@
       $("exportar").disabled = !dur;
       desenhar();
       miniaturas();
+      if (pronto) pronto();
     }, { once: true });
     video.addEventListener("error", function () {
       painel(t("Could not open the video"), t("The browser cannot play this format."), null, [{ texto: t("Back"), acao: function () { location.href = "../"; } }]);
