@@ -7,6 +7,9 @@
    - { op: "list", arq, senha }                      -> { fim, lista, cripto, erro }
    - { op: "extract", arq, senha, sel, dest, mem }   -> files in zip/<dest>/ (mem: in arquivos), { fim, lista, erro }
    - { op: "create", itens, formato, nivel, senha, nome, mem } -> zip/<nome> (mem: in arquivo), { fim, nome, tam, erro } */
+// a file still held by a closed tab's worker (Chromium frees it some time later): wait for it, up to 60 s (CI: Continue of a 4.5 GB extraction)
+async function syncHandle(fh) { for (let i = 0; ; i++) { try { return await fh.createSyncAccessHandle(); } catch (e) { if (i >= 59 || !/NoModificationAllowed|InvalidState/.test(e && e.name || '')) throw e; await new Promise((r) => setTimeout(r, 1000)); } } }
+
 importScripts("7z/7zz.umd.js");
 var linhas = [];
 function estado(t, p) { postMessage({ estado: t, p: p }); }
@@ -87,7 +90,7 @@ var ops = {
       if (d.mem) { total += arquivos[k].tam; continue; }
       var c = arquivos[k].caminho, j = c.lastIndexOf("/");
       var dir = await pasta(j < 0 ? "" : c.slice(0, j)), fh = await dir.getFileHandle(c.slice(j + 1), { create: true });
-      var h = await fh.createSyncAccessHandle(); h.truncate(0);
+      var h = await syncHandle(fh); h.truncate(0);
       alvos["/out/" + c] = h; total += arquivos[k].tam;
       if (k % 50 === 0) estado("Preparing " + (k + 1) + " of " + arquivos.length + " files", 0);
     }
@@ -125,7 +128,7 @@ var ops = {
     var topo = FS.readdir("/in").filter(function (n) { return n !== "." && n !== ".."; });
     var pasta = d.mem ? null : await raiz(), alvos = {}, tar = /^tar\./.test(d.formato), tipo = tar ? d.formato.slice(4) : d.formato;
     var tmp = d.nome.replace(/\.(gz|bz2|xz)$/i, ""), passos = tar ? 2 : 1;
-    async function alvo(nome) { if (d.mem) return; var h = await (await pasta.getFileHandle(nome, { create: true })).createSyncAccessHandle(); h.truncate(0); alvos["/out/" + nome] = h; }
+    async function alvo(nome) { if (d.mem) return; var h = await syncHandle(await pasta.getFileHandle(nome, { create: true })); h.truncate(0); alvos["/out/" + nome] = h; }
     function progresso(n) {
       feito += n; var t = Date.now();
       if (t - ultimo > 300) { ultimo = t; estado("Compressing: " + megas(feito) + " of about " + megas(total * passos), Math.min(1, feito / (total * passos || 1))); }

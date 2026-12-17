@@ -61,7 +61,7 @@
   function rodar(dados, vez) {
     vez = vez || 1;
     return new Promise(function (ok) {
-      var w = new Worker("worker.js?v=2"), falou = false;
+      var w = new Worker("worker.js?v=3"), falou = false;
       w.onmessage = function (e) {
         falou = true;
         if (e.data.estado) { if (aoProgresso) aoProgresso(e.data.p); return trabalhando(e.data.estado, e.data.p); }
@@ -641,7 +641,7 @@
      zip here; resumable entry by entry, a stored file every 64 MB). 7z, tar.* and password zips stay on 7-Zip. */
   function escritor(dados) {
     return new Promise(function (ok) {
-      var w = new Worker("zip-escritor.js?v=1");
+      var w = new Worker("zip-escritor.js?v=2");
       w.onmessage = function (e) {
         if (e.data.copia) return trabalhando(t("Keeping a safe copy, so the work can continue if the tab closes · {percent}%", { percent: Math.round(e.data.p * 100) }), e.data.p);
         if (e.data.estado) return trabalhando(e.data.estado, e.data.p);

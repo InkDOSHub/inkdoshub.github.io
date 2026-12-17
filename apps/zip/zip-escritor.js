@@ -18,7 +18,9 @@ const enc = new TextEncoder();
 const M32 = 0xffffffff;
 
 async function dir(nome) { return (await navigator.storage.getDirectory()).getDirectoryHandle(nome, { create: true }); }
-async function abre(d, nome) { return (await d.getFileHandle(nome, { create: true })).createSyncAccessHandle(); }
+// a file still held by a closed tab's worker (Chromium frees it some time later): wait for it, up to 60 s (CI: Continue of a 4.5 GB extraction)
+async function syncHandle(fh) { for (let i = 0; ; i++) { try { return await fh.createSyncAccessHandle(); } catch (e) { if (i >= 59 || !/NoModificationAllowed|InvalidState/.test(e && e.name || '')) throw e; await new Promise((r) => setTimeout(r, 1000)); } } }
+async function abre(d, nome) { return syncHandle(await d.getFileHandle(nome, { create: true })); }
 function estado(t, p) { postMessage({ estado: t, p }); }
 function megas(n) { return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(n < 104857600 ? 1 : 0) + ' MB'; }
 

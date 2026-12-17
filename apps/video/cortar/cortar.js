@@ -236,7 +236,7 @@
   var chipW = null, chipErro = null, ultimoInfo = "", motor = new URLSearchParams(location.search).get("motor");
   function viaChip(pedido, prog) {
     return new Promise(function (ok, erro) {
-      var w = chipW = new Worker("chip-worker.js?v=4"); chipErro = erro;
+      var w = chipW = new Worker("chip-worker.js?v=5"); chipErro = erro;
       var fim = function () { document.removeEventListener("visibilitychange", vis); w.terminate(); if (chipW === w) chipW = null; chipErro = null; };
       var pausas = 0, ultimaParte = -1;
       var seguir = function () { if (chipW !== w) return; telaAcesa(true); prog(ultimaParte < 0 ? 0 : ultimaParte); w.postMessage({ tipo: "seguir" }); };

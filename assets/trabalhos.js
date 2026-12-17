@@ -20,7 +20,7 @@
   var BASE = new URL(".", document.currentScript.src).href;
   function worker() {
     if (W) return W;
-    W = new Worker(BASE + "disco-worker.js?v=1");
+    W = new Worker(BASE + "disco-worker.js?v=2");
     W.onmessage = function (e) { var d = e.data, p = espera[d.n]; if (!p) return; if ("parte" in d && !("ok" in d)) { if (p.prog) p.prog(d.parte); return; } delete espera[d.n]; d.erro ? p.erro(new Error(d.erro)) : p.ok(d); };
     W.onerror = function (e) { var l = espera; espera = {}; W = null; Object.keys(l).forEach(function (k) { l[k].erro(new Error((e && e.message) || "disk worker stopped")); }); };
     return W;

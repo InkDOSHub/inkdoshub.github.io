@@ -6,7 +6,9 @@
    MIT, part of InkDOS Hub. */
 'use strict';
 const pasta = async (dir) => (await navigator.storage.getDirectory()).getDirectoryHandle(dir, { create: true });
-const abre = async (dir, nome) => { const h = await (await pasta(dir)).getFileHandle(nome, { create: true }); return h.createSyncAccessHandle(); };
+// a file still held by a closed tab's worker (Chromium frees it some time later): wait for it, up to 60 s (CI: Continue of a 4.5 GB extraction)
+async function syncHandle(fh) { for (let i = 0; ; i++) { try { return await fh.createSyncAccessHandle(); } catch (e) { if (i >= 59 || !/NoModificationAllowed|InvalidState/.test(e && e.name || '')) throw e; await new Promise((r) => setTimeout(r, 1000)); } } }
+const abre = async (dir, nome) => syncHandle(await (await pasta(dir)).getFileHandle(nome, { create: true }));
 onmessage = async ({ data: q }) => {
   let h = null;
   try {

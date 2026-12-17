@@ -7,6 +7,9 @@
    Request: {arquivo: File, ini, fim (s), som (bool), altura (shorter side; never upscales)}.
    Answers: {tipo: "progresso", parte} ... {tipo: "pronto", blob, ext, info} or {tipo: "erro", texto, codigo}: codigo
    "semchip" = WebCodecs cannot do this here (the page then uses ffmpeg). MIT, part of InkDOS Hub. */
+// a file still held by a closed tab's worker (Chromium frees it some time later): wait for it, up to 60 s (CI: Continue of a 4.5 GB extraction)
+async function syncHandle(fh) { for (let i = 0; ; i++) { try { return await fh.createSyncAccessHandle(); } catch (e) { if (i >= 59 || !/NoModificationAllowed|InvalidState/.test(e && e.name || '')) throw e; await new Promise((r) => setTimeout(r, 1000)); } } }
+
 'use strict';
 const hex2 = (n) => n.toString(16).padStart(2, '0');
 const dec2 = (n) => String(n).padStart(2, '0');
@@ -228,7 +231,7 @@ async function diario(id) {
     if (!self.navigator.storage || !navigator.storage.getDirectory) return null;
     const raiz = await navigator.storage.getDirectory();
     const dT = await raiz.getDirectoryHandle('trabalhos', { create: true }), dA = await raiz.getDirectoryHandle('hub-arquivos', { create: true });
-    const abre = async (d, nome) => { const fh = await d.getFileHandle(nome, { create: true }); if (!fh.createSyncAccessHandle) throw new Error('no sync handle'); return fh.createSyncAccessHandle(); };
+    const abre = async (d, nome) => { const fh = await d.getFileHandle(nome, { create: true }); if (!fh.createSyncAccessHandle) throw new Error('no sync handle'); return syncHandle(fh); };
     const mp = await abre(dA, id + '.mp4'), ix = await abre(dT, id + '.idx'), js = await abre(dT, id + '.json');
     if (typeof mp.getSize() !== 'number') { for (const h of [mp, ix, js]) try { h.close(); } catch (_) {} return null; } // an old async-handle Safari
     const enc = new TextEncoder();
