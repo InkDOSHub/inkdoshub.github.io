@@ -331,15 +331,9 @@
   }
   var escolhaPadrao = $("tr-arquivo").onchange;
   function restaurarEscolha() { $("tr-arquivo").onchange = escolhaPadrao; }
-  // keep the screen on while transcribing (as recording does)
-  var trava = null, querTrava = false;
-  function telaAcesa(sim) {
-    querTrava = sim;
-    if (!sim) { if (trava) trava.release().catch(function () {}); trava = null; return; }
-    if (trava || !navigator.wakeLock || document.visibilityState !== "visible") return;
-    navigator.wakeLock.request("screen").then(function (l) { if (!querTrava) { l.release().catch(function () {}); return; } trava = l; l.onrelease = function () { if (trava === l) trava = null; }; }).catch(function () {});
-  }
-  document.addEventListener("visibilitychange", function () { if (querTrava && document.visibilityState === "visible") telaAcesa(true); });
+  // screen kept on and (on computers) a question before the tab closes, while a job runs: assets/trabalhos.js
+  var querTrava = false;
+  function telaAcesa(sim) { sim = !!sim; if (sim === querTrava || !window.InkTrabalhos) return; querTrava = sim; InkTrabalhos.emAndamento(sim); }
   if (!new URLSearchParams(location.search).get("transcrever")) pendente();
   // "Transcribe" in Music opens this page with ?transcrever=<id of the track in the Music list>
   (function () {

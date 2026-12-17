@@ -82,17 +82,20 @@
 
   // ---------- connection ----------
   var bytes = 0;                  // counter for live speed (send + receive)
+  var emJob = false;
+  function ligado(sim) { if (sim === emJob || !window.InkTrabalhos) return; emJob = sim; InkTrabalhos.emAndamento(sim); }
   function ligar(c) {
     conn = c;
     var aberto = function () {
       $("espera").hidden = true; $("sala").hidden = false;
+      ligado(true); // screen kept on while connected: a locked screen drops the link mid-file
       estado(t("Connected. The files go directly between the two devices."));
       var dc = conn.dataChannel; dc.binaryType = "arraybuffer"; dc.bufferedAmountLowThreshold = 1048576;
       if (destino) for (var i = 1; i <= VIAS; i++) via(peer.connect(destino, { reliable: true, serialization: "raw", metadata: { via: i } }));
     };
     if (conn.open) aberto(); else conn.on("open", aberto);
     conn.on("data", receber);
-    conn.on("close", function () { estado(t("The other device disconnected. Reload the page to connect again."), true); $("sala").hidden = true; });
+    conn.on("close", function () { ligado(false); estado(t("The other device disconnected. Reload the page to connect again."), true); $("sala").hidden = true; });
     conn.on("error", function (e) { estado(t("Error: {msg}", { msg: e.message || e }), true); });
   }
 

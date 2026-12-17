@@ -318,6 +318,7 @@
       $('st').textContent = 'Working' + step + '…' + (pg && pg[1] ? ' ' + Math.round(100 * pg[0] / pg[1]) + '%' : '') + (pg && pg[2] >= 1048576 ? ' · ' + mb(pg[2]) + ' written' : '') + ' · ' + sec + ' s';
     };
     const tick = setInterval(show, 1000);
+    if (window.InkTrabalhos) InkTrabalhos.emAndamento(true); // screen on; on computers, a question before the tab closes
     try {
       const input = {}; for (const f of files) input[f.name] = f;
       if (op === 'ocr') { for (const f of files) made += await ocr(f, (s) => { step = s; show(); }); }
@@ -340,7 +341,7 @@
       $('st').classList.add(bad ? 'bad' : 'ok');
     } catch (e) {
       $('st').textContent = String(e && e.message || e); $('st').classList.add('bad');
-    } finally { clearInterval(tick); $('go').disabled = !files.length && op !== 'cmd'; setTimeout(() => { $('bar').hidden = true; }, 600); }
+    } finally { clearInterval(tick); if (window.InkTrabalhos) InkTrabalhos.emAndamento(false); $('go').disabled = !files.length && op !== 'cmd'; setTimeout(() => { $('bar').hidden = true; }, 600); }
   }
 
   // ---------- events ----------

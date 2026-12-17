@@ -124,12 +124,15 @@ $("arquivo-som").onchange = async (e) => {
   painel(t("Extract sound"), t("Preparing (sound only)…"), 0, [{ texto: t("Cancel"), acao: cancelar }]);
   const dur = await duracaoDe(arquivo), t0 = Date.now();
   // one ffmpeg worker for the page, reused (ffmpeg-tarefa.js); huge end when the duration is unknown (stops at the end)
+  const job = (sim) => { if (window.InkTrabalhos) InkTrabalhos.emAndamento(sim); }; // screen on; question before closing (computers)
+  job(true);
   inkFfmpeg.rodar({ arquivo, ini: 0, fim: dur || 360000, som: true, soSom: true, altura: 0 }, (parte) => {
     painel(t("Extract sound"), t("Extracting the sound · {percent}% · {seconds} s", {
       percent: Math.round(parte * 100).toLocaleString(InkIdioma.atual),
       seconds: Math.round((Date.now() - t0) / 1000).toLocaleString(InkIdioma.atual),
     }), dur ? parte : null, [{ texto: t("Cancel"), acao: cancelar }]);
   }).then((d) => {
+    job(false);
     const arq = new File([d.blob], arquivo.name.replace(/\.[^.]+$/, "") + d.ext, { type: d.blob.type });
     InkBiblioteca("inkdoshub-musica").adicionar([arq], true).then((novos) => {
       try { localStorage.setItem("inkdoshub-musica-atual", String(novos[0].id)); } catch (_) {}
@@ -139,6 +142,7 @@ $("arquivo-som").onchange = async (e) => {
       ]);
     });
   }, (e) => {
+    job(false);
     if (e.cancelado) return;
     painel(t("Could not extract the sound"), e.codigo === "semaudio" ? t("This video has no sound, or its sound could not be read.") : e.message || t("ffmpeg error"), null, [{ texto: t("OK"), acao: fecharPainel }]);
   });
