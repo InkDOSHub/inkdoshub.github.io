@@ -146,8 +146,9 @@
     // VIDEO-CHIP: the video chip (WebCodecs) first for a conversion; ffmpeg (CPU) when the chip cannot, or with ?motor=ffmpeg
     telaAcesa(true);
     var jid = jobAtual = retomar || Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    // VIDEO-COPY: a long export of a file that is not kept in the Hub gets a copy on the private disk, so Continue needs no new pick
-    var copiar = !retomar && (item.sessao || !item.id) && fim - ini > 60;
+    // VIDEO-COPY: an export of a file that is not kept in the Hub gets a copy on the private disk (when there is room),
+    // so Continue needs no new pick, also for a short clip (owner 17/12: choosing again costs more than one copy)
+    var copiar = !retomar && (item.sessao || !item.id);
     var job = porChip ? viaChip({ arquivo: arquivo, ini: ini, fim: fim, som: som !== "sem", altura: altura, id: jid, retomar: !!retomar, copiar: copiar }, function (p, copia) {
       if (copia) painel(t("Exporting"), t("Keeping a safe copy, so the work can continue if the tab closes · {percent}%", { percent: Math.round(p * 100).toLocaleString(InkIdioma.atual) }), p, [{ texto: t("Cancel"), acao: cancelar }]);
       else prog(p, "video chip"); })
