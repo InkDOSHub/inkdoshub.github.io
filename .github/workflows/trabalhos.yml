@@ -86,11 +86,11 @@ jobs:
           zip-extrair)
             timeout 2600 node $T/zip-extrair.cjs $R /tmp/m/big.zip 40 2>&1 | tee run.log || ok=0
             grep -q 'all equal: true' run.log || ok=0
-  grep -q 'continued alone' run.log || ok=0
+            grep -q 'continued alone' run.log || ok=0
             say "$([ $ok = 1 ] && echo 'OK  ' || echo 'FAIL') zip extract $(du -m /tmp/m/big.zip | cut -f1) MB: closed at 40%, $(grep -o 'continued alone\|asked to choose again' run.log | head -1): $(grep -o 'files [0-9]* of [0-9]* all equal: [a-z]*' run.log)" ;;
           zip-criar)
             timeout 2600 node $T/zip-criar.cjs $R /tmp/m/cin 50 /tmp/m/out.zip 2>&1 | tee run.log || ok=0
-  grep -q 'continued alone' run.log || ok=0
+            grep -q 'continued alone' run.log || ok=0
             mkdir -p /tmp/m/x && unzip -q -o /tmp/m/out.zip -d /tmp/m/x || ok=0
             (cd /tmp/m/cin && sha256sum * | sort) > /tmp/m/a.sum; (cd /tmp/m/x && sha256sum * | sort) > /tmp/m/b.sum; cmp -s /tmp/m/a.sum /tmp/m/b.sum || ok=0
             say "$([ $ok = 1 ] && echo 'OK  ' || echo 'FAIL') zip create $(du -sm /tmp/m/cin | cut -f1) MB: closed at 50%, $(grep -o 'continued alone\|asked to choose again' run.log | head -1); unzip $(cmp -s /tmp/m/a.sum /tmp/m/b.sum && echo 'gives every file back (SHA-256 equal)' || echo FAILED)" ;;
