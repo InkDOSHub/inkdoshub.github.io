@@ -237,14 +237,30 @@ async function diario(id) {
       lerEstado() { const n = js.getSize(); if (!n) return null; const b = new Uint8Array(n); js.read(b, { at: 0 }); try { return JSON.parse(new TextDecoder().decode(b)); } catch (_) { return null; } },
       gravar(est) { mp.flush(); ix.flush(); const b = enc.encode(JSON.stringify(est)); js.truncate(0); js.write(b, { at: 0 }); js.flush(); }, // data first, then the state
       fechar() { for (const h of [mp, ix, js]) try { h.close(); } catch (_) {} },
-      async apagarDiario() { this.fechar(); for (const x of ['.idx', '.json']) await dT.removeEntry(id + x).catch(() => {}); },
+      async apagarDiario() { this.fechar(); for (const x of ['.idx', '.json', '.src']) await dT.removeEntry(id + x).catch(() => {}); },
+      /** VIDEO-COPY (owner 17/12: choosing the video again after a closed tab costs more than one copy): the source is copied
+          once to trabalhos/<id>.src, the export reads the copy, and Continue opens it alone; deleted at the end or on Discard. */
+      async copiar(arquivo) {
+        const h = await abre(dT, id + '.src'); const rd = new FileReaderSync(), P = 8 << 20; let last = 0;
+        try {
+          h.truncate(0);
+          for (let o = 0; o < arquivo.size; o += P) {
+            const b = new Uint8Array(rd.readAsArrayBuffer(arquivo.slice(o, o + P)));
+            if (h.write(b, { at: o }) !== b.length) throw new Error('write failed (disk full?)');
+            const now = performance.now(); if (now - last > 300) { last = now; postMessage({ tipo: 'copia', parte: (o + b.length) / arquivo.size }); }
+          }
+          h.flush();
+        } finally { h.close(); }
+        const f = await (await dT.getFileHandle(id + '.src')).getFile();
+        return new File([f], arquivo.name, { type: arquivo.type, lastModified: arquivo.lastModified });
+      },
     };
   } catch (_) { return null; }
 }
 const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
-async function exportar({ arquivo, ini, fim, som, altura, id, retomar }) {
+async function exportar({ arquivo, ini, fim, som, altura, id, retomar, copiar }) {
   if (!has()) throw semchip('no WebCodecs in this browser');
   const t0 = performance.now(), rd = new FileReaderSync();
   const io = { pread: (fd, off, n) => new Uint8Array(rd.readAsArrayBuffer(arquivo.slice(off, off + n))) };
@@ -267,6 +283,13 @@ async function exportar({ arquivo, ini, fim, som, altura, id, retomar }) {
     count: () => parts.length, cut: (k) => { parts.length = k; },
   };
   if (dia && !est0) { dia.mp.truncate(0); dia.ix.truncate(0); }
+  let copia = !!(est0 && est0.copia);
+  if (dia && !est0 && copiar) { // a copy only when there is room for it (and some to spare); else Continue asks for the file
+    const e = await navigator.storage.estimate().catch(() => null);
+    if (e && e.quota - e.usage > arquivo.size * 1.2 + (200 << 20)) {
+      try { arquivo = await dia.copiar(arquivo); copia = true; } catch (x) { await dia.dT.removeEntry(id + '.src').catch(() => {}); postMessage({ tipo: 'copia', parte: 1, erro: String(x.message || x) }); }
+    }
+  }
   const dcfg = { codec: src.codec, hardwareAcceleration: 'prefer-hardware', optimizeForLatency: false, ...(src.description ? { description: src.description } : {}) };
   if (!(await VideoDecoder.isConfigSupported(dcfg).catch(() => ({}))).supported) dcfg.hardwareAcceleration = 'no-preference';
   if (!(await VideoDecoder.isConfigSupported(dcfg).catch(() => ({}))).supported) throw semchip(src.codec + ': this browser cannot decode it');
@@ -280,7 +303,7 @@ async function exportar({ arquivo, ini, fim, som, altura, id, retomar }) {
   let w = 0, h = 0, sw = 0, sh = 0, ecfgC = null, ecodec = '', vt = null, n = 0, hw = '', pausas = 0;
   let ponto = { de: I, mark: mux.mark(), n: 0 }; // de = source time to start from; frames before it are already in the output
   const rec = new Uint8Array(REC), rv = new DataView(rec.buffer);
-  const salvar = () => { if (!dia) return; dia.gravar({ v: 1, app: 'video', nome: arquivo.name, tamanho: arquivo.size, pedido: { ini, fim, som, altura }, quando: Date.now(),
+  const salvar = () => { if (!dia) return; dia.gravar({ v: 1, app: 'video', nome: arquivo.name, tamanho: arquivo.size, tipo: arquivo.type, copia, pedido: { ini, fim, som, altura }, quando: Date.now(),
     parte: Math.max(0, Math.min(1, (ponto.de - I) / Math.max(1, F - I))), w, h, sw, sh, ecfgC, ecodec, hw, matrix: src.matrix, entries: vt ? vt.entries.map(b64) : [],
     ponto: { de: ponto.de, n: ponto.n, pos: ponto.mark.pos, bytes: ponto.mark.parts } }); };
   if (est0) { // back from a closed tab: the output up to the last keyframe, its sample table from the .idx

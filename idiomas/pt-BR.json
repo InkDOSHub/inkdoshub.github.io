@@ -96,6 +96,7 @@
 "Connecting…": "Conectando…",
 "Connection lost. Waiting…": "Conexão perdida. Aguardando…",
 "Continue": "Continuar",
+"Keeping a safe copy, so the work can continue if the tab closes \u00b7 {percent}%": "Guardando uma cópia de segurança, para o trabalho continuar se a aba fechar · {percent}%",
 "Unfinished export": "Exportação não terminada",
 "{name} to {quality} stopped at {percent}% ({when}). The part already done is kept.": "{name} para {quality} parou em {percent}% ({when}). O que já foi feito está guardado.",
 "Choose {name} ({size}) again to continue (Safari does not keep access to a file from Files after the tab closes).": "Escolha {name} ({size}) de novo para continuar (o Safari não guarda o acesso a um arquivo do Arquivos depois que a aba fecha).",

@@ -146,7 +146,11 @@
     // VIDEO-CHIP: the video chip (WebCodecs) first for a conversion; ffmpeg (CPU) when the chip cannot, or with ?motor=ffmpeg
     telaAcesa(true);
     var jid = jobAtual = retomar || Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    var job = porChip ? viaChip({ arquivo: arquivo, ini: ini, fim: fim, som: som !== "sem", altura: altura, id: jid, retomar: !!retomar }, function (p) { prog(p, "video chip"); })
+    // VIDEO-COPY: a long export of a file that is not kept in the Hub gets a copy on the private disk, so Continue needs no new pick
+    var copiar = !retomar && (item.sessao || !item.id) && fim - ini > 60;
+    var job = porChip ? viaChip({ arquivo: arquivo, ini: ini, fim: fim, som: som !== "sem", altura: altura, id: jid, retomar: !!retomar, copiar: copiar }, function (p, copia) {
+      if (copia) painel(t("Exporting"), t("Keeping a safe copy, so the work can continue if the tab closes · {percent}%", { percent: Math.round(p * 100).toLocaleString(InkIdioma.atual) }), p, [{ texto: t("Cancel"), acao: cancelar }]);
+      else prog(p, "video chip"); })
       .catch(function (e) { if (e.cancelado || retomar) throw e; chipNota = " · chip: " + e.message; apagarTrabalho(jid); return null; }) : Promise.resolve(null);
     job.then(function (d) {
       if (d) return d;
@@ -180,7 +184,7 @@
   var chipW = null, chipErro = null, ultimoInfo = "", motor = new URLSearchParams(location.search).get("motor");
   function viaChip(pedido, prog) {
     return new Promise(function (ok, erro) {
-      var w = chipW = new Worker("chip-worker.js?v=3"); chipErro = erro;
+      var w = chipW = new Worker("chip-worker.js?v=4"); chipErro = erro;
       var fim = function () { document.removeEventListener("visibilitychange", vis); w.terminate(); if (chipW === w) chipW = null; chipErro = null; };
       var pausas = 0, ultimaParte = -1;
       var seguir = function () { if (chipW !== w) return; telaAcesa(true); prog(ultimaParte < 0 ? 0 : ultimaParte); w.postMessage({ tipo: "seguir" }); };
@@ -192,6 +196,7 @@
       w.onmessage = function (e) {
         var d = e.data;
         if (d.tipo === "progresso") { prog(d.parte); return; }
+        if (d.tipo === "copia") { prog(d.parte, true); return; }
         if (d.tipo === "pausa") { // VIDEO-RESUME: the chip stopped (screen locked...); the part already done is kept
           pausas = d.parte > ultimaParte ? 1 : pausas + 1; ultimaParte = d.parte;
           var pct = Math.round(d.parte * 100).toLocaleString(InkIdioma.atual);
@@ -284,13 +289,22 @@
     if (!navigator.storage || !navigator.storage.getDirectory) return Promise.resolve();
     return navigator.storage.getDirectory().then(function (r) {
       return Promise.all([
-        r.getDirectoryHandle("trabalhos").then(function (d) { return Promise.all([".json", ".idx"].map(function (x) { return d.removeEntry(jid + x).catch(function () {}); })); }).catch(function () {}),
+        r.getDirectoryHandle("trabalhos").then(function (d) { return Promise.all([".json", ".idx", ".src"].map(function (x) { return d.removeEntry(jid + x).catch(function () {}); })); }).catch(function () {}),
         r.getDirectoryHandle("hub-arquivos").then(function (d) { return d.removeEntry(jid + ".mp4").catch(function () {}); }).catch(function () {}),
       ]);
     });
   }
+  function orfaos(l) { // a copy or journal whose state never got written (tab closed while copying): removed
+    if (!navigator.storage || !navigator.storage.getDirectory) return Promise.resolve();
+    var vivos = {}; l.forEach(function (j) { vivos[j.id] = 1; });
+    return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle("trabalhos"); }).then(function (d) {
+      var it = d.keys(), apagar = [];
+      function prox() { return it.next().then(function (x) { if (x.done) return Promise.all(apagar); var jid = x.value.replace(/\.[^.]+$/, ""); if (!vivos[jid] && !/\.json$/.test(x.value) && jid !== jobAtual) apagar.push(d.removeEntry(x.value).catch(function () {})); return prox(); }); }
+      return prox();
+    }).catch(function () {});
+  }
   function pendentes() {
-    return trabalhos().then(function (l) {
+    return trabalhos().then(function (l) { return orfaos(l).then(function () { return l; }); }).then(function (l) {
       if (!l.length) return false;
       var j = l.sort(function (a, b) { return b.quando - a.quando; })[0];
       var pct = Math.round(j.parte * 100).toLocaleString(InkIdioma.atual), qual = j.pedido.altura + "p";
@@ -310,7 +324,12 @@
       }
       carregar(it, function () { ini = j.pedido.ini; fim = j.pedido.fim; altura = j.pedido.altura; som = j.pedido.som ? "com" : "sem"; desenhar(); exportar(j.id); });
     };
-    bib.listar().then(function (lst) {
+    var copia = !j.copia ? Promise.resolve(null) : navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle("trabalhos"); })
+      .then(function (d) { return d.getFileHandle(j.id + ".src"); }).then(function (h) { return h.getFile(); })
+      .then(function (f) { return f.size === j.tamanho ? new File([f], j.nome, { type: j.tipo || "video/mp4" }) : null; }).catch(function () { return null; });
+    copia.then(function (f) { return f ? f : bib.listar(); }).then(function (r) {
+      if (r instanceof File) { segue({ nome: r.name, tipo: r.type, tamanho: r.size, blob: r, sessao: true }); return; }
+      var lst = r;
       var noHub = lst.filter(function (v) { return !v.sessao && v.nome === j.nome && v.tamanho === j.tamanho; })[0];
       if (noHub) { segue(noHub); return; }
       painel(t("Unfinished export"), t("Choose {name} ({size}) again to continue (Safari does not keep access to a file from Files after the tab closes).", { name: j.nome, size: inkTamanho(j.tamanho) }), null, [
