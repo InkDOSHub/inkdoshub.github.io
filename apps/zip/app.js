@@ -296,7 +296,7 @@
       var d = document.createElement("div"), m = document.createElement("span"), s = document.createElement("span");
       d.className = "it"; s.className = "n"; var a = link(f.file, f.caminho.split("/").pop()); s.appendChild(a);
       // ZIP-SAVE: iPad/iPhone: a tap opens the share sheet for that one file ("Save to Files"); a download link in the tool's frame did nothing
-      if (podeDividir && navigator.canShare({ files: [f.file] })) a.addEventListener("click", function (e) { e.preventDefault(); compartilhar([f.file]); });
+      if (podeDividir && navigator.canShare({ files: [f.file] })) { a.removeAttribute("download"); a.addEventListener("click", function (e) { e.preventDefault(); compartilhar([f.file]); }); } // no download attribute: the page's download panel stays out
       if (f.caminho.indexOf("/") > 0) { var sm = document.createElement("small"); sm.textContent = f.caminho.slice(0, f.caminho.lastIndexOf("/")); s.appendChild(sm); }
       m.className = "t"; m.textContent = tam(f.file.size);
       d.appendChild(s); d.appendChild(m); l.appendChild(d);
