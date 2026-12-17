@@ -125,11 +125,11 @@
       som = new File([await gerar(['-hide_banner', '-f', 'lavfi', '-i', 'sine=f=440:d=1200', '-c:a', 'aac', '-b:a', '48k', '-y', '/a.m4a'], '/a.m4a')], 'som.m4a', { type: 'audio/mp4' });
       return mb(som.size);
     });
-    await passo('Transcription: read the sound in 10-min pieces (16 kHz)', async () => {
+    await passo('Transcription: read the sound in 30-s pieces (16 kHz), as the Recorder does', async () => {
       pular(som, 'sound');
       let total = 0, n = 0;
       for (;;) {
-        const r = await chamar('../../apps/gravador/som-worker.js?v=1', { arquivo: som, ini: n * 600, dur: 600 }, () => true);
+        const r = await chamar('../../apps/gravador/som-worker.js?v=1', { arquivo: som, ini: n * 30, dur: 30 }, () => true);
         if (!r.pcm.length) break;
         total += r.pcm.length; n++;
       }

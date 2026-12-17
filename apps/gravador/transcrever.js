@@ -1,6 +1,6 @@
 // Offline transcription (AI): whisper.cpp compiled to WebAssembly (apps/gravador/whisper/, built by
 // .github/workflows/whisper.yml). The model (quantized tiny or base) is downloaded once from Hugging
-// Face and kept in the browser cache. Audio is read with ffmpeg (som-worker.js) one 10-minute piece at a time, as 16 kHz mono,
+// Face and kept in the browser cache. Audio is read with ffmpeg (som-worker.js) one 30-second piece at a time, as 16 kHz mono,
 // so memory stays low on the iPad (MEM-AUDIO). Needs cross-origin isolation (threads).
 (function () {
   "use strict";
@@ -160,8 +160,8 @@
       a.src = u;
     });
   }
-  // MEM-AUDIO: reads and transcribes one 10-minute piece at a time, so memory stays at about one piece (~38 MB of
-  // 16 kHz sound) instead of the whole file. Rejects before the first piece is transcribed if ffmpeg cannot read the
+  // MEM-AUDIO: reads and transcribes one piece at a time (30 s since JOBS-JOURNAL; 10 min before repeated and lost
+  // sentences), so memory stays at about one piece instead of the whole file. Rejects before the first piece is transcribed if ffmpeg cannot read the
   // file (the caller then decodes it whole, as before).
   // JOBS-JOURNAL: after each piece the text so far and the next start go to the disk (InkTrabalhos), so a closed tab
   // continues from the last piece (at most 30 s of sound redone). job = {id, pos (s), base (state fields)}
@@ -240,7 +240,7 @@
       return InkTrabalhos.gravar(job.id, Object.assign({}, job.base, { pos: job.pos, parte: retomar ? retomar.parte : 0, segmentos: segmentos })).catch(function () {});
     }).then(function () {
       barra(0); estado(t("Reading the sound…"));
-      // MEM-AUDIO: one 10-minute piece at a time (ffmpeg in som-worker.js); the whole-file decode stays as the fallback
+      // MEM-AUDIO: one 30-second piece at a time (ffmpeg in som-worker.js); the whole-file decode stays as the fallback
       // a big file is never read whole: show what ffmpeg said instead
       return porPartes(M, arquivo, t0, job).then(function () { return null; }, function (e) {
         if (e.comecou || retomar || arquivo.size > INTEIRO) throw new Error(t("Could not read the sound of this file: {error}", { error: e && e.message || String(e) }));
