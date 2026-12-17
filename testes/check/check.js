@@ -63,8 +63,11 @@
   }
   const vivos = {};
   function umaVez(k, url, msg, fim, limite) {
-    return new Promise((ok, erro) => {
-      if (limite) setTimeout(() => { if (vivos[k]) { vivos[k].terminate(); delete vivos[k]; } erro(new Error('no answer in ' + limite / 1000 + ' s (stuck)')); }, limite);
+    return new Promise((ok0, erro0) => {
+      // the time limit ends with this call (v10: it stayed armed, so a reused worker was killed 90 s after the call before
+      // it, in the middle of the next one: "round 3 ... no answer in 90 s (stuck)")
+      let tl = 0; const ok = (v) => { clearTimeout(tl); ok0(v); }, erro = (e) => { clearTimeout(tl); erro0(e); };
+      if (limite) tl = setTimeout(() => { if (vivos[k]) { vivos[k].terminate(); delete vivos[k]; } erro(new Error('no answer in ' + limite / 1000 + ' s (stuck)')); }, limite);
       const novo = !vivos[k];
       const w = vivos[k] || (vivos[k] = new Worker(url, { type: 'module' })), t0 = performance.now();
       let fase = novo ? 'loading the worker' : 'reused worker';
