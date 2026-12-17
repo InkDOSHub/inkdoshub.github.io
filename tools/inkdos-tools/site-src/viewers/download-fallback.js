@@ -88,7 +88,9 @@
       label.textContent = T.ready + ': ' + file.name + ' (' + Math.max(1, Math.round(file.size / 1024)) + ' KB)';
       row.appendChild(label);
       row.appendChild(button(T.save, true, function () { save(file, url, label); }));
-      row.appendChild(button(T.open, false, function () { location.href = url; }));
+      // OPEN-TAB (owner 17/12, iPad: Open did nothing inside the InkTools frame): a new tab, where Safari shows the PDF itself;
+      // this tab only when the browser refuses the new one
+      row.appendChild(button(T.open, false, function () { var w = null; try { w = window.open(url, '_blank'); } catch (_) {} if (!w) location.href = url; }));
       list.insertBefore(row, list.firstChild);
       while (list.children.length > 10) list.removeChild(list.lastChild);
     }).catch(function () {});
