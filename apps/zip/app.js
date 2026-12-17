@@ -283,13 +283,20 @@
     a.href = u; a.download = nome || file.name; a.textContent = nome || file.name; a.setAttribute("data-idioma-nao", "");
     return a;
   }
+  // ZIP-SAVE (owner 17/12, iPad): macOS leaves "__MACOSX/" and "._name" copies in zips made on a Mac; they are not the person's files
+  function lixoMac(c) { return /(^|\/)__MACOSX\//.test(c) || /(^|\/)\._[^\/]*$/.test(c) || /(^|\/)\.DS_Store$/.test(c); }
+  var podeDividir = !!(navigator.share && navigator.canShare && !window.showDirectoryPicker && !window.showSaveFilePicker);
   function pronto(titulo, arquivos) {
+    var limpos = arquivos.filter(function (f) { return !lixoMac(f.caminho); });
+    if (limpos.length) arquivos = limpos;
     var p = $("pronto"); p.innerHTML = "";
     var h = document.createElement("p"); h.className = "ok"; h.textContent = titulo; p.appendChild(h);
     var l = document.createElement("div"); l.className = "lista";
     arquivos.slice(0, 500).forEach(function (f) {
       var d = document.createElement("div"), m = document.createElement("span"), s = document.createElement("span");
-      d.className = "it"; s.className = "n"; s.appendChild(link(f.file, f.caminho.split("/").pop()));
+      d.className = "it"; s.className = "n"; var a = link(f.file, f.caminho.split("/").pop()); s.appendChild(a);
+      // ZIP-SAVE: iPad/iPhone: a tap opens the share sheet for that one file ("Save to Files"); a download link in the tool's frame did nothing
+      if (podeDividir && navigator.canShare({ files: [f.file] })) a.addEventListener("click", function (e) { e.preventDefault(); compartilhar([f.file]); });
       if (f.caminho.indexOf("/") > 0) { var sm = document.createElement("small"); sm.textContent = f.caminho.slice(0, f.caminho.lastIndexOf("/")); s.appendChild(sm); }
       m.className = "t"; m.textContent = tam(f.file.size);
       d.appendChild(s); d.appendChild(m); l.appendChild(d);
@@ -370,6 +377,7 @@
         c.appendChild(b);
       });
       c.hidden = false;
+      c.scrollIntoView({ block: "nearest", behavior: "smooth" }); // ZIP-SAVE: the folder buttons appear above the list: show them
     } catch (x) {
       trabalhando("");
       if (!x || x.name !== "AbortError") msg((x && x.message) || String(x));
@@ -385,6 +393,11 @@
 
   async function extrairEMostrar(sel) {
     limparLinks();
+    // ZIP-SAVE: "Extract all" leaves out the macOS copies (__MACOSX/, ._name): less to write and nothing to sort out after
+    if (!sel && atual && atual.lista && atual.lista.some(function (f) { return lixoMac(f.caminho); })) {
+      var sem = atual.lista.filter(function (f) { return !f.pasta && !lixoMac(f.caminho); }).map(function (f) { return f.caminho; });
+      if (sem.length) sel = sem;
+    }
     // computers: straight into a folder the person chooses
     var destino = null;
     if (window.showDirectoryPicker && (!sel || sel.length > 1)) {
