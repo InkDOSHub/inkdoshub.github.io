@@ -9,7 +9,7 @@
     // DOOR-CACHE (owner 18/12): the heavy tools' files go through worker.js, which keeps them on the disk of browsers with
     // no service worker (XeOS). Only these paths, so the rest of the site stays free static assets (no Workers requests).
     // ffmpeg (over 25 MB) and the transcription models already go through it.
-    "run_worker_first": ["/apps/inktools/ocr/*", "/apps/zip/7z/*", "/apps/gravador/whisper/*", "/visualizadores/pnk/wasm/*", "/apps/video/cortar/*"]
+    "run_worker_first": ["/apps/inktools/ocr/*", "/apps/zip/7z/*", "/apps/gravador/whisper/*", "/visualizadores/pnk/wasm/*", "/apps/video/cortar/*", "/apps/codigo/vscode/*", "/inkdos/apps/pdf/vendor/*", "/inkdos/apps/spreadsheets/vendor/*", "/visualizadores/pnk/pdf.worker.min.mjs"]
   },
   // needed by `wrangler preview` (Workers Builds on non-production branches); empty = same settings as production
   "previews": {}
