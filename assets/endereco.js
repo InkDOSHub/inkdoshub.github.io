@@ -11,3 +11,8 @@
   if (location.hostname !== "inkdoshub.github.io" || window.inkHubNativo || window.top !== window.self) return;
   location.replace("https://hub.inkdos.workers.dev" + location.pathname + location.search + location.hash);
 })();
+/* DOOR-CACHE (owner 18/12): a browser with no service worker (XeOS) asks the Hub's server, by this cookie, to keep every file
+   of the site on the device's disk (worker.js guardar()). Browsers with service workers never set it. */
+(function () {
+  try { if (!("serviceWorker" in navigator) && location.protocol === "https:") document.cookie = "inknosw=1; max-age=31536000; path=/; SameSite=Lax; Secure"; } catch (e) {}
+})();

@@ -35,7 +35,14 @@ var worker_default = {
     }
     if (url.pathname.startsWith("/net/github/")) return github(req, url);
     const res = await env.ASSETS.fetch(req);
-    if (res.status !== 404 || (req.method !== "GET" && req.method !== "HEAD")) return res;
+    const semSw = /(?:^|;\s*)inknosw=1(?:;|$)/.test(req.headers.get("Cookie") || ""); // DOOR-CACHE, see guardar()
+    if (res.status !== 404 || (req.method !== "GET" && req.method !== "HEAD")) {
+      if (semSw && res.status === 200 && (req.method === "GET" || req.method === "HEAD")) {
+        const h = new Headers(res.headers); guardar(h, url);
+        return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+      }
+      return res;
+    }
     const pagina = /(\/|\.html)$/.test(url.pathname);
     const destinoUrl = EXTERNOS[url.pathname] ? EXTERNOS[url.pathname] + url.search : ORIGEM + url.pathname + url.search;
     // Range and HEAD reach the origin (GitHub Pages answers 206): InkShell's unkernel reads its disk image in pieces
@@ -52,12 +59,25 @@ var worker_default = {
     const h = new Headers(up.headers);
     if (url.pathname.endsWith(".wasm")) h.set("Content-Type", "application/wasm");
     if (pagina) h.set("Cache-Control", "no-cache");
-    else if (up.ok && url.pathname.startsWith("/InkShell/") && url.searchParams.has("v")) h.set("Cache-Control", "public, max-age=31536000, immutable");
+    else if (up.ok && url.pathname.startsWith("/InkShell/") && (url.searchParams.has("v") || url.searchParams.has("sha"))) h.set("Cache-Control", "public, max-age=31536000, immutable"); // ?sha=: a catalog program, the same bytes forever
+    if (semSw && up.status === 200) guardar(h, url);
     for (const [k, v] of Object.entries(ISOLAR)) h.set(k, v);
     if (EXTERNOS[url.pathname] || url.pathname.endsWith(".wasm")) h.set("Access-Control-Allow-Origin", "*");
     return new Response(up.body, { status: up.status, statusText: up.statusText, headers: h });
   }
 };
+
+/* DOOR-CACHE (owner 18/12: keep everything on the device's disk as far as possible). A browser that no service worker can
+   serve (XeOS: WebKit inside an app allows one only for the app's declared sites) sends the cookie inknosw=1 (set by
+   assets/endereco.js and the terminal). For it alone every file of the site is kept in the browser's disk cache: the
+   terminal's versioned ones (?v=, ?sha=: always bumped when they change) for good; the others are answered from the disk at once and checked in the background
+   (stale-while-revalidate), so a new version arrives on the next visit and the site opens with no internet. Byte ranges
+   (206) are left alone. Everyone else gets exactly the headers they had. */
+function guardar(h, url) {
+  h.append("Vary", "Cookie");
+  h.set("Cache-Control", url.pathname.startsWith("/InkShell/") && (url.searchParams.has("v") || url.searchParams.has("sha")) ? "private, max-age=31536000, immutable" : "private, max-age=300, stale-while-revalidate=31536000");
+}
+__name(guardar, "guardar");
 
 var GH_OK = /^repos\/[\w.-]+\/[\w.-]+\/actions\/(artifacts\/\d+\/zip|jobs\/\d+\/logs)$/;
 
