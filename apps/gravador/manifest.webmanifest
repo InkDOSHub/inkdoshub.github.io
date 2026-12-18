@@ -1,0 +1,24 @@
+{
+  "id": "/apps/gravador/",
+  "name": "Recorder \u00b7 InkDOS Hub",
+  "short_name": "Recorder",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f5f8",
+  "theme_color": "#f2f5f8",
+  "icons": [
+    {
+      "src": "../../assets/icones-app/gravador-512.png?v=1",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../../assets/icones-app/gravador-192.png?v=1",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
