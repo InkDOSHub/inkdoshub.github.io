@@ -9,6 +9,18 @@
   "theme_color": "#f7f8fa",
   "icons": [
     {
+      "src": "../../../assets/icones-app/pdf-512.png?v=1",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../../../assets/icones-app/pdf-192.png?v=1",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "../../../assets/icones-inkdos/pdf.svg?v=3",
       "type": "image/svg+xml",
       "purpose": "any",
