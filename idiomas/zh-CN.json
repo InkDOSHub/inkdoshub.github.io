@@ -1,6 +1,7 @@
 {
 "codigo": "zh-CN",
 "textos": {
+"Connected. Waiting for the other device to accept…": "已连接。正在等待另一台设备接受…",
 "\"{name}\" is 64-bit, and Wine here only runs 32-bit programs. Look for the 32-bit (x86) version.": "“{name}”是 64 位程序，这里的 Wine 只能运行 32 位程序。请查找 32 位（x86）版本。",
 "\"{name}\" is a 64-bit program for ARM. Wine here only runs 32-bit programs: look for the 32-bit version (x86, \"win32\") on the program's website.": "“{name}”是适用于 ARM 的 64 位程序。这里的 Wine 只能运行 32 位程序：请在该程序的网站上查找 32 位版本（x86，“win32”）。",
 "\"{name}\" is a 64-bit program. Wine here only runs 32-bit programs: look for the 32-bit version (x86, \"win32\") on the program's website.": "“{name}”是 64 位程序。这里的 Wine 只能运行 32 位程序：请在该程序的网站上查找 32 位版本（x86，“win32”）。",
