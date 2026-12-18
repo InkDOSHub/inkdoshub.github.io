@@ -8,7 +8,7 @@
   var PREFIXO = "inkdoshub-transferir-";
   var VIAS = 4;                  // extra data-only connections, in parallel (a single channel is slow in Safari)
   var LIMITE = 4 * 1048576;      // maximum queue per lane before waiting
-  var peer = null, conn = null, vias = [], destino = null;
+  var peer = null, conn = null, vias = [], destino = null, aoAceito = null;
 
   function mb(b) { return b >= 1073741824 ? (b / 1073741824).toFixed(2) + " GB" : (b / 1048576).toFixed(1) + " MB"; }
   function vel(b) { return (b / 1048576).toFixed(1) + " MB/s"; }
@@ -53,7 +53,7 @@
       p.textContent = t("A device wants to connect. Accept only if it is yours.");
       sim.className = "ink-btn principal"; sim.type = "button"; sim.textContent = t("Accept");
       nao.className = "ink-btn"; nao.type = "button"; nao.textContent = t("Decline");
-      sim.onclick = function () { var x = pendente; pendente = null; caixa.hidden = true; if (x && x.open !== false) ligar(x); };
+      sim.onclick = function () { var x = pendente; pendente = null; caixa.hidden = true; if (x) ligar(x); }; // TRANSFER-ACCEPT: ligar waits for the channel to open (an Accept tapped before it opened did nothing)
       nao.onclick = function () { if (pendente) pendente.close(); pendente = null; caixa.hidden = true; };
       caixa.append(p, nao, sim);
       $("espera").appendChild(caixa);
@@ -86,12 +86,17 @@
   function ligado(sim) { if (sim === emJob || !window.InkTrabalhos) return; emJob = sim; InkTrabalhos.emAndamento(sim); }
   function ligar(c) {
     conn = c;
-    var aberto = function () {
+    var pronto = function () {
       $("espera").hidden = true; $("sala").hidden = false;
       ligado(true); // screen kept on while connected: a locked screen drops the link mid-file
       estado(t("Connected. The files go directly between the two devices."));
-      var dc = conn.dataChannel; dc.binaryType = "arraybuffer"; dc.bufferedAmountLowThreshold = 1048576;
       if (destino) for (var i = 1; i <= VIAS; i++) via(peer.connect(destino, { reliable: true, serialization: "raw", metadata: { via: i } }));
+    };
+    var aberto = function () {
+      var dc = conn.dataChannel; dc.binaryType = "arraybuffer"; dc.bufferedAmountLowThreshold = 1048576;
+      // TRANSFER-ACCEPT: the device that typed the code waits for the other one's Accept (its channel opens before that)
+      if (destino) { aoAceito = pronto; estado(t("Connected. Waiting for the other device to accept…")); return; }
+      conn.send(JSON.stringify({ t: "aceito" })); pronto();
     };
     if (conn.open) aberto(); else conn.on("open", aberto);
     conn.on("data", receber);
@@ -162,6 +167,7 @@
   function receber(d) {
     if (typeof d == "string") {
       var m = JSON.parse(d);
+      if (m.t == "aceito") { if (aoAceito) { var f = aoAceito; aoAceito = null; f(); } return; }
       if (diagMensagem(m) || controle(m)) return;
       if (m.t == "ini") {
         rx = { id: m.id, nome: m.nome, tam: m.tam, tipo: m.tipo, partes: [], feito: 0, t0: performance.now() };

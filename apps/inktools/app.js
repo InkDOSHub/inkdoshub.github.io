@@ -43,7 +43,7 @@
     { id: 'info', k: 'pdf', ic: 'info', name: 'Info', tip: 'Pages and structure check', sub: 'Pages and a structure check of each PDF.', accept: '.pdf', what: 'PDF files', kw: 'pages check' },
     { id: 'ocr', k: 'pdf', ic: 'ocr', name: 'OCR (searchable text)', tip: 'Text from scanned pages', sub: 'Reads the text of scanned pages (Tesseract, on this device) and makes a searchable PDF and a .txt. One page at a time, so big PDFs fit in memory.', accept: '.pdf', what: 'PDF files', kw: 'scan text recognize searchable' },
     { id: 'img2pdf', k: 'img', ic: 'img2pdf', name: 'Images to PDF', tip: 'One image per page', sub: 'One PDF with one image per page, in the order of the list.', accept: 'image/*', what: 'images', kw: 'jpg png heic photo' },
-    { id: 'convert', k: 'img', ic: 'convert', name: 'Convert', tip: 'JPG, PNG, WebP or PDF', sub: 'Images to JPG, PNG, WebP or PDF.', accept: 'image/*', what: 'images', kw: 'jpg png webp heic format' },
+    { id: 'convert', k: 'img', ic: 'convert', name: 'Convert', tip: 'JPG, PNG or PDF', sub: 'Images (also HEIC, WebP, AVIF) to JPG, PNG or PDF.', accept: 'image/*', what: 'images', kw: 'jpg png webp heic format' },
     { id: 'resize', k: 'img', ic: 'resize', name: 'Resize', tip: 'Smaller images', sub: 'Smaller images (the proportions are kept).', accept: 'image/*', what: 'images', kw: 'scale shrink' },
     { id: 'browse', k: 'zip', ic: 'box', name: 'Archives', tip: 'Open, extract or make .zip .7z', sub: 'Open .zip, .7z, .rar, .tar and more, take files out, or make a .zip or .7z with an optional password.', frame: '../zip/?embed=1', kw: 'zip rar 7z tar unzip extract compress list browse 7zip archive' },
     { id: 'check', k: 'sec', ic: 'shield', name: 'Check and clean a PDF', tip: 'Report, then a clean copy', sub: '', frame: '../seguranca/pdf?embed=1', kw: 'antivirus malware scan javascript security sanitize clean remove actions attachments' },
@@ -212,8 +212,8 @@
   }
   const seg = (id) => ($(id).querySelector('.on') || $(id).firstElementChild).dataset.v;
   function words(s) { const r = []; let m; const re = /"([^"]*)"|'([^']*)'|(\S+)/g; while ((m = re.exec(s))) r.push(m[1] ?? m[2] ?? m[3]); return r; }
-  function jobs() {
-    const names = files.map((f) => f.name), pdf = names.filter(isPdf), img = names.filter(isImg);
+  function jobs(ren = {}) { // ren: picture names opened by the browser first (IMG-DECODE)
+    const names = files.map((f) => ren[f.name] || f.name), pdf = names.filter(isPdf), img = names.filter(isImg);
     const need = (l, what) => { if (!l.length) throw new Error('Add ' + what + ' first.'); return l; };
     switch (op) {
       case 'merge': return [['qpdf', ['--empty', '--pages', ...need(pdf, 'PDF files'), '--', 'merged.pdf']]];
@@ -229,7 +229,7 @@
       case 'smaller': return need(pdf, 'a PDF').map((p) => ['qpdf', ['--object-streams=generate', '--compression-level=9', '--recompress-flate', p, base(p) + '-smaller.pdf']]);
       case 'info': return need(pdf, 'a PDF').flatMap((p) => [['qpdf', ['--show-npages', p], p + ': pages'], ['qpdf', ['--check', p], p + ': check']]);
       case 'img2pdf': return [['magick', [...need(img, 'images'), 'images.pdf']]];
-      case 'convert': { const x = seg('o-fmt'); return need(img, 'images').map((p) => ['magick', [p, ...(x === 'jpg' || x === 'webp' ? ['-quality', '85'] : []), base(p) + '.' + x]]); }
+      case 'convert': { const x = seg('o-fmt'); return need(img, 'images').map((p) => ['magick', [p, ...(x === 'jpg' ? ['-quality', '85'] : []), base(p) + (base(p) + '.' + x === p ? '-converted.' : '.') + x]]); } // same name as the input = left out of the results
       case 'resize': return need(img, 'images').map((p) => ['magick', [p, '-resize', seg('o-size'), base(p) + '-small' + (p.match(/\.[^.]*$/) || ['.jpg'])[0]]]);
       case 'lock': { const pw = $('o-pass').value; if (!pw) throw new Error('Type the password first.'); return need(pdf, 'a PDF').map((p) => ['qpdf', ['--encrypt', '--user-password=' + pw, '--owner-password=' + pw, '--bits=256', '--', p, base(p) + '-locked.pdf']]); }
       case 'unlock': { const pw = $('o-pass').value; if (!pw) throw new Error('Type the PDF password first.'); return need(pdf, 'a PDF').map((p) => ['qpdf', ['--password=' + pw, '--decrypt', p, base(p) + '-unlocked.pdf']]); }
@@ -364,6 +364,14 @@
     r.append(no, go); box.append(p, r);
     $('home').prepend(box);
   }
+  async function toPng(f) { // IMG-DECODE: the browser's own image decoder, then a PNG
+    const u = URL.createObjectURL(f), im = new Image();
+    try { im.src = u; await im.decode(); } catch (e) { throw new Error(f.name + ': this browser cannot open this picture format.'); } finally { URL.revokeObjectURL(u); }
+    const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0);
+    const b = await new Promise((ok) => c.toBlob(ok, 'image/png')); c.width = c.height = 0;
+    if (!b) throw new Error(f.name + ': could not be opened.');
+    return b;
+  }
   async function run() {
     for (const u of urls.splice(0)) URL.revokeObjectURL(u);
     $('res').hidden = false; $('out').textContent = ''; $('log').textContent = ''; $('log').hidden = true;
@@ -384,8 +392,16 @@
     try {
       if (!jid) { jid = await jobStart((pc) => { step = ' (keeping a safe copy, so the work can continue if the tab closes: ' + pc + '%)'; show(); }).catch(() => null); step = ''; }
       const input = {}; for (const f of files) input[f.name] = f;
+      // IMG-DECODE: magick here reads only JPG, PNG, GIF, BMP (and PDF); a HEIC (iPhone photo from Files), WebP, AVIF or TIFF
+      // picture is opened by the browser and handed over as PNG (Safari opens all four; Chrome all but HEIC)
+      const ren = {};
+      if (op === 'convert' || op === 'resize' || op === 'img2pdf') for (const f of files) if (isImg(f.name) && !/\.(jpe?g|png|gif|bmp)$/i.test(f.name)) {
+        step = ' (opening ' + f.name + ')'; show();
+        const n = (base(f.name) + '.png') in input ? base(f.name) + '-decoded.png' : base(f.name) + '.png';
+        input[n] = await toPng(f); delete input[f.name]; ren[f.name] = n; step = '';
+      }
       if (op === 'ocr') { for (const f of files) made += await ocr(f, (s) => { step = s; show(); }); }
-      const list = op === 'ocr' ? [] : jobs();
+      const list = op === 'ocr' ? [] : jobs(ren);
       for (let i = 0; i < list.length; i++) {
         let [prog, args, label] = list[i];
         $('bar').hidden = false; $('bar').firstChild.style.width = Math.round(100 * i / list.length) + '%';

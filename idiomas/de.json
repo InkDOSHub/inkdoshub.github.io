@@ -1,6 +1,7 @@
 {
 "codigo": "de",
 "textos": {
+"Connected. Waiting for the other device to accept…": "Verbunden. Warten, bis das andere Gerät annimmt…",
 "\"{name}\" is 64-bit, and Wine here only runs 32-bit programs. Look for the 32-bit (x86) version.": "„{name}“ ist ein 64-Bit-Programm, Wine läuft hier aber nur mit 32-Bit-Programmen. Suche nach der 32-Bit-Version (x86).",
 "\"{name}\" is a 64-bit program for ARM. Wine here only runs 32-bit programs: look for the 32-bit version (x86, \"win32\") on the program's website.": "„{name}“ ist ein 64-Bit-Programm für ARM. Wine läuft hier nur mit 32-Bit-Programmen: Suche auf der Website des Programms nach der 32-Bit-Version (x86, „win32“).",
 "\"{name}\" is a 64-bit program. Wine here only runs 32-bit programs: look for the 32-bit version (x86, \"win32\") on the program's website.": "„{name}“ ist ein 64-Bit-Programm. Wine läuft hier nur mit 32-Bit-Programmen: Suche auf der Website des Programms nach der 32-Bit-Version (x86, „win32“).",
