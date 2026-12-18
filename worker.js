@@ -60,12 +60,12 @@ var worker_default = {
     const h = new Headers(up.headers);
     if (url.pathname.endsWith(".wasm")) h.set("Content-Type", "application/wasm");
     if (pagina) h.set("Cache-Control", "no-cache");
-    else if (up.ok && url.pathname.startsWith("/InkShell/") && url.searchParams.has("v")) h.set("Cache-Control", "public, max-age=31536000, immutable");
+    else if (up.ok && url.pathname.startsWith("/InkShell/") && (url.searchParams.has("v") || url.searchParams.has("sha"))) h.set("Cache-Control", "public, max-age=31536000, immutable"); // ?sha=: a catalog program, the same bytes forever
     // DOOR-CACHE (owner 18/12): a terminal page that no service worker can control (XeOS: WebKit in an app allows one only for
     // the app's declared domains) sets the cookie inknosw=1. For it alone, the terminal's files without a version (the page
     // itself, the engine's web.mjs and chunks; above: the Hub's /assets/ it loads) are kept one day in the browser, so the terminal opens with no internet.
     // Everyone else is unchanged (their service worker keeps the files; updates come at once).
-    if (url.pathname.startsWith("/InkShell/") && !url.searchParams.has("v")) {
+    if (url.pathname.startsWith("/InkShell/") && !url.searchParams.has("v") && !url.searchParams.has("sha")) {
       h.append("Vary", "Cookie");
       if (up.ok && semSw) h.set("Cache-Control", "private, max-age=86400");
     }
