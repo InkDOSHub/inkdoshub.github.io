@@ -89,6 +89,7 @@
     return Promise.all(tarefas).then(function (txts) { return txts.filter(Boolean).join("\n"); });
   }
   function analisar(f) {
+    if (!f.removidos) document.getElementById("limpo").hidden = true;
     f.arrayBuffer().then(function (buf) {
       var u8 = new Uint8Array(buf), raw = latin1(u8);
       return compactado(u8, raw).then(function (d) { relatorio(f, u8, raw, d); });
@@ -133,7 +134,7 @@
       A.push({ n: v === "1" ? "medio" : "info", t: T("Criptografado", "Encrypted"), d: T("Algoritmo: ", "Algorithm: ") + alg + (perm ? " · " + perm : "") + T(". A análise do conteúdo cifrado é limitada.", ". Scanning of encrypted content is limited.") });
     }
     var pags = conta(s, /\/Type\s*\/Page\b/g), upd = conta(raw, /%%EOF/g), os = conta(raw, /\/ObjStm\b/g), objs = conta(raw, /\d+\s+\d+\s+obj\b/g);
-    det.push({ t: T("Tamanho", "Size"), d: (f.size / 1048576).toFixed(2) + " MB" });
+    det.push({ t: T("Tamanho", "Size"), d: tam(f.size) });
     var ver = raw.match(/%PDF-(\d\.\d)/); if (ver) det.push({ t: T("Versão", "Version"), d: "PDF " + ver[1] });
     det.push({ t: T("Páginas (aprox.)", "Pages (approx.)"), d: String(pags || "?") });
     det.push({ t: T("Objetos", "Objects"), d: objs + (os ? " + " + os + T(" fluxo(s) compactado(s)", " compressed stream(s)") : "") });
@@ -180,7 +181,7 @@
       cb.type = "checkbox"; cb.checked = !!c.on; cb.value = c.id; l.style.cssText = "display:flex;gap:10px;align-items:center;font-weight:600";
       l.appendChild(cb); l.appendChild(document.createTextNode(T(c.p, c.e) + " (" + ultimo.achou[c.id] + ")")); li.appendChild(l); ul.appendChild(li);
     });
-    var ok = document.getElementById("rem-ok"); ok.hidden = !ids.length; ok.textContent = T("Remover e salvar cópia limpa", "Remove and save clean copy"); ok.onclick = remover;
+    var ok = document.getElementById("rem-ok"); ok.hidden = !ids.length; ok.textContent = T("Remover e criar cópia limpa", "Remove and make a clean copy"); ok.onclick = remover;
     var av = document.getElementById("rem-aviso"); av.hidden = !ultimo.soComp;
     av.innerHTML = ""; av.appendChild(document.createTextNode(T("Parte do conteúdo perigoso está compactada. Abra as partes compactadas (qpdf, neste aparelho) e o PDF é verificado de novo: aí ela pode ser removida. ", "Some dangerous content is compressed. Open the compressed parts (qpdf, on this device) and the PDF is checked again; then it can be removed. ")));
     var a = document.createElement("button"); a.type = "button"; a.textContent = T("Abrir partes compactadas", "Open compressed parts");
@@ -213,10 +214,25 @@
     });
     var out = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
     var nome = ultimo.f.name.replace(/\.pdf$/i, "") + T("-limpo.pdf", "-clean.pdf");
-    baixar(new Blob([out], { type: "application/pdf" }), nome);
     var nf = new File([out], nome, { type: "application/pdf" }); nf.removidos = feitos;
+    pronto(nf);
     analisar(nf); // scan the clean copy so the result is visible
   }
+  // clean copy row: Save / Open / Share, the same three as every InkTools result; it stays until another PDF is checked
+  // (an automatic download alone left nothing to tap again when Safari's panel was dismissed)
+  var urlLimpo = null;
+  function pronto(f) {
+    var p = document.getElementById("limpo"), bs = "height:40px;padding:0 16px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font:inherit;font-weight:600;display:inline-flex;align-items:center;text-decoration:none;cursor:pointer";
+    if (urlLimpo) URL.revokeObjectURL(urlLimpo);
+    urlLimpo = URL.createObjectURL(f); p.textContent = "";
+    var t = document.createElement("b"); t.style.cssText = "flex:1 1 100%"; t.textContent = T("Cópia limpa pronta: ", "Clean copy ready: ") + f.name + " · " + tam(f.size); p.appendChild(t);
+    var a = document.createElement("a"); a.href = urlLimpo; a.download = f.name; a.textContent = T("Salvar", "Save"); a.style.cssText = bs + ";background:var(--accent,#2f6fed);border-color:var(--accent,#2f6fed);color:#fff"; p.appendChild(a);
+    var o = document.createElement("a"); o.href = urlLimpo; o.target = "_blank"; o.rel = "noopener"; o.textContent = T("Abrir", "Open"); o.style.cssText = bs; p.appendChild(o);
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { var c = document.createElement("button"); c.type = "button"; c.textContent = T("Compartilhar", "Share"); c.style.cssText = bs; c.onclick = function () { navigator.share({ files: [f] }).catch(function () {}); }; p.appendChild(c); }
+    p.hidden = false;
+    setTimeout(function () { p.scrollIntoView({ behavior: "smooth", block: "center" }); }, 50);
+  }
+  function tam(b) { return b < 1048576 ? Math.max(1, Math.round(b / 1024)) + " KB" : (b / 1048576).toFixed(1) + " MB"; }
   function baixar(blob, nome) {
     var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click();
     a.remove(); // blob URL kept alive: Safari may start a big download minutes later
