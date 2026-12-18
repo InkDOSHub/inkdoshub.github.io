@@ -1,0 +1,29 @@
+name: HUB-SELFTEST Test everything page (live apps)
+# The on-device "Test everything" page (testes/tudo/) run by a browser: this checkout's page drives the live apps.
+on:
+  pull_request:
+    paths: ['.github/workflows/tudo.yml', 'testes/tudo/**', 'tools/testes/tudo/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, chromium]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Playwright 1.65.1
+        timeout-minutes: 12
+        run: timeout 600 sh -c 'npm i -s --no-save --no-package-lock playwright@1.65.1 && npx playwright install --with-deps ${{ matrix.browser }}'
+      - name: Test everything [${{ matrix.browser }}]
+        run: timeout 1800 node tools/testes/tudo/run.mjs ${{ matrix.browser }}
+      - name: Summary
+        if: always()
+        run: cat tudo-*.txt 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || echo "no result"
