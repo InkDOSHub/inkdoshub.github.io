@@ -35,7 +35,15 @@ var worker_default = {
     }
     if (url.pathname.startsWith("/net/github/")) return github(req, url);
     const res = await env.ASSETS.fetch(req);
-    if (res.status !== 404 || (req.method !== "GET" && req.method !== "HEAD")) return res;
+    const semSw = /(?:^|;\s*)inknosw=1(?:;|$)/.test(req.headers.get("Cookie") || ""); // DOOR-CACHE, below
+    if (res.status !== 404 || (req.method !== "GET" && req.method !== "HEAD")) {
+      if (url.pathname.startsWith("/assets/")) { // the Hub bar, theme and icons the terminal page loads
+        const h = new Headers(res.headers); h.append("Vary", "Cookie");
+        if (semSw && res.ok) h.set("Cache-Control", "private, max-age=86400");
+        return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+      }
+      return res;
+    }
     const pagina = /(\/|\.html)$/.test(url.pathname);
     const destinoUrl = EXTERNOS[url.pathname] ? EXTERNOS[url.pathname] + url.search : ORIGEM + url.pathname + url.search;
     // Range and HEAD reach the origin (GitHub Pages answers 206): InkShell's unkernel reads its disk image in pieces
@@ -53,6 +61,14 @@ var worker_default = {
     if (url.pathname.endsWith(".wasm")) h.set("Content-Type", "application/wasm");
     if (pagina) h.set("Cache-Control", "no-cache");
     else if (up.ok && url.pathname.startsWith("/InkShell/") && url.searchParams.has("v")) h.set("Cache-Control", "public, max-age=31536000, immutable");
+    // DOOR-CACHE (owner 18/12): a terminal page that no service worker can control (XeOS: WebKit in an app allows one only for
+    // the app's declared domains) sets the cookie inknosw=1. For it alone, the terminal's files without a version (the page
+    // itself, the engine's web.mjs and chunks; above: the Hub's /assets/ it loads) are kept one day in the browser, so the terminal opens with no internet.
+    // Everyone else is unchanged (their service worker keeps the files; updates come at once).
+    if (url.pathname.startsWith("/InkShell/") && !url.searchParams.has("v")) {
+      h.append("Vary", "Cookie");
+      if (up.ok && semSw) h.set("Cache-Control", "private, max-age=86400");
+    }
     for (const [k, v] of Object.entries(ISOLAR)) h.set(k, v);
     if (EXTERNOS[url.pathname] || url.pathname.endsWith(".wasm")) h.set("Access-Control-Allow-Origin", "*");
     return new Response(up.body, { status: up.status, statusText: up.statusText, headers: h });
