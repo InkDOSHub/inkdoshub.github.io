@@ -69,13 +69,13 @@ var worker_default = {
 
 /* DOOR-CACHE (owner 18/12: keep everything on the device's disk as far as possible). A browser that no service worker can
    serve (XeOS: WebKit inside an app allows one only for the app's declared sites) sends the cookie inknosw=1 (set by
-   assets/endereco.js and the terminal). For it alone every file of the site is kept in the browser's disk cache: versioned
-   ones (?v=, ?sha=) for good; the others are answered from the disk at once and checked in the background
+   assets/endereco.js and the terminal). For it alone every file of the site is kept in the browser's disk cache: the
+   terminal's versioned ones (?v=, ?sha=: always bumped when they change) for good; the others are answered from the disk at once and checked in the background
    (stale-while-revalidate), so a new version arrives on the next visit and the site opens with no internet. Byte ranges
    (206) are left alone. Everyone else gets exactly the headers they had. */
 function guardar(h, url) {
   h.append("Vary", "Cookie");
-  h.set("Cache-Control", url.searchParams.has("v") || url.searchParams.has("sha") ? "private, max-age=31536000, immutable" : "private, max-age=300, stale-while-revalidate=31536000");
+  h.set("Cache-Control", url.pathname.startsWith("/InkShell/") && (url.searchParams.has("v") || url.searchParams.has("sha")) ? "private, max-age=31536000, immutable" : "private, max-age=300, stale-while-revalidate=31536000");
 }
 __name(guardar, "guardar");
 
