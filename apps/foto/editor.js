@@ -135,7 +135,16 @@
     tex(1); tex(0);
     g.uniform1i(g.getUniformLocation(pr, "t"), 0); g.uniform1i(g.getUniformLocation(pr, "lut"), 1);
     var lim = Math.min(g.getParameter(g.MAX_TEXTURE_SIZE), g.getParameter(g.MAX_RENDERBUFFER_SIZE)), vp = g.getParameter(g.MAX_VIEWPORT_DIMS);
+    c.__gl = g;
     return { c: c, g: g, pr: pr, fonte: null, lim: Math.min(lim, vp[0], vp[1]) };
+  }
+  /* frees a canvas now instead of at the next full garbage collection (WebKit keeps a 12 MP buffer
+     and its WebGL context alive until then): drop the context, then shrink the canvas to nothing */
+  function liberar(c) {
+    if (!c) return;
+    try { var x = c.__gl && c.__gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } catch (_) {}
+    c.__gl = null;
+    c.width = c.height = 0;
   }
   // same transform as desenhar(), inverted: output pixel -> photo pixel
   function matriz(fw, fh, k, r, o) {
@@ -414,12 +423,17 @@
   function fechar(canvas) {
     $("edicao").classList.add("md-hide");
     var f = fim;
+    if (img) { img.removeAttribute("src"); }
+    liberar(previa);
     img = null; previa = null; fim = null;
-    if (glPrevia) glPrevia.fonte = null;
+    if (glPrevia) liberar(glPrevia.c);
+    glPrevia = null;
     var tela = $("fe-tela");
     if (tela) { tela.width = tela.height = 1; }
     if (f) f(canvas || null);
   }
+  // leaving the page: give the chip memory back at once
+  addEventListener("pagehide", function () { if (glPrevia) liberar(glPrevia.c); glPrevia = null; });
 
-  window.InkEditorFoto = { abrir: abrir };
+  window.InkEditorFoto = { abrir: abrir, liberar: liberar };
 })();
