@@ -34,7 +34,17 @@ var worker_default = {
       return new Response(null, { status: 101, webSocket: par[0] });
     }
     if (url.pathname.startsWith("/net/github/")) return github(req, url);
-    const res = await env.ASSETS.fetch(req);
+    let res = await env.ASSETS.fetch(req);
+    // FRAME-HTML: the assets answer "x.html" with a 307 to "x", and Safari does not follow a redirect inside a frame of a
+    // page under COEP (the frame stays blank: the Code editor's extension host and webviews). For the paths that reach this
+    // worker, the .html address is answered with the file itself.
+    if ((res.status === 307 || res.status === 308) && /\.html$/.test(url.pathname) && (req.method === "GET" || req.method === "HEAD")) {
+      const loc = new URL(res.headers.get("Location") || "/", url);
+      if (loc.origin === url.origin) {
+        const r2 = await env.ASSETS.fetch(new Request(url.origin + loc.pathname + url.search, { method: req.method, headers: req.headers }));
+        if (r2.status === 200) res = r2;
+      }
+    }
     const semSw = /(?:^|;\s*)inknosw=1(?:;|$)/.test(req.headers.get("Cookie") || ""); // DOOR-CACHE, see guardar()
     if (res.status !== 404 || (req.method !== "GET" && req.method !== "HEAD")) {
       if (semSw && res.status === 200 && (req.method === "GET" || req.method === "HEAD")) {
