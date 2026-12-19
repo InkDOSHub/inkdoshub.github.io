@@ -41,7 +41,7 @@
   let erros = [];
   function vigiar(w, tag) {
     try {
-      w.addEventListener('error', (e) => erros.push(tag + ': ' + (e.message || 'error')));
+      w.addEventListener('error', (e) => erros.push(tag + ': ' + (e.message || (e.error && e.error.message) || (e.target && e.target.src ? 'could not load ' + e.target.src : 'error')) + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : '')), true);
       w.addEventListener('unhandledrejection', (e) => erros.push(tag + ': ' + String(e.reason && e.reason.message || e.reason).slice(0, 120)));
       // saving is recorded, not delivered: no Downloads, no share sheet
       w.__salvos = [];
@@ -150,8 +150,8 @@
   }
   const APPS = [['Home', '/'], ['InkTools', '/apps/inktools/'], ['Transfer', '/apps/transferir/'], ['Photos', '/apps/foto/'], ['Video', '/apps/video/'],
     ['Recorder', '/apps/gravador/'], ['Music', '/apps/musica/'], ['Code', '/apps/codigo/'], ['Commands', '/apps/comandos/'], ['Archives', '/apps/zip/'],
-    ['Security', '/apps/seguranca/'], ['PDF check', '/apps/seguranca/pdf'], ['Documents', '/inkdos/apps/documents/index.html?suite=1'], ['Spreadsheets', '/inkdos/apps/spreadsheets/index.html?suite=1'],
-    ['Presentations', '/inkdos/apps/presentations/index.html?suite=1'], ['EPUB', '/inkdos/apps/epub/index.html?suite=1'], ['PDF', '/inkdos/apps/pdf/index.html?suite=1'], ['Text', '/inkdos/apps/txt/index.html?suite=1'],
+    ['Security', '/apps/seguranca/'], ['PDF check', '/apps/seguranca/pdf'], ['Documents', '/inkdos/apps/documents/?suite=1'], ['Spreadsheets', '/inkdos/apps/spreadsheets/?suite=1'],
+    ['Presentations', '/inkdos/apps/presentations/?suite=1'], ['EPUB', '/inkdos/apps/epub/?suite=1'], ['PDF', '/inkdos/apps/pdf/?suite=1'], ['Text', '/inkdos/apps/txt/?suite=1'],
     ['InkCam', '/InkCam/'], ['InkBench', '/InkBench/']];
   async function abreApp(url) {
     erros = []; const w = await abrir(url); await sleep(1500);
@@ -223,7 +223,7 @@
     erros = []; const w = await abrir('/apps/foto/?t=' + Date.now()), d = w.document;
     await sleep(1200); const g = () => d.getElementById('grade').children.length; const antes = g();
     arquivos(d.getElementById('arquivos'), [new File([F.jpg], 'inktest-photo.jpg', { type: 'image/jpeg' })]);
-    await ate(() => g() > antes, 20000);
+    await ate(() => g() > antes, 20000).catch(() => { throw new Error('photo not in the library after 20 s; status "' + d.getElementById('status').textContent + '"' + (erros.length ? '; ' + erros.slice(0, 2).join(' | ') : '')); });
     limpeza.push(['Photos', limparFoto]);
     return 'photo added to the library (' + antes + ' → ' + g() + ')';
   }
@@ -241,7 +241,7 @@
   async function musica() {
     erros = []; const w = await abrir('/apps/musica/?t=' + Date.now()), d = w.document;
     await sleep(800); arquivos(d.getElementById('arquivos'), [F.wav]);
-    await ate(() => /tone-3s/.test(d.getElementById('lista').textContent), 15000);
+    await ate(() => /tone-3s/.test(d.getElementById('lista').textContent), 15000).catch(() => { throw new Error('track not in the list after 15 s: "' + d.getElementById('lista').textContent.slice(0, 60) + '"' + (erros.length ? '; ' + erros.slice(0, 2).join(' | ') : '')); });
     const li = [...d.getElementById('lista').children].find((x) => /tone-3s/.test(x.textContent)); clicar(li.querySelector('.t') || li);
     const a = d.querySelector('audio');
     await ate(() => a.readyState >= 1 && a.duration > 0, 15000);
@@ -276,7 +276,7 @@
     return '1 MB arrived identical in ' + s.toFixed(1) + ' s (' + (1 / s).toFixed(1) + ' MB/s)';
   }
   async function editor(app, file, salvar) {
-    erros = []; const w = await abrir('/inkdos/apps/' + app + '/index.html?suite=1&t=' + Date.now()), d = w.document;
+    erros = []; const w = await abrir('/inkdos/apps/' + app + '/?suite=1&t=' + Date.now()), d = w.document;
     await sleep(1500); const t0 = d.title;
     arquivos(await ate(() => d.getElementById('fileInput'), 15000), [file]);
     const base = file.name.replace(/\.[^.]+$/, '');
@@ -301,15 +301,26 @@
     const s = await ate(() => w.__salvos[0], 15000);
     return 'saved ' + s.name + ' (' + Math.round(s.size / 1024) + ' KB)';
   }
+  async function codigo() { // the editor is a frame inside the Code page; a blocked frame stays blank
+    erros = []; const w = await abrir('/apps/codigo/?t=' + Date.now()), d = w.document;
+    const f = await ate(() => d.querySelector('iframe'), 10000);
+    await ate(() => { const x = f.contentDocument; return x && x.querySelector('.monaco-workbench'); }, 90000, 500)
+      .catch(() => { let u = ''; try { u = f.contentWindow.location.href; } catch (_) { u = 'not readable'; } throw new Error('editor did not appear (frame at ' + u + ')' + (erros.length ? '; ' + erros[0] : '')); });
+    return 'VS Code editor loaded';
+  }
   async function terminal() {
     if (!$('o-term').checked) return 'skip';
     erros = []; const w = await abrir('/InkShell/?t=' + Date.now()), d = w.document;
     const linhas = () => (d.querySelector('.xterm-rows') || { textContent: '' }).textContent;
     await ate(() => /(⇒|[$#]) *$/.test(linhas().trim() + ' '), 240000, 500);
     const ta = await ate(() => d.querySelector('.xterm-helper-textarea'));
-    ta.focus(); // xterm takes typed text from input events (the way the iPhone keyboard sends it)
-    ta.dispatchEvent(new w.InputEvent('input', { data: 'echo ink$((6*7))ok\r', inputType: 'insertText', bubbles: true }));
-    await ate(() => /ink42ok/.test(linhas()), 30000);
+    let visto = false;
+    for (let k = 0; k < 4 && !visto; k++) {
+      ta.focus(); // xterm takes typed text from input events (the way the iPhone keyboard sends it)
+      ta.dispatchEvent(new w.InputEvent('input', { data: 'echo ink$((6*7))ok\r', inputType: 'insertText', bubbles: true }));
+      visto = await ate(() => /ink42ok/.test(linhas()), 15000).catch(() => false);
+    }
+    if (!visto) throw new Error('the command gave no answer; screen ends with: ' + JSON.stringify(linhas().slice(-90)));
     return 'started and ran a command';
   }
 
@@ -364,6 +375,7 @@
     await passo('EPUB', 'Open .epub', () => editor('epub', F.epub), 60000);
     await passo('PDF', 'Open .pdf', () => editor('pdf', F.three), 60000);
     await passo('Text', 'Open .txt and save (Ctrl+S)', () => editor('txt', F.txt, salvarCtrlS), 60000);
+    await passo('Code', 'Editor loads', codigo, 120000);
     await passo('Terminal', 'InkShell: start and run a command', terminal, 300000);
     for (const [g, fn] of limpeza) await passo('Clean up', g, fn, 30000);
     palco.src = 'about:blank'; $('palco-box').hidden = true;
