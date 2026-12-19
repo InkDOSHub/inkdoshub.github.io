@@ -6,17 +6,54 @@ const bib = InkBiblioteca("inkdoshub-fotos");
 let fotos = [], atual = -1, urls = new Map(), zoom = 0, giro = 0; // zoom 0 = fit to screen
 
 const urlDe = (f) => { if (!urls.has(f.id)) urls.set(f.id, URL.createObjectURL(f.blob)); return urls.get(f.id); };
-function soltar(f) { const u = urls.get(f.id); if (u) { URL.revokeObjectURL(u); urls.delete(f.id); } }
+function soltar(f) { const u = urls.get(f.id); if (u) { URL.revokeObjectURL(u); urls.delete(f.id); } const m = miniaturas.get(f.id); if (m) { URL.revokeObjectURL(m); miniaturas.delete(f.id); } }
+
+/* HUB-MEM (owner 19/12: the tab holds ~1.9 GB, it must not close): the grid shows small copies made in memory, one photo
+   decoded at a time and only when its square comes into view. A full-size <img> per square kept every photo decoded
+   (12 MP = 48 MB each, 48 MP = 192 MB). Nothing is written to disk. */
+const miniaturas = new Map(), LADO_MINI = 320;
+let filaMini = Promise.resolve();
+function miniatura(f) {
+  if (miniaturas.has(f.id)) return Promise.resolve(miniaturas.get(f.id));
+  const p = filaMini.then(() => new Promise((ok) => {
+    if (miniaturas.has(f.id)) return ok(miniaturas.get(f.id));
+    const im = new Image(), u = URL.createObjectURL(f.blob);
+    const fim = (url) => { im.onload = im.onerror = null; im.removeAttribute("src"); URL.revokeObjectURL(u); if (url) miniaturas.set(f.id, url); ok(url || null); };
+    im.onerror = () => fim(null);
+    im.onload = () => {
+      const w = im.naturalWidth, h = im.naturalHeight, k = Math.min(1, LADO_MINI / Math.min(w, h));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+      try { c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); } catch (_) { c.width = c.height = 0; return fim(null); }
+      c.toBlob((b) => { c.width = c.height = 0; fim(b ? URL.createObjectURL(b) : null); }, "image/jpeg", 0.85);
+    };
+    im.src = u;
+  }));
+  filaMini = p.catch(() => {});
+  return p;
+}
+const olho = "IntersectionObserver" in window ? new IntersectionObserver((es) => {
+  for (const e of es) {
+    if (!e.isIntersecting) continue;
+    olho.unobserve(e.target);
+    const img = e.target, f = img._foto;
+    miniatura(f).then((u) => { if (img.isConnected) img.src = u || urlDe(f); });
+  }
+}, { rootMargin: "300px" }) : null;
 
 function grade() {
   const g = $("grade");
+  if (olho) olho.disconnect();
   g.innerHTML = "";
   document.documentElement.classList.toggle("md-sem-itens", !fotos.length);
   $("status").textContent = fotos.length ? (fotos.length === 1 ? t("1 photo") : t("{n} photos", { n: fotos.length.toLocaleString(InkIdioma.atual) })) : "";
   fotos.forEach((f, i) => {
     const b = document.createElement("button");
     const img = document.createElement("img");
-    img.loading = "lazy"; img.decoding = "async"; img.alt = f.nome; img.src = urlDe(f);
+    img.decoding = "async"; img.alt = f.nome;
+    if (miniaturas.has(f.id)) img.src = miniaturas.get(f.id);
+    else if (olho) { img._foto = f; olho.observe(img); }
+    else { img.loading = "lazy"; img.src = urlDe(f); }
     b.title = f.nome;
     b.append(img);
     b.onclick = () => ver(i);

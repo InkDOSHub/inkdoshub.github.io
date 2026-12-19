@@ -39,7 +39,7 @@
       R.push((pula ? 'SKIP ' : 'FAIL ') + nome + ': ' + msg);
     }
   }
-  // HUB-CHECK v7: the iPhone (v5) could not open a new ffmpeg worker right after closing one ("loading the worker",
+  // HUB-CHECK v8: the iPhone (v5) could not open a new ffmpeg worker right after closing one ("loading the worker",
   // 0.0 s), but ran 6 jobs in one worker fine. So each worker is opened once and reused (slot = one per core); a worker
   // that dies is opened again, up to 3 times, 2 s apart. All are ended at the end of the run.
   const fixos = {};
@@ -97,7 +97,7 @@
     R.length = 0;
     corrida = { inicio: Date.now(), passo: '', fim: false }; salvar(corrida);
     const nav = navigator, est = nav.storage && nav.storage.estimate ? await nav.storage.estimate().catch(() => ({})) : {};
-    R.push('HUB-CHECK v7 · ' + new Date().toISOString().slice(0, 16));
+    R.push('HUB-CHECK v8 · ' + new Date().toISOString().slice(0, 16));
     R.push('device: ' + nav.userAgent);
     R.push('cores ' + (nav.hardwareConcurrency || '?') + ' · isolated ' + self.crossOriginIsolated + ' · storage free ' + (est.quota ? mb(est.quota - (est.usage || 0)) : '?'));
     let foto, fotoJpg, som, video;
@@ -150,7 +150,7 @@
       const a = aberturas.length, r = await (chamar('../../apps/video/cortar/cortar-worker.js?v=12', { arquivo: video, ini: 0, fim: 10, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso'));
       return [mb(r.blob.size), nota(a)].filter(Boolean).join(' · ');
     });
-    // HUB-CHECK v7: v6 timed the multithread runs with the worker opening, the 2 s pauses and the ffmpeg load inside, so
+    // HUB-CHECK v8: v6 timed the multithread runs with the worker opening, the 2 s pauses and the ffmpeg load inside, so
     // it was unfair to 1 core. Now both builds run the same export in their own worker (opened once, reused) and only the
     // ffmpeg time counts; 3 rounds in turn (1 core, 2 threads, 4 threads), median shown. 6 and 8 threads failed (v6).
     const MTW = 'mt-worker.js?v=4', ms = { 1: [], 2: [], 4: [] }, carga = {};
@@ -181,6 +181,8 @@
       return [mb(r.blob.size), nota(a)].filter(Boolean).join(' · ');
     });
     const IT = window.InkTools;
+    // HUB-MEM (owner 19/12: the tab holds ~1.9 GB): each section ends its workers before the next one opens more
+    fecharTodos();
     await passo('InkTools: ImageMagick, photo to 50% + to PDF', async () => {
       if (!IT) throw new Error('inktools.js did not load');
       const r = await IT.run('magick', ['foto.jpg', '-resize', '50%', 'meia.jpg'], { files: { 'foto.jpg': foto } });
@@ -203,6 +205,8 @@
       if (r.code) throw new Error(r.stderr.slice(0, 120));
       return mb(r.files['t.zip'].size);
     });
+    if (IT && IT.clear) IT.clear();
+    fecharTodos();
     // CORES: the same jobs one at a time, then several at the same time. Each job has its own single-thread worker
     // that reads the file in place and is ended right after (memory back), like the terminal does with its programs.
     const cortar = (slot) => chamar('../../apps/video/cortar/cortar-worker.js?v=12', { arquivo: video, ini: 0, fim: 5, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso', slot);
@@ -231,6 +235,7 @@
     const mix = [cortar,
       (slot) => chamar('../../apps/gravador/som-worker.js?v=1', { arquivo: som, ini: 0, dur: 600 }, () => true, slot),
       () => IT ? IT.run('7zz', ['a', '-tzip', 't.zip', 'video.mp4', 'som.m4a'], { files: { 'video.mp4': video, 'som.m4a': som } }) : Promise.reject(new Error('no InkTools'))];
+    fechar('../../apps/video/cortar/cortar-worker.js?v=12', 3); // the mixed jobs use 3 slots
     let soma = 0;
     await passo('Mixed jobs one at a time (export + sound piece + zip)', async () => { pular(video, 'video'); pular(som, 'sound'); const t0 = performance.now(), a = aberturas.length; await lote(1, mix); soma = performance.now() - t0; return nota(a); });
     if (nucleos > 1) await passo('Mixed jobs at the same time, one core each', async () => {
@@ -261,7 +266,7 @@
   if (ant && !ant.fim && ant.passo) {
     $('caiu').hidden = false;
     $('caiu').textContent = 'The last run stopped at: "' + ant.passo + '" (the tab was closed, probably out of memory).';
-    $('saida').value = 'HUB-CHECK v7 · TAB CLOSED during: ' + ant.passo + ' · ' + navigator.userAgent;
+    $('saida').value = 'HUB-CHECK v8 · TAB CLOSED during: ' + ant.passo + ' · ' + navigator.userAgent;
     $('copiar').disabled = false;
   }
 })();
