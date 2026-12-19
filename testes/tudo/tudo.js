@@ -287,14 +287,17 @@
     erros = []; palco2.hidden = false;
     const [A, B] = await Promise.all([abrir('/apps/transferir/?t=' + Date.now()), abrir('/apps/transferir/?t=' + Date.now() + 1, palco2)]);
     const a = A.document, b = B.document;
+    // each wait names its phase and what both windows show, so a device failure says where it stopped
+    const tela = (d) => ['estado', 'atual'].map((id) => (d.getElementById(id) || {}).textContent || '').join(' ').replace(/\s+/g, ' ').trim().slice(0, 90);
+    const fase = (nome, p) => p.catch((e) => { throw new Error(e.message + ' at "' + nome + '" · sender: ' + (tela(b) || '-') + ' · receiver: ' + (tela(a) || '-')); });
     clicar(a.getElementById('bcriar'));
-    const code = await ate(() => (a.getElementById('codigo').textContent || '').trim(), 20000);
+    const code = await fase('code from the PeerJS server', ate(() => (a.getElementById('codigo').textContent || '').trim(), 20000));
     b.getElementById('ecodigo').value = code; b.getElementById('ecodigo').dispatchEvent(new B.Event('input', { bubbles: true }));
     clicar(b.getElementById('bentrar'));
-    clicar(await ate(() => visivel(a.querySelector('#aceite button.principal')) && a.querySelector('#aceite button.principal'), 30000));
-    await ate(() => visivel(b.getElementById('sala')) && visivel(a.getElementById('sala')), 30000);
+    clicar(await fase('join request reaches the receiver', ate(() => visivel(a.querySelector('#aceite button.principal')) && a.querySelector('#aceite button.principal'), 30000)));
+    await fase('direct connection (WebRTC)', ate(() => visivel(b.getElementById('sala')) && visivel(a.getElementById('sala')), 30000));
     const t0 = performance.now(); arquivos(b.getElementById('arq'), [F.big]);
-    const l = await ate(() => [...a.querySelectorAll('#lista a')].find((x) => /random-1MB/.test(x.textContent + x.download)), 60000);
+    const l = await fase('1 MB file arrives', ate(() => [...a.querySelectorAll('#lista a')].find((x) => /random-1MB/.test(x.textContent + x.download)), 60000));
     const s = (performance.now() - t0) / 1000; const got = await (await fetch(l.href)).blob();
     palco2.hidden = true; palco2.src = 'about:blank';
     if (got.size !== F.big.size || await sha(got) !== await sha(F.big)) throw new Error('file arrived different (' + got.size + ' B)');
