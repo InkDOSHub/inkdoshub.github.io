@@ -1,0 +1,14 @@
+OK   online, first visit / — 200 [public, max-age=60, stale-while-revalidate=31536000], "InkDOS Hub: free online documents, PDF, ", 337 chars
+OK   online, first visit /apps/inktools/ — 200 [public, max-age=60, stale-while-revalidate=31536000], "InkTools · InkDOS Hub", 777 chars
+OK   online, first visit /inkdos/apps/txt/ — 200 [public, max-age=60, stale-while-revalidate=31536000], "Untitled.txt — InkDOS Plain Text", 188 chars
+OK   cookie inknosw=1 set (asks the server to keep files on disk)
+OK   offline, visited / — 200 [public, max-age=60, stale-while-revalidate=31536000], "InkDOS Hub: free online documents, PDF, ", 337 chars
+OK   offline, visited /apps/inktools/ — 200 [public, max-age=60, stale-while-revalidate=31536000], "InkTools · InkDOS Hub", 777 chars
+OK   offline, visited /inkdos/apps/txt/ — 200 [public, max-age=60, stale-while-revalidate=31536000], "Untitled.txt — InkDOS Plain Text", 188 chars
+FAIL offline, never visited /apps/transferir/ — page.goto: net::ERR_INTERNET_DISCONNECTED at https://claude-hub-xeos-offline-hub.inkdos.wo
+FAIL offline, never visited /inkdos/apps/pdf/ — page.goto: net::ERR_INTERNET_DISCONNECTED at https://claude-hub-xeos-offline-hub.inkdos.wo
+FAIL offline after 5.5 min, visited / — page.goto: net::ERR_INTERNET_DISCONNECTED at https://claude-hub-xeos-offline-hub.inkdos.wo
+FAIL offline after 5.5 min, visited /apps/inktools/ — page.goto: net::ERR_INTERNET_DISCONNECTED at https://claude-hub-xeos-offline-hub.inkdos.wo
+FAIL offline after 5.5 min, visited /inkdos/apps/txt/ — page.goto: net::ERR_INTERNET_DISCONNECTED at https://claude-hub-xeos-offline-hub.inkdos.wo
+=== SUMMARY ===
+XEOS-OFFLINE [chromium]: FAIL 7/12 (bigger is better)
