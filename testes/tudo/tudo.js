@@ -49,6 +49,14 @@
       // a folder picker (computers) would wait for a person: the apps then take the same list-of-files path as on iPhone
       try { if (w.showDirectoryPicker) w.showDirectoryPicker = undefined; } catch (_) {}
       if (w.showSaveFilePicker) w.showSaveFilePicker = async (o) => ({ name: (o && o.suggestedName) || 'file', createWritable: async () => { const parts = []; return { write: async (d) => { parts.push(d && d.data !== undefined ? d.data : d); }, close: async () => { const b = new Blob(parts); w.__salvos.push({ via: 'save window', name: (o && o.suggestedName) || 'file', size: b.size, blob: b }); } }; } });
+      // a browser with neither (WebKit on Linux, older Safari) saves through a download link: caught here before the
+      // page's download panel, so nothing lands in Downloads either
+      w.addEventListener('click', (e) => {
+        const a = e.target && e.target.closest && e.target.closest('a[download]');
+        if (!a || !/^(blob|data):/.test(a.href)) return;
+        e.preventDefault(); e.stopImmediatePropagation();
+        fetch(a.href).then((r) => r.blob()).then((b) => w.__salvos.push({ via: 'download', name: a.download || 'file', size: b.size, blob: b }));
+      }, true);
       if (w.navigator.share) try { Object.defineProperty(w.navigator, 'share', { configurable: true, value: async (d) => { for (const f of (d && d.files) || []) w.__salvos.push({ via: 'share', name: f.name, size: f.size, blob: f }); } }); } catch (_) {}
       
     } catch (_) {}

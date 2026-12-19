@@ -5,8 +5,10 @@
 import { chromium, webkit } from 'playwright';
 import fs from 'node:fs';
 const WK = process.argv[2] === 'webkit', LOCAL = new URL('../../../testes/tudo/', import.meta.url).pathname;
-const b = await (WK ? webkit : chromium).launch({ args: WK ? [] : ['--autoplay-policy=no-user-gesture-required'] });
-const ctx = await b.newContext({ viewport: { width: 430, height: 932 } });
+// a profile on disk, like a person's browser (a throwaway profile keeps no files in IndexedDB on WebKit)
+const prof = fs.mkdtempSync('/tmp/tudo-prof-');
+const ctx = await (WK ? webkit : chromium).launchPersistentContext(prof, { viewport: { width: 430, height: 932 }, args: WK ? [] : ['--autoplay-policy=no-user-gesture-required'] });
+const b = { close: () => ctx.close() };
 const BASE = (process.env.BASE || 'https://hub.inkdos.workers.dev').replace(/\/$/, ''), HOST = new URL(BASE).host.replace(/\./g, '\\.');
 const types = { js: 'text/javascript', html: 'text/html' };
 await ctx.route(new RegExp(HOST + '/testes/tudo/'), (r) => {
@@ -15,7 +17,7 @@ await ctx.route(new RegExp(HOST + '/testes/tudo/'), (r) => {
   r.fulfill({ body: fs.readFileSync(f), contentType: types[p.split('.').pop()] || 'application/octet-stream',
     headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'cross-origin' } });
 });
-const p = await ctx.newPage(); p.on('pageerror', (e) => console.log('page error:', e.message));
+const p = ctx.pages()[0] || await ctx.newPage(); p.on('pageerror', (e) => console.log('page error:', e.message));
 await p.goto(BASE + '/testes/tudo/?auto' + (process.env.ONLY ? '&only=' + encodeURIComponent(process.env.ONLY) : ''));
 let shown = 0;
 for (let i = 0; i < 1200; i++) {
