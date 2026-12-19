@@ -19,17 +19,22 @@ const open = async (path) => {
   } catch (e) { return { ok: false, how: String(e.message).split('\n')[0].slice(0, 90) }; }
 };
 const check = (name, r) => { rows.push([r.ok, name + ' — ' + r.how]); console.log((r.ok ? 'OK   ' : 'FAIL ') + name + ' — ' + r.how); };
-const VISIT = ['/', '/apps/inktools/', '/inkdos/apps/txt/'], NEVER = ['/apps/transferir/', '/inkdos/apps/pdf/'];
+const VISIT = ['/', '/apps/inktools/', '/inkdos/apps/txt/'], NEVER = ['/apps/transferir/', '/inkdos/apps/pdf/'], WARM = ['/apps/musica/', '/inkdos/apps/epub/'];
 for (const u of VISIT) check('online, first visit ' + u, await open(u));
 const ck = (await ctx.cookies(BASE)).find((c) => c.name === 'inknosw');
 rows.push([!!ck, 'cookie inknosw=1 set (asks the server to keep files on disk)']); console.log((ck ? 'OK   ' : 'FAIL ') + 'cookie inknosw ' + (ck ? 'set' : 'missing'));
+// warmed: fetched by the page (what the Offline panel would do), never opened
+const warm = await p.evaluate(async (us) => { const out = []; for (const u of us) { const r = await fetch(u, { cache: 'reload' }); const t = await r.text(); out.push(r.status + ' ' + t.length); } return out.join(', '); }, WARM);
+console.log('warmed by fetch: ' + warm);
 await ctx.setOffline(true);
+for (const u of WARM) check('offline, fetched by the page but never opened ' + u, await open(u));
 for (const u of VISIT) check('offline, visited ' + u, await open(u));
 for (const u of NEVER) check('offline, never visited ' + u, await open(u));
 if (process.env.WAIT !== '0') {
   await ctx.setOffline(false); await p.goto('about:blank'); await ctx.setOffline(true);
   console.log('waiting 330 s (past max-age)...'); await new Promise((r) => setTimeout(r, 330000));
   for (const u of VISIT) check('offline after 5.5 min, visited ' + u, await open(u));
+  for (const u of WARM) check('offline after 5.5 min, fetched by the page ' + u, await open(u));
 }
 await ctx.close();
 const ok = rows.filter((r) => r[0]).length;
