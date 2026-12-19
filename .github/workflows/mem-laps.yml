@@ -15,7 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         browser: [webkit]
-        hop: [none, coop]
+        hop: [same, coop]
+        steps: ['audio,video']
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -33,7 +34,7 @@ jobs:
           ls -la
       - name: MEM-LAPS [CI-${{ matrix.browser }}] hop=${{ matrix.hop }}
         timeout-minutes: 45
-        env: { BROWSER: '${{ matrix.browser }}', MEDIA: /tmp/media, LAPS: '3', HOP: '${{ matrix.hop }}' }
+        env: { BROWSER: '${{ matrix.browser }}', MEDIA: /tmp/media, LAPS: '3', HOP: '${{ matrix.hop }}', STEPS: '${{ matrix.steps }}' }
         run: set -o pipefail; timeout 2650 node tools/testes/mem-laps.mjs 2>&1 | tee laps.log
       - name: Summary
         if: always()

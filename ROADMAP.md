@@ -23,6 +23,7 @@ Rewritten on 2026-12-14 (the InkOS protocol items ended with InkOS and InkSoC, c
 
 | Item | Before | After |
 |---|---|---|
+| HUB-MEM: the home page is not isolated (`_headers`), so app -> home -> app opens a new web process and the old one ends; Photos frees its WebGL contexts and canvases on close/save. `tools/testes/mem-laps.mjs` (3 laps Photos -> Recorder -> Edit video, one tab) | WebKit kept an app's memory after leaving it, even on a new page: app arrival 748-1250 MB, peak 1579-1846 MB, home at the end 700-873 MB [CI-WebKit] (the back-forward cache was not the cause: blocking it changed nothing) | Through the home: app arrival 400-620 MB, peak 1100-1215 MB, home 310-340 MB [CI-WebKit] |
 | JOBS-JOURNAL (owner 17/12: never lose work): every long job keeps a journal on the private disk (`assets/trabalhos.js`); on reopen: Continue (opens the source copy alone) or Discard. Video (chip and ffmpeg), transcription, Zip extract and create, InkTools. CI `trabalhos.yml` closes the tab mid-job and checks the result | A closed tab or a locked screen started the job again (owner: 2.99 GB, 5:45 video) | Video ffmpeg 75 s, closed at 50%: 2250/2250 frames, PSNR 42.8 (no shift at joins) [CI-Chromium]; zip 4.5 GB extract closed at 40%: Continue went on alone, 45/45 files equal [CI-Chromium] (a closed tab's Worker can hold the files a few seconds: the new one waits up to 60 s); 1.2 GB create, transcription: same result as with no close |
 | VIDEO-PIECES: ffmpeg export in 30 s video pieces kept on disk, joined at the end, sound encoded once | One long ffmpeg run: a close lost all of it | At most 30 s of work lost |
 | CHECK-30S: transcription in 30 s pieces (was 10 min) | A close lost up to 10 min | At most 30 s lost |
@@ -45,7 +46,8 @@ Rewritten on 2026-12-14 (the InkOS protocol items ended with InkOS and InkSoC, c
 
 - **A second core for a second job:** each job locked to its own core (e.g. a transcription and a video export at the
   same time, each in its own Worker reading its file in place), instead of several cores for one job.
-- Photos: saving a 12 MP photo costs +111 MB [CI-Chromium]; fine today, watch bigger photos.
+- Photos: saving a 12 MP photo costs +111 MB [CI-Chromium]; fine today, watch bigger photos. The grid shows each photo at full
+  size (a 12 MP photo = 48 MB decoded); MEM-LAPS Photos arrival grows ~+230 MB per saved 12 MP photo [CI-WebKit] (iOS may subsample).
 
 ## Next
 

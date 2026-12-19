@@ -96,6 +96,7 @@ const NOBF = process.env.NOBF === '1';
 if (NOBF) await page.addInitScript(() => addEventListener('unload', () => {}));
 let restored = 0; const logs = [];
 page.on('console', (m) => { logs.push(m.type() + ': ' + m.text().slice(0, 200)); if (logs.length > 200) logs.shift(); });
+page.on('response', (r) => { if (r.status() >= 400) logs.push('http ' + r.status() + ' ' + r.url().slice(0, 160)); });
 page.on('pageerror', (e) => logs.push('pageerror: ' + String(e).slice(0, 200)));
 page.on('console', (m) => { if (m.text() === 'MEMLAPS-bf') restored++; });
 await page.addInitScript(() => addEventListener('pageshow', (e) => { if (e.persisted) console.log('MEMLAPS-bf'); }));
