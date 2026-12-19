@@ -20,7 +20,7 @@
   function guardar(extra) { try { localStorage.setItem(KEY, JSON.stringify({ res, extra: extra || null, ua: navigator.userAgent })); } catch (_) {} }
   const ONLY = (new URLSearchParams(location.search).get('only') || '').toLowerCase().split(',').filter(Boolean); // ?only=archives,terminal
   async function passo(grupo, nome, fn, limite = 120000) {
-    if (ONLY.length && grupo !== 'Setup' && !ONLY.includes(grupo.toLowerCase())) return null;
+    if (ONLY.length && grupo !== 'Setup' && grupo !== 'Clean up' && !ONLY.includes(grupo.toLowerCase())) return null; // clean-up always runs
     const li = linha(grupo + ' · ' + nome), t0 = performance.now();
     guardar(grupo + ' · ' + nome);
     let ok = false, nota = '';
@@ -332,9 +332,10 @@
       .catch(() => { let u = ''; try { u = f.contentWindow.location.href; } catch (_) { u = 'not readable'; } throw new Error('editor did not appear (frame at ' + u + ')' + (erros.length ? '; ' + erros[0] : '')); });
     return 'VS Code editor loaded';
   }
+  // the test terminal keeps nothing: no saved session is offered or overwritten (ukrestore=0), and no disk is used (data=0)
   async function terminal() {
     if (!$('o-term').checked) return 'skip';
-    erros = []; const w = await abrir('/InkShell/?t=' + Date.now()), d = w.document;
+    erros = []; const w = await abrir('/InkShell/?ukrestore=0&data=0&t=' + Date.now()), d = w.document;
     const linhas = () => (d.querySelector('.xterm-rows') || { textContent: '' }).textContent;
     await ate(() => /(⇒|[$#]) *$/.test(linhas().trim() + ' '), 240000, 500);
     const ta = await ate(() => d.querySelector('.xterm-helper-textarea'));
