@@ -1,0 +1,37 @@
+name: XEOS-OFFLINE Hub with no service worker, no internet
+# Measures whether the Hub opens offline in a browser without service workers (XeOS): tools/testes/xeos-offline/run.mjs
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/xeos-offline.yml', 'tools/testes/xeos-offline/**']
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'Site (a Workers preview); empty = live'
+        required: false
+        default: ''
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Playwright 1.65.1
+        timeout-minutes: 12
+        run: timeout 600 sh -c 'npm i -s --no-save --no-package-lock playwright@1.65.1 && npx playwright install --with-deps ${{ matrix.browser }}'
+      - name: Offline test [${{ matrix.browser }}]
+        env:
+          BASE: ${{ inputs.base }}
+        run: timeout 900 node tools/testes/xeos-offline/run.mjs ${{ matrix.browser }}
+      - name: Summary
+        if: always()
+        run: cat xeos-offline-*.txt 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || echo "no result"

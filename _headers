@@ -2,6 +2,7 @@
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
   Cross-Origin-Resource-Policy: cross-origin
+  Cache-Control: public, max-age=60, stale-while-revalidate=31536000
 
 /apps/editar-pdf/native/*
   Cache-Control: no-cache

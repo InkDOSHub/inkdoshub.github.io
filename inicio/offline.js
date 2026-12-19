@@ -23,7 +23,11 @@
   var btn = document.getElementById("btn-offline");
   // inkHubNativo was the Windows app (closed 2026-12-14); on the web it is always undefined.
   var N = window.inkHubNativo || null;
-  if (!btn || (!N && (!("caches" in window) || !("serviceWorker" in navigator)))) { if (btn) btn.closest(".menu-offline").hidden = true; return; }
+  // XEOS-OFFLINE: with no service worker (XeOS: WebKit inside an app) the browser's own disk cache is the offline copy. Every file of
+  // the site is sent with stale-while-revalidate (_headers), so a page seen once opens with no internet; Offline / Update here
+  // fetch each stored file at its real address so the apps never opened are on the disk too (nothing kept twice in Cache Storage).
+  var DISCO = !N && !("serviceWorker" in navigator);
+  if (!btn || (!N && !("caches" in window))) { if (btn) btn.closest(".menu-offline").hidden = true; return; }
   var info = btn.querySelector("small");
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw-portal.js", { scope: "./" }).catch(function () {});
 
@@ -47,7 +51,7 @@
   function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return (b < 16 ? "0" : "") + b.toString(16); }).join(""); }
   function baixarConferido(a) {
     function tarefa() {
-      return fetch(chave(a[0]) + "?inkoff=" + a[2], { cache: "reload" }).then(function (r) {
+      return fetch(DISCO ? chave(a[0]) : chave(a[0]) + "?inkoff=" + a[2], { cache: "reload" }).then(function (r) {
         if (!r.ok) throw new Error(a[0]);
         var tipo = r.headers.get("Content-Type");
         return r.arrayBuffer().then(function (buf) {
@@ -86,6 +90,7 @@
         var a = fila[i++];
         // "?inkoff=" + file number: a new address for each version, so the GitHub CDN does not serve the old one
         return baixarConferido(a).then(function (r) {
+          if (DISCO) return; // the browser's disk cache now holds it (XEOS-OFFLINE)
           return c.put(chave(a[0]), r);
         }).then(function () {
           if (parou) return;
