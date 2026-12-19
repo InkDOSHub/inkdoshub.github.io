@@ -8,3 +8,13 @@
   Cache-Control: no-cache
   Content-Type: text/plain; charset=utf-8
 
+
+# HUB-MEM (19/12): the home page alone is not isolated. Going app -> home -> app then changes browsing context group, and
+# WebKit opens a new web process and ends the old one, so an app's memory is given back when you leave it
+# (MEM-LAPS [CI-WebKit]: app arrival 748-1055 -> 478-618 MB, peak 1625 -> 1213 MB). The home uses no SharedArrayBuffer.
+/
+  ! Cross-Origin-Opener-Policy
+  ! Cross-Origin-Embedder-Policy
+/index.html
+  ! Cross-Origin-Opener-Policy
+  ! Cross-Origin-Embedder-Policy
