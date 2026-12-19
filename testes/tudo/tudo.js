@@ -136,6 +136,20 @@
     return Object.keys(F).length + ' files';
   }
 
+  // ---------- 0. offline copy ----------
+  async function copiaOffline() {
+    let m = null;
+    try { const c = await caches.open('inkdoshub-offline'); const r = await c.match(location.origin + '/__offline__/manifesto.json'); m = r && await r.json(); } catch (_) {}
+    if (!m) return 'no offline copy on this device: the apps come from the site';
+    const site = await (await fetch('/inicio/manifesto.json?inkoff', { cache: 'no-store' })).json();
+    const hoje = {}; for (const g of site.grupos) for (const a of g.arquivos) hoje[a[0]] = a[2];
+    const velhos = {}; let n = 0;
+    for (const g of m.grupos) for (const a of g.arquivos) if (a[2] && hoje[a[0]] && hoje[a[0]] !== a[2]) { n++; velhos[g.nome || g.id] = 1; }
+    if (n) throw new Error('the offline copy on this device is older than the site: ' + n + ' file(s) in ' + Object.keys(velhos).join(', ') +
+      '. The apps below run that older copy. Tap "Update" at the bottom of the Home screen, then test again.');
+    return 'offline copy up to date';
+  }
+
   // ---------- 1. pages and links ----------
   async function links() {
     const base = location.origin + '/';
@@ -156,7 +170,7 @@
     if (ruins.length) throw new Error(ruins.length + ' broken of ' + (paginas.length + n) + ': ' + ruins.slice(0, 6).join(', '));
     return (paginas.length + n) + ' pages and files, all OK';
   }
-  const APPS = [['Home', '/'], ['InkTools', '/apps/inktools/'], ['Transfer', '/apps/transferir/'], ['Photos', '/apps/foto/'], ['Video', '/apps/video/'],
+  const APPS = [['InkTools', '/apps/inktools/'], ['Transfer', '/apps/transferir/'], ['Photos', '/apps/foto/'], ['Video', '/apps/video/'],
     ['Recorder', '/apps/gravador/'], ['Music', '/apps/musica/'], ['Code', '/apps/codigo/'], ['Commands', '/apps/comandos/'], ['Archives', '/apps/zip/'],
     ['Security', '/apps/seguranca/'], ['PDF check', '/apps/seguranca/pdf'], ['Documents', '/inkdos/apps/documents/?suite=1'], ['Spreadsheets', '/inkdos/apps/spreadsheets/?suite=1'],
     ['Presentations', '/inkdos/apps/presentations/?suite=1'], ['EPUB', '/inkdos/apps/epub/?suite=1'], ['PDF', '/inkdos/apps/pdf/?suite=1'], ['Text', '/inkdos/apps/txt/?suite=1'],
@@ -230,41 +244,43 @@
   async function fotos() {
     erros = []; const w = await abrir('/apps/foto/?t=' + Date.now()), d = w.document;
     await sleep(1200); const g = () => d.getElementById('grade').children.length; const antes = g();
+    limpeza.push(['Photos', limparFoto]);
     arquivos(d.getElementById('arquivos'), [new File([F.jpg], 'inktest-photo.jpg', { type: 'image/jpeg' })]);
     await ate(() => g() > antes, 20000).catch(() => { throw new Error('photo not in the library after 20 s; status "' + d.getElementById('status').textContent + '"' + (erros.length ? '; ' + erros.slice(0, 2).join(' | ') : '')); });
-    limpeza.push(['Photos', limparFoto]);
     return 'photo added to the library (' + antes + ' → ' + g() + ')';
   }
   async function limparFoto() {
-    const w = await abrir('/apps/foto/?t=' + Date.now()), d = w.document; await sleep(1500);
-    w.confirm = () => true;
-    const it = [...d.getElementById('grade').children].find((x) => /inktest-photo/.test(x.textContent + (x.getAttribute('aria-label') || '') + (x.title || '') + (x.querySelector('img') ? x.querySelector('img').alt : '')));
-    const alvo = it || d.getElementById('grade').lastElementChild; if (!alvo) return 'nothing to remove';
-    clicar(alvo.querySelector('button,img,a') || alvo); await sleep(800);
-    const n = d.getElementById('grade').children.length; clicar(d.getElementById('apagar'));
-    await sleep(500); const sim = [...d.querySelectorAll('button')].find((b) => visivel(b) && /^(Delete|Apagar|Excluir)$/i.test(b.textContent.trim())); if (sim) sim.click();
-    await ate(() => d.getElementById('grade').children.length < n || !d.body.contains(alvo), 8000).catch(() => {});
-    return 'test photo removed';
+    let n = 0;
+    for (let k = 0; k < 10; k++) {
+      const w = await abrir('/apps/foto/?t=' + Date.now()), d = w.document; await sleep(1500); w.confirm = () => true;
+      const it = [...d.getElementById('grade').children].find((x) => /inktest-photo/.test(x.title || ''));
+      if (!it) break;
+      clicar(it); await sleep(800); clicar(d.getElementById('apagar')); n++; await sleep(800);
+    }
+    return n ? n + ' test photo(s) removed' : 'nothing to remove';
   }
   async function musica() {
     erros = []; const w = await abrir('/apps/musica/?t=' + Date.now()), d = w.document;
-    await sleep(800); arquivos(d.getElementById('arquivos'), [F.wav]);
+    await sleep(800); limpeza.push(['Music', limparMusica]); arquivos(d.getElementById('arquivos'), [F.wav]);
     await ate(() => /tone-3s/.test(d.getElementById('lista').textContent), 15000).catch(() => { throw new Error('track not in the list after 15 s: "' + d.getElementById('lista').textContent.slice(0, 60) + '"' + (erros.length ? '; ' + erros.slice(0, 2).join(' | ') : '')); });
     const li = [...d.getElementById('lista').children].find((x) => /tone-3s/.test(x.textContent)); clicar(li.querySelector('.t') || li);
     const a = d.querySelector('audio');
-    await ate(() => a.readyState >= 1 && a.duration > 0, 15000);
-    limpeza.push(['Music', limparMusica]);
-    const dur = a.duration; a.pause();
-    if (Math.abs(dur - 3) > 0.3) throw new Error('duration ' + dur.toFixed(2) + ' s, wanted 3');
-    return 'track loaded, ' + dur.toFixed(1) + ' s';
+    await ate(() => a.src, 5000).catch(() => { throw new Error('the player did not take the track'); });
+    // iPhone Safari reads a sound only after a tap on the page, so the length is checked where the browser allows it
+    const leu = await ate(() => a.readyState >= 1 && a.duration > 0, 6000).then(() => true, () => false); a.pause();
+    if (!leu) return 'track in the list and in the player (this browser reads the sound only after a tap)';
+    if (Math.abs(a.duration - 3) > 0.3) throw new Error('duration ' + a.duration.toFixed(2) + ' s, wanted 3');
+    return 'track loaded, ' + a.duration.toFixed(1) + ' s';
   }
   async function limparMusica() {
     const w = await abrir('/apps/musica/?t=' + Date.now()), d = w.document; await sleep(1500); w.confirm = () => true;
-    const li = [...d.getElementById('lista').children].find((x) => /tone-3s/.test(x.textContent)); if (!li) return 'nothing to remove';
-    const x = li.querySelector('.x');
-    if (!x) throw new Error('no remove button on the test track');
-    x.click(); await ate(() => !/tone-3s/.test(d.getElementById('lista').textContent), 8000);
-    return 'test track removed';
+    let n = 0;
+    for (let k = 0; k < 20; k++) {
+      const li = [...d.getElementById('lista').children].find((x) => /tone-3s/.test(x.textContent)); if (!li) break;
+      clicar(li.querySelector('.x')); n++; await ate(() => !d.body.contains(li) || li.textContent.indexOf('tone-3s') < 0, 8000).catch(() => {}); await sleep(300);
+    }
+    if (/tone-3s/.test(d.getElementById('lista').textContent)) throw new Error('a test track is still in the list');
+    return n ? n + ' test track(s) removed' : 'nothing to remove';
   }
   async function transferir() {
     erros = []; palco2.hidden = false;
@@ -346,6 +362,7 @@
     let lock = null; try { lock = await navigator.wakeLock.request('screen'); } catch (_) {}
     ingles();
     await passo('Setup', 'Make the test files', fazerArquivos, 30000);
+    await passo('Setup', 'Offline copy up to date', copiaOffline, 30000);
     await passo('Site', 'Every page and file linked from the home page', links, 180000);
     for (const [n, u] of APPS) await passo('Open', n, () => abreApp(u), 45000);
     const T = (id, files, set, esp, lim) => passo('InkTools', id, () => ferramenta(id, files, set, esp), lim || 200000);
