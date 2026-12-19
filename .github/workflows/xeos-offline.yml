@@ -31,7 +31,7 @@ jobs:
       - name: Offline test [${{ matrix.browser }}]
         env:
           BASE: ${{ inputs.base }}
-        run: timeout 900 node tools/testes/xeos-offline/run.mjs ${{ matrix.browser }} || true
+        run: timeout 900 node tools/testes/xeos-offline/run.mjs ${{ matrix.browser }}
       - name: Summary
         if: always()
         run: cat xeos-offline-*.txt 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || echo "no result"

@@ -56,3 +56,4 @@ await ctx.close();
 const ok = rows.filter((r) => r[0]).length;
 const out = rows.map(([g, t]) => (g ? 'OK   ' : 'FAIL ') + t).join('\n') + `\n=== SUMMARY ===\nXEOS-OFFLINE [${MODE}]: ${ok === rows.length ? 'OK' : 'FAIL'} ${ok}/${rows.length} (bigger is better)`;
 fs.writeFileSync(`xeos-offline-${MODE}.txt`, out + '\n'); console.log(out);
+await new Promise((r) => setTimeout(r, 10)); process.exit(ok === rows.length ? 0 : 1);
