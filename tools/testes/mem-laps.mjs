@@ -94,7 +94,9 @@ const say = (s) => { console.log(s); lines.push(s); };
 // NOBF=1: an unload listener keeps every page out of the back-forward cache, to see what that cache holds
 const NOBF = process.env.NOBF === '1';
 if (NOBF) await page.addInitScript(() => addEventListener('unload', () => {}));
-let restored = 0;
+let restored = 0; const logs = [];
+page.on('console', (m) => { logs.push(m.type() + ': ' + m.text().slice(0, 200)); if (logs.length > 200) logs.shift(); });
+page.on('pageerror', (e) => logs.push('pageerror: ' + String(e).slice(0, 200)));
 page.on('console', (m) => { if (m.text() === 'MEMLAPS-bf') restored++; });
 await page.addInitScript(() => addEventListener('pageshow', (e) => { if (e.persisted) console.log('MEMLAPS-bf'); }));
 try {
@@ -114,7 +116,11 @@ try {
   }
   await page.goto(BASE + 'index.html'); await wait(15000);
   say(`home page at the end: ${webPss()} MB`);
-} catch (e) { err = String(e && e.stack || e).slice(0, 400); }
+} catch (e) {
+  err = String(e && e.stack || e).slice(0, 400);
+  try { say('page at the error: ' + page.url() + ' | ' + (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').slice(0, 600)); } catch (_) {}
+  say('last console: ' + logs.slice(-15).join(' || '));
+}
 clearInterval(sampler);
 const arr = (s) => rows.filter((r) => r.s === s).map((r) => r.arrive);
 const sum = ['=== SUMMARY ===', `${TAG} MEM-LAPS: one tab, app to app (${STEPS.join(' -> ')}) x ${LAPS}; page memory MB, smaller is better`, ...lines,
