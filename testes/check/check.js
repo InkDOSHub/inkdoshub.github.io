@@ -145,6 +145,7 @@
         '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', '-y', '/v.mp4'], '/v.mp4')], 'video.mp4', { type: 'video/mp4' });
       return mb(video.size);
     });
+    fechar('gerar-worker.js?v=2'); // the media are made: its memory back before the exports
     await passo('Edit video: export 10 s to 720p (single-thread, reads the file in place)', async () => {
       pular(video, 'video');
       const a = aberturas.length, r = await (chamar('../../apps/video/cortar/cortar-worker.js?v=12', { arquivo: video, ini: 0, fim: 10, som: true, soSom: false, altura: 720 }, (d) => d.tipo !== 'progresso'));
@@ -153,6 +154,7 @@
     // HUB-CHECK v8: v6 timed the multithread runs with the worker opening, the 2 s pauses and the ffmpeg load inside, so
     // it was unfair to 1 core. Now both builds run the same export in their own worker (opened once, reused) and only the
     // ffmpeg time counts; 3 rounds in turn (1 core, 2 threads, 4 threads), median shown. 6 and 8 threads failed (v6).
+    fechar('../../apps/video/cortar/cortar-worker.js?v=12'); // reopened for "extract the sound"
     const MTW = 'mt-worker.js?v=4', ms = { 1: [], 2: [], 4: [] }, carga = {};
     const med = (l) => { const o = l.slice().sort((x, y) => x - y); return o[Math.floor(o.length / 2)]; };
     for (let volta = 1; volta <= 3; volta++) {
@@ -217,12 +219,14 @@
     }
     const nucleos = Math.max(1, Math.min(4, nav.hardwareConcurrency || 1)), tempos = {};
     // open the 4 export workers first, outside the timing (v6: reopen pauses were inside the times)
-    if (video) await passo('Cores: open 4 export workers (not timed in the next steps)', async () => {
+    if (video) await passo('Cores: open ' + Math.min(2, nucleos) + ' export workers (not timed in the next steps)', async () => {
       const a = aberturas.length;
-      for (let slot = 0; slot < 4; slot++) await chamar('../../apps/video/cortar/cortar-worker.js?v=12', { arquivo: video, ini: 0, fim: 0.5, som: false, soSom: false, altura: 0 }, (d) => d.tipo !== 'progresso', slot);
+      for (let slot = 0; slot < Math.min(2, nucleos); slot++) await chamar('../../apps/video/cortar/cortar-worker.js?v=12', { arquivo: video, ini: 0, fim: 0.5, som: false, soSom: false, altura: 0 }, (d) => d.tipo !== 'progresso', slot);
       return nota(a);
     });
-    for (const n of [1, 2, 4]) {
+    // HUB-MEM (owner 19/12): at most 2 at a time. 4 exports at once peaked 2292 MB [CI-WebKit], over the ~1.9 GB a tab
+    // holds, and no app runs 4 jobs at once (v7 measured it: 4 at once 1.63x).
+    for (const n of [1, 2]) {
       if (n > 1 && n > nucleos) continue;
       await passo('Cores: 4 video exports (5 s to 720p), ' + n + ' at a time', async () => {
         pular(video, 'video');
@@ -235,7 +239,7 @@
     const mix = [cortar,
       (slot) => chamar('../../apps/gravador/som-worker.js?v=1', { arquivo: som, ini: 0, dur: 600 }, () => true, slot),
       () => IT ? IT.run('7zz', ['a', '-tzip', 't.zip', 'video.mp4', 'som.m4a'], { files: { 'video.mp4': video, 'som.m4a': som } }) : Promise.reject(new Error('no InkTools'))];
-    fechar('../../apps/video/cortar/cortar-worker.js?v=12', 3); // the mixed jobs use 3 slots
+    fechar('../../apps/video/cortar/cortar-worker.js?v=12', 1); // the mixed jobs: one export, one sound piece, one zip
     let soma = 0;
     await passo('Mixed jobs one at a time (export + sound piece + zip)', async () => { pular(video, 'video'); pular(som, 'sound'); const t0 = performance.now(), a = aberturas.length; await lote(1, mix); soma = performance.now() - t0; return nota(a); });
     if (nucleos > 1) await passo('Mixed jobs at the same time, one core each', async () => {
