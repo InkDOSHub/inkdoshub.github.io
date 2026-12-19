@@ -3,7 +3,7 @@ name: MEM-LAPS Hub memory app to app in one tab
 on:
   push:
     branches: ['claude/**']
-    paths: ['tools/testes/mem-laps.mjs', '.github/workflows/mem-laps.yml']
+    paths: ['tools/testes/mem-laps.mjs', '.github/workflows/mem-laps.yml', 'apps/foto/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [webkit, chromium]
+        browser: [webkit]
+        nobf: ['0', '1']
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -30,9 +31,9 @@ jobs:
           ffmpeg -v error -y -f lavfi -i "sine=f=440:d=600" -ac 2 -ar 44100 -c:a aac -b:a 64k audio10m.m4a
           ffmpeg -v error -y -f lavfi -i testsrc2=size=1920x1080:rate=30 -f lavfi -i sine=f=300 -t 20 -c:v libx264 -preset ultrafast -b:v 40M -minrate 40M -maxrate 40M -bufsize 20M -pix_fmt yuv420p -c:a aac -shortest video100.mp4
           ls -la
-      - name: MEM-LAPS [CI-${{ matrix.browser }}]
+      - name: MEM-LAPS [CI-${{ matrix.browser }}] nobf=${{ matrix.nobf }}
         timeout-minutes: 45
-        env: { BROWSER: '${{ matrix.browser }}', MEDIA: /tmp/media, LAPS: '3' }
+        env: { BROWSER: '${{ matrix.browser }}', MEDIA: /tmp/media, LAPS: '3', NOBF: '${{ matrix.nobf }}' }
         run: set -o pipefail; timeout 2650 node tools/testes/mem-laps.mjs 2>&1 | tee laps.log
       - name: Summary
         if: always()

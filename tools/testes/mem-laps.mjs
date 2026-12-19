@@ -86,7 +86,14 @@ const JOB = {
 const URL_OF = { foto: 'apps/foto/', audio: 'apps/gravador/', video: 'apps/video/' };
 const rows = [], lines = []; let err = '';
 const say = (s) => { console.log(s); lines.push(s); };
+// NOBF=1: an unload listener keeps every page out of the back-forward cache, to see what that cache holds
+const NOBF = process.env.NOBF === '1';
+if (NOBF) await page.addInitScript(() => addEventListener('unload', () => {}));
+let restored = 0;
+page.on('console', (m) => { if (m.text() === 'MEMLAPS-bf') restored++; });
+await page.addInitScript(() => addEventListener('pageshow', (e) => { if (e.persisted) console.log('MEMLAPS-bf'); }));
 try {
+  say(`back-forward cache: ${NOBF ? 'blocked' : 'allowed'}`);
   await page.goto(BASE + 'index.html'); await wait(5000);
   say(`home page: ${webPss()} MB`);
   for (let L = 1; L <= LAPS; L++) {
@@ -106,7 +113,7 @@ clearInterval(sampler);
 const arr = (s) => rows.filter((r) => r.s === s).map((r) => r.arrive);
 const sum = ['=== SUMMARY ===', `${TAG} MEM-LAPS: one tab, app to app (${STEPS.join(' -> ')}) x ${LAPS}; page memory MB, smaller is better`, ...lines,
   ...STEPS.map((s) => `${s}: arrival ${arr(s).join(' / ')} MB (lap 1 -> ${LAPS}: ${arr(s).length > 1 ? arr(s).at(-1) - arr(s)[0] : '?'} MB), peaks ${rows.filter((r) => r.s === s).map((r) => r.pk).join(' / ')}`),
-  `max peak ${Math.max(0, ...rows.map((r) => r.pk))} MB`,
+  `max peak ${Math.max(0, ...rows.map((r) => r.pk))} MB; pages restored from back-forward cache: ${restored}`,
   `RESULT ${!err && rows.length === LAPS * STEPS.length ? 'OK (measure)' : 'FAIL'}${err ? '; ERROR ' + err : ''}`].join('\n');
 console.log(sum);
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '```\n' + sum + '\n```\n');
