@@ -33,7 +33,7 @@ const kept = await p.evaluate(async (nome) => {
   const it = [...document.querySelectorAll('.off-item')].find((b) => (b.querySelector('.off-nome') || {}).textContent === nome);
   if (!it) return 'group not found: ' + [...document.querySelectorAll('.off-nome')].map((e) => e.textContent).join(' | ');
   it.click();
-  for (let i = 0; i < 240; i++) { await new Promise((r) => setTimeout(r, 1000)); if (it.querySelector('.off-check.on') && !document.querySelector('.off-baixando')) return 'kept in ' + (i + 1) + ' s; ' + (document.querySelector('.off-status') || {}).textContent; }
+  for (let i = 0; i < 240; i++) { await new Promise((r) => setTimeout(r, 1000)); const st = (document.querySelector('.off-status') || {}).textContent || ''; if (/✓/.test(st)) return 'kept in ' + (i + 1) + ' s; ' + st; }
   return 'timeout: ' + (document.querySelector('.off-status') || {}).textContent;
 }, NOME);
 rows.push([/^kept/.test(kept), 'Offline panel: keep the document apps — ' + kept]); console.log('panel: ' + kept);
