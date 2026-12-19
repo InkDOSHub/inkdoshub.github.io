@@ -150,11 +150,19 @@ async function caseVideoMT(arq = 'video500.mp4') {
 // check - the device check page (testes/check/, all steps incl. the cores test); its own result lines are printed
 async function caseCheck() {
   const page = await fresh('testes/check/');
+  // peak per step: the step running is the last line of the list
+  const porPasso = new Map(); let fim = false;
+  const amostra = (async () => { while (!fim) {
+    const n = await page.evaluate(() => { const l = document.querySelectorAll('#passos li'); return l.length ? l[l.length - 1].querySelector('.n').textContent.slice(0, 80) : ''; }).catch(() => '');
+    const k = n; if (k) porPasso.set(k, Math.max(porPasso.get(k) || 0, webPss()));
+    await new Promise((x) => setTimeout(x, 300)); } })();
   const m = await measure(async () => {
     await page.click('#ir');
     await page.waitForFunction(() => /RESULT/.test(document.getElementById('saida').value), null, { timeout: 1500000 });
     return await page.$eval('#saida', (e) => e.value);
   });
+  fim = true; await amostra;
+  for (const [k, v] of porPasso) say(`  step peak ${String(v).padStart(5)} MB | ${k}`);
   for (const l of String(m.v || '').split('\n')) say('  check| ' + l);
   if (m.v && !/RESULT OK/.test(m.v)) m.err = new Error((m.v.match(/^FAIL.*$/m) || ['check page FAIL'])[0]);
   R.push(['check', 'Hub check page (all steps, cores test)', m]);
