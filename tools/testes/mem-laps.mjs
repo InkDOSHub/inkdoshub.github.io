@@ -17,6 +17,8 @@ const MEDIA = process.env.MEDIA || '/tmp/media', LAPS = +(process.env.LAPS || 3)
 const STEPS = (process.env.STEPS || 'foto,audio,video').split(',');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+// HOP: none = app to app; same = through the home page; coop = through a home page that is not isolated
+const HOP = process.env.HOP || 'none';
 const server = http.createServer((req, res) => {
   const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   let f = path.join(ROOT, p);
@@ -25,7 +27,10 @@ const server = http.createServer((req, res) => {
   if (!fs.existsSync(f) && fs.existsSync(f + '.html')) f += '.html';
   fs.readFile(f, (err, data) => {
     if (err) { res.writeHead(404); return res.end('not found'); }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'cross-origin', 'Cache-Control': 'no-store' });
+    // HOP=coop: the home page is not isolated, so going app -> home -> app changes browsing context group (a new process in WebKit)
+    const home = HOP === 'coop' && (p === '/' || p === '/index.html');
+    res.writeHead(200, Object.assign({ 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cross-Origin-Resource-Policy': 'cross-origin', 'Cache-Control': 'no-store' },
+      home ? {} : { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' }));
     res.end(data);
   });
 });
@@ -93,11 +98,12 @@ let restored = 0;
 page.on('console', (m) => { if (m.text() === 'MEMLAPS-bf') restored++; });
 await page.addInitScript(() => addEventListener('pageshow', (e) => { if (e.persisted) console.log('MEMLAPS-bf'); }));
 try {
-  say(`back-forward cache: ${NOBF ? 'blocked' : 'allowed'}`);
+  say(`back-forward cache: ${NOBF ? 'blocked' : 'allowed'}; hop: ${HOP}`);
   await page.goto(BASE + 'index.html'); await wait(5000);
   say(`home page: ${webPss()} MB`);
   for (let L = 1; L <= LAPS; L++) {
     for (const s of STEPS) {
+      if (HOP !== 'none') { await page.goto(BASE + 'index.html'); await wait(5000); say(`  home: ${webPss()} MB`); }
       await page.goto(BASE + URL_OF[s]); await wait(5000);
       const arrive = webPss(); peak = arrive; const t0 = Date.now();
       const v = await JOB[s]();
