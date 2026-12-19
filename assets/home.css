@@ -168,3 +168,4 @@ button.off-item:hover{background:var(--accent-soft)}
 .guia-passos li::before{content:counter(g);grid-row:span 2;width:24px;height:24px;border-radius:50%;background:var(--text);color:var(--card);font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center}
 .guia-passos strong{font-size:14px}
 .guia-passos span{color:var(--muted)}
+.has-upd{position:relative}.has-upd::after{content:"";position:absolute;top:4px;right:4px;width:10px;height:10px;border-radius:50%;background:#ff3b30;box-shadow:0 0 0 2px var(--card,#fff);pointer-events:none} #btn-offline.has-upd::after{right:auto;left:22px;top:6px;width:8px;height:8px} /* UPD-DOT: a new version waits (Update installs it); on Offline, the dot sits on its icon */

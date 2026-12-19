@@ -243,7 +243,7 @@
       estado().then(function (m) {
         var quer = guardados(m); quer.__base = 1;
         return sincronizar(quer, function (p) { atualizar.textContent = t("Update") + " " + p + "%"; });
-      }).then(appTambem).then(function (r) { atualizar.textContent = t("Update"); if (r === "pronto") { dizer(t("Installing the new app… it reopens by itself."), "ok"); return; } dizer(t("Up to date") + " ✓", "ok"); marcarBotao(); if (aviso) { aviso.remove(); aviso = null; } desenhar(); },
+      }).then(appTambem).then(function (r) { atualizar.textContent = t("Update"); if (r === "pronto") { dizer(t("Installing the new app… it reopens by itself."), "ok"); return; } dizer(t("Up to date") + " ✓", "ok"); marcarBotao(); ponto(false); if (aviso) { aviso.remove(); aviso = null; } desenhar(); },
         function () { atualizar.textContent = t("Update"); dizer(t("Failed, try again"), "erro"); }).then(function () { atualizar.disabled = false; contar(); });
     };
     desenhar(); contar();
@@ -284,11 +284,22 @@
     });
     document.body.appendChild(aviso);
   }).observe(document.body, { childList: true });
+  // UPD-DOT (like the terminal): a red dot on the menu and on Offline while a new version waits; nothing downloads until Update.
+  // Checked when the home screen opens and again when it comes back to the screen (phones keep tabs open for days), at most every 10 min.
+  function ponto(sim) {
+    [document.querySelector("#menu-inicio > summary"), btn].forEach(function (e) { if (e) e.classList.toggle("has-upd", !!sim); });
+  }
+  var ultimo = 0;
+  function conferir() {
+    if (navigator.onLine === false || Date.now() - ultimo < 600000) return;
+    ultimo = Date.now();
   estado().then(function (m) {
     btn.setAttribute("aria-pressed", m ? "true" : "false");
     if (!m) return;
     site().then(function (n) {
-      if (n.versao === m.versao || !mudou(m, n) || document.querySelector(".aviso-atualizar")) return;
+      if (n.versao === m.versao || !mudou(m, n)) return;
+      ponto(true);
+      if (document.querySelector(".aviso-atualizar")) return;
       info.textContent = t("Update available");
       aviso = el("button", "aviso-atualizar", N ? t("Update") : t("Update available") + " · " + t("Update")); aviso.type = "button";
       aviso.addEventListener("click", function () {
@@ -300,6 +311,9 @@
       document.body.appendChild(aviso);
     }).catch(function () {});
   });
+  }
+  conferir();
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") conferir(); });
 
   /* ---------- after using a heavy app that is not stored: offer to store it ---------- */
   var RECUSOU = "inkdoshub-offline-recusou";
