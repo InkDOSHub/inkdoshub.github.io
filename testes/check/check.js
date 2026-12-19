@@ -256,8 +256,11 @@
     corrida.fim = true; salvar(corrida);
     $('saida').value = R.join('\n');
     $('ir').disabled = false; $('copiar').disabled = false;
+    if (AUTO) $('copiar').scrollIntoView({ block: 'center' });
   }
 
+  // ?auto=1 (owner 19/12: test on the iPhone with one tap): the run starts by itself; only "Copy result" is left to tap
+  const AUTO = /[?&]auto=1(&|$)/.test(location.search);
   $('ir').onclick = () => { rodar(); };
   $('copiar').onclick = () => {
     const txt = $('saida').value;
@@ -273,4 +276,7 @@
     $('saida').value = 'HUB-CHECK v8 · TAB CLOSED during: ' + ant.passo + ' · ' + navigator.userAgent;
     $('copiar').disabled = false;
   }
+  // after a closed tab the run does not start again by itself (it could close the tab over and over): Start does it
+  if (AUTO && !(ant && !ant.fim && ant.passo)) rodar();
+  else if (AUTO) $('caiu').textContent += ' Tap Start to run it again.';
 })();
