@@ -74,6 +74,7 @@
   }
   function arquivos(input, files) {
     const w = input.ownerDocument.defaultView, dt = new w.DataTransfer();
+    input.setAttribute('data-inkdos-no-resume', ''); // the document apps keep no copy of a test file in their Recent list
     for (const f of files) dt.items.add(new w.File([f], f.name, { type: f.type }));
     input.files = dt.files; input.dispatchEvent(new w.Event('change', { bubbles: true })); input.dispatchEvent(new w.Event('input', { bubbles: true }));
   }
@@ -304,7 +305,11 @@
     await sleep(1500); const t0 = d.title;
     arquivos(await ate(() => d.getElementById('fileInput'), 15000), [file]);
     const base = file.name.replace(/\.[^.]+$/, '');
-    await ate(() => d.title !== t0 && d.title.includes(base), 30000);
+    // a file the app reopened by itself (Recent list, tab reloaded) makes it ask "open in a new tab?": the answer is Replace
+    await ate(() => {
+      const r = [...d.querySelectorAll('button')].find((b) => visivel(b) && /^Replace$/.test(b.textContent.trim())); if (r) r.click();
+      return d.title !== t0 && d.title.includes(base);
+    }, 30000).catch(() => { throw new Error('file not open after 30 s (title "' + d.title.slice(0, 50) + '")' + (erros.length ? '; ' + erros[0] : '')); });
     let nota = 'opened (' + d.body.innerText.length + ' characters on screen)';
     if (salvar) { const r = await salvar(w, d); nota += '; ' + r; }
     if (erros.length) throw new Error(erros[0]);
@@ -331,6 +336,23 @@
     await ate(() => { const x = f.contentDocument; return x && x.querySelector('.monaco-workbench'); }, 90000, 500)
       .catch(() => { let u = ''; try { u = f.contentWindow.location.href; } catch (_) { u = 'not readable'; } throw new Error('editor did not appear (frame at ' + u + ')' + (erros.length ? '; ' + erros[0] : '')); });
     return 'VS Code editor loaded';
+  }
+  // earlier runs (before data-inkdos-no-resume) left the test files in the document apps' Recent lists: removed by name
+  const NOMES = ['documento-1pag.docx', 'planilha-50linhas.xlsx', 'apresentacao-3slides.pptx', 'livro-3cap.epub', 'three.pdf', 'texto-teste.txt'];
+  async function limparRecentes() {
+    let n = 0;
+    for (const app of ['documents', 'spreadsheets', 'presentations', 'epub', 'pdf', 'txt']) {
+      const w = await abrir('/inkdos/apps/' + app + '/?suite=1&t=' + Date.now()), d = w.document; await sleep(2000);
+      for (let k = 0; k < 12; k++) {
+        const x = [...d.querySelectorAll('[aria-label="Remove from recent"]')].find((e) => { const row = e.parentElement; return row && NOMES.some((nm) => row.textContent.includes(nm)); });
+        if (!x) break;
+        x.click();
+        const ok = await ate(() => [...d.querySelectorAll('button')].find((b) => visivel(b) && b.textContent.trim() === 'Continue'), 5000).catch(() => null);
+        if (!ok) throw new Error(app + ': the remove question did not appear');
+        ok.click(); n++; await ate(() => !d.body.contains(x), 5000).catch(() => {}); await sleep(300);
+      }
+    }
+    return n ? n + ' test file(s) removed from Recent lists' : 'nothing to remove';
   }
   // the test terminal keeps nothing: no saved session is offered or overwritten (ukrestore=0), and no disk is used (data=0)
   async function terminal() {
@@ -404,6 +426,7 @@
     await passo('Code', 'Editor loads', codigo, 120000);
     await passo('Terminal', 'InkShell: start and run a command', terminal, 300000);
     for (const [g, fn] of limpeza) await passo('Clean up', g, fn, 30000);
+    await passo('Clean up', 'Recent files in the document apps', limparRecentes, 90000);
     palco.src = 'about:blank'; $('palco-box').hidden = true;
     if (lock) lock.release().catch(() => {});
     fim();
