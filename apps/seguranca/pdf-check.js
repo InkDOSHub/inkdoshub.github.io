@@ -46,12 +46,8 @@ const PdfCheck = (function () {
       });
   }
 
-  function relatorio(f, u8, raw, desc) {
-    var ofusc = /\/[A-Za-z]*#[0-9A-Fa-f]{2}/.test(raw);
-    var s = normNomes(raw) + "\n" + normNomes(desc);
-    var A = [],
-      det = [],
-      links = [];
+  // Each function below adds what it finds to the list A: n = how bad, t = title, d = explanation.
+  function checkFileEnds(raw, A) {
     var cab = raw.indexOf("%PDF-");
     if (cab < 0)
       A.push({
@@ -81,6 +77,9 @@ const PdfCheck = (function () {
         t: T("Dados escondidos após o fim", "Hidden data after the end"),
         d: depois + T(" bytes depois de %%EOF.", " bytes after %%EOF."),
       });
+  }
+
+  function checkActions(s, A) {
     var js = conta(s, /\/(JS|JavaScript)\b/g),
       oa = conta(s, /\/OpenAction\b/g),
       aa = conta(s, /\/AA\b/g);
@@ -125,6 +124,9 @@ const PdfCheck = (function () {
             " action(s) that can open files or run commands on the computer.",
           ),
       });
+  }
+
+  function checkContents(s, A) {
     var ef = conta(s, /\/EmbeddedFiles?\b/g);
     if (ef)
       A.push({
@@ -162,6 +164,9 @@ const PdfCheck = (function () {
         t: T("Importa dados / abre embutidos", "Imports data / opens embedded"),
         d: imp + T(" ação(ões) ImportData ou GoToE.", " ImportData or GoToE action(s)."),
       });
+  }
+
+  function checkSending(s, A) {
     var sub = conta(s, /\/SubmitForm\b/g);
     if (sub)
       A.push({
@@ -183,6 +188,10 @@ const PdfCheck = (function () {
             " link(s) to external files. Can leak network credentials on Windows.",
           ),
       });
+  }
+
+  function findLinks(s) {
+    var links = [];
     var ru = /\/URI\s*\(((?:\\.|[^\\)])*)\)/g,
       mu,
       vist = {};
@@ -193,6 +202,10 @@ const PdfCheck = (function () {
         links.push(url);
       }
     }
+    return links;
+  }
+
+  function checkLinks(s, links, A) {
     var nUri = conta(s, /\/URI\b/g);
     if (nUri) {
       var ruins = links.filter(function (u) {
@@ -215,6 +228,10 @@ const PdfCheck = (function () {
             : T("Confira o destino antes de clicar.", "Check where they go before clicking.")),
       });
     }
+  }
+
+  function checkFormats(raw, s, A) {
+    var ofusc = /\/[A-Za-z]*#[0-9A-Fa-f]{2}/.test(raw);
     if (ofusc)
       A.push({
         n: "medio",
@@ -235,8 +252,11 @@ const PdfCheck = (function () {
         ),
       });
     var af = conta(s, /\/AcroForm\b/g);
-    if (af && !xfa)
+    if (af && !conta(s, /\/XFA\b/g))
       A.push({ n: "baixo", t: T("Formulário", "Form"), d: T("Tem campos para preencher.", "Has fillable fields.") });
+  }
+
+  function checkEncryption(raw, A) {
     var enc = /\/Encrypt\b/.test(raw);
     if (enc) {
       var pm = raw.match(/\/P\s+(-?\d+)/),
@@ -276,6 +296,10 @@ const PdfCheck = (function () {
           T(". A análise do conteúdo cifrado é limitada.", ". Scanning of encrypted content is limited."),
       });
     }
+  }
+
+  function details(f, raw, s) {
+    var det = [];
     var pags = conta(s, /\/Type\s*\/Page\b/g),
       upd = conta(raw, /%%EOF/g),
       os = conta(raw, /\/ObjStm\b/g),
@@ -296,6 +320,12 @@ const PdfCheck = (function () {
       cri = s.match(/\/Creator\s*\(([^)]{1,120})\)/);
     if (cri) det.push({ t: T("Criado com", "Created with"), d: cri[1] });
     if (prod) det.push({ t: T("Gerado por", "Produced by"), d: prod[1] });
+    return det;
+  }
+
+  // achou: how many times each kind of dangerous part can be taken out as the file is;
+  // soComp: there are some that only show up inside compressed parts.
+  function findRemovable(raw, desc) {
     var achou = {},
       nr = normNomes(raw),
       nd = normNomes(desc);
@@ -314,7 +344,23 @@ const PdfCheck = (function () {
         })
       );
     });
-    state.ultimo = { f: f, u8: u8, A: A, links: links, det: det, achou: achou, soComp: soComp };
+    return { achou: achou, soComp: soComp };
+  }
+
+  function relatorio(f, u8, raw, desc) {
+    var s = normNomes(raw) + "\n" + normNomes(desc);
+    var A = [],
+      links = findLinks(s);
+    checkFileEnds(raw, A);
+    checkActions(s, A);
+    checkContents(s, A);
+    checkSending(s, A);
+    checkLinks(s, links, A);
+    checkFormats(raw, s, A);
+    checkEncryption(raw, A);
+    var det = details(f, raw, s),
+      rem = findRemovable(raw, desc);
+    state.ultimo = { f: f, u8: u8, A: A, links: links, det: det, achou: rem.achou, soComp: rem.soComp };
     PdfResult.mostrar(A, f, links, det);
   }
 

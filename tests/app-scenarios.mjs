@@ -179,9 +179,12 @@ const cleanBatch = (files) =>
     await step("cleaned");
     await tab.click("#alterados summary");
     await tab.click("#alterados > button >> nth=0");
+    await tab.waitForTimeout(400);
     await tab.click("#alterados li button >> nth=0");
+    await tab.waitForTimeout(400);
     await tab.dispatchEvent("#copia-zip summary", "click"); // a message of the Hub may cover it
     await tab.dispatchEvent("button.parte", "click");
+    await tab.waitForTimeout(400);
     await tab.dispatchEvent("#lote-log", "click");
     await tab.waitForTimeout(500);
     await step("all saved");

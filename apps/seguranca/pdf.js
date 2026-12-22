@@ -1,6 +1,6 @@
 // Check PDF security: scans raw bytes and decompressed object streams for risky PDF features. Runs only on this device.
 // Files: pdf-page.js, pdf-bytes.js, pdf-zip.js, pdf-names.js (what is dangerous), pdf-check.js, pdf-remove.js,
-// pdf-result.js, pdf-save.js, pdf-batch.js; this one starts the page and listens to it.
+// pdf-result.js, pdf-save.js, pdf-batch.js, pdf-batch-result.js; this one starts the page and listens to it.
 (function () {
   const { pt, T, state, baixar } = PdfPage;
   const { analisar } = PdfCheck;
