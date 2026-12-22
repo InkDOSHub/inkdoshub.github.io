@@ -296,6 +296,161 @@ async function stopExport({ tab, step }) {
 }
 
 const withoutSeconds = (page) => page.replace(/· [\d.]+ s\b/g, "· s");
+async function editPhoto({ tab, step }) {
+  const press = (button) => tab.dispatchEvent(button, "click"); // some of them are in the menu of the bar
+  await tab.setInputFiles("#arquivos", file("photo.png", png(300, 200), "image/png"));
+  await tab.waitForTimeout(500);
+  await step("photo added");
+  await tab.waitForTimeout(300);
+  await press("#editar");
+  await tab.waitForTimeout(500);
+  const drawn = async (name) => {
+    await tab.waitForTimeout(150);
+    const pixels = await tab.evaluate(() => {
+      const canvas = document.querySelector("#fe-tela");
+      const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+      let sum = 7;
+      for (const value of data) sum = (sum * 31 + value) % 4294967291;
+      return `${canvas.width}x${canvas.height} ${sum}`;
+    });
+    await step(`${name}: ${pixels}`); // the pixels are part of the name of the step, so they are compared too
+  };
+  const slide = (id, value) =>
+    tab.evaluate(
+      ([field, now]) => {
+        const input = document.getElementById(`fe-${field}`);
+        input.value = now;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      },
+      [id, value],
+    );
+  await drawn("editor open");
+  for (const id of ["exposicao", "brilho", "contraste", "saturacao", "calor", "tom"]) {
+    await slide(id, 40);
+    await drawn(id);
+  }
+  await tab.dblclick("#fe-ajustar label >> nth=0");
+  await drawn("exposure back to 0");
+  await press("#fe-aba-recortar");
+  await drawn("crop");
+  for (const button of await tab.locator("#fe-props button").all()) {
+    await button.click();
+    await drawn(`ratio ${await button.textContent()}`);
+  }
+  for (const [corner, x, y] of [
+    ["nw", 40, 30],
+    ["se", -50, -20],
+    ["ne", -15, 25],
+    ["sw", 20, -10],
+  ]) {
+    const box = await tab.locator(`#fe-recorte [data-c=${corner}]`).boundingBox();
+    await tab.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await tab.mouse.down();
+    await tab.mouse.move(box.x + box.width / 2 + x, box.y + box.height / 2 + y, { steps: 3 });
+    await tab.mouse.up();
+    await drawn(`corner ${corner}`);
+  }
+  await press("#fe-girar");
+  await drawn("turned");
+  await press("#fe-espelhar");
+  await drawn("mirrored");
+  await slide("endireitar", 12);
+  await drawn("straightened");
+  await press("#fe-aba-ajustar");
+  await drawn("result");
+  await press("#fe-salvar");
+  await tab.waitForSelector("#edicao", { state: "hidden" });
+  await tab.waitForTimeout(600);
+  await step("copy saved");
+  await press("#editar");
+  await tab.waitForTimeout(400);
+  await slide("brilho", 10);
+  await press("#fe-desfazer");
+  await drawn("reset");
+  await press("#fe-cancelar");
+  await step("cancelled");
+}
+
+// What the home screen kept for the app that opens the file, as text.
+async function readKeptFiles() {
+  const lines = [];
+  for (const { name } of await indexedDB.databases()) {
+    const base = await new Promise((done, failed) => {
+      const request = indexedDB.open(name);
+      request.onsuccess = () => done(request.result);
+      request.onerror = () => failed(request.error);
+    });
+    for (const store of base.objectStoreNames) {
+      const read = (method) =>
+        new Promise((done) => {
+          const request = base.transaction(store).objectStore(store)[method]();
+          request.onsuccess = () => done(request.result);
+        });
+      const plain = (key, value) =>
+        value instanceof ArrayBuffer || ArrayBuffer.isView(value) ? `${value.byteLength} bytes` : value;
+      const values = await read("getAll");
+      lines.push(`${name}/${store} ${JSON.stringify(await read("getAllKeys"))} ${JSON.stringify(values, plain)}`);
+    }
+    base.close();
+  }
+  return lines.join("; ").replace(/"(lastModified|at|ctime|mtime)":\d+/g, '"$1":0');
+}
+
+async function openFromHome({ tab, step }) {
+  const home = tab.url();
+  // the app itself does not open: only its address and the file kept for it matter here
+  await tab.route(
+    (url) => /^\/(apps|inkdos)\//.test(url.pathname),
+    (route) =>
+      route.request().isNavigationRequest()
+        ? route.fulfill({ contentType: "text/html", body: "<body>the app" })
+        : route.continue(),
+  );
+  const open = async (...names) => {
+    const files = names.map((name) => file(name, Buffer.from(`content of ${name}`)));
+    await tab.setInputFiles("#abrir-arquivo", files);
+    await tab.waitForTimeout(600);
+  };
+  const alone = "a.docx b.csv c.key d.pdf e.epub f.md g.png h.mov i.flac j.7z k.py Makefile l.unknown".split(" ");
+  for (const name of alone) {
+    await open(name);
+    await step(`${name}: ${await tab.evaluate(readKeptFiles)}`);
+    if (!/^\/(index\.html)?$/.test(new URL(tab.url()).pathname)) await tab.goto(home);
+    await tab.waitForTimeout(400);
+  }
+  await open("k.py", "m.swift");
+  await tab.click(".bloqueado button"); // Code is hidden at first: show it again
+  await tab.waitForTimeout(600);
+  await step(`code shown: ${await tab.evaluate(readKeptFiles)}`);
+  await tab.goto(home);
+  await tab.waitForTimeout(400);
+  const mixed = ["a.png", "b.jpg", "c.docx", "d.docx", "e.swift", "f.unknown", "g.wav"];
+  await open(...mixed);
+  await step("several files");
+  await tab.dispatchEvent("#btn-editar", "click"); // in the menu
+  await step("customize");
+  await tab.click(".workspace-grid [data-app=foto]");
+  await step("photos hidden");
+  const [from, to] = await Promise.all(
+    ["musica", "video"].map((app) => tab.locator(`.workspace-grid [data-app=${app}]`).boundingBox()),
+  );
+  await tab.mouse.move(from.x + 20, from.y + 20);
+  await tab.mouse.down();
+  await tab.mouse.move(to.x + 10, to.y + 20, { steps: 6 });
+  await tab.mouse.up();
+  await tab.waitForTimeout(200);
+  await step("an app dragged to another place");
+  await tab.dispatchEvent("#btn-editar", "click"); // in the menu
+  await tab.reload();
+  await tab.waitForTimeout(500);
+  await step("opened again");
+  await open(...mixed);
+  await step("several files, photos hidden");
+  await tab.click(".bloqueado button");
+  await tab.waitForTimeout(600);
+  await step(`photos shown again: ${await tab.evaluate(readKeptFiles)}`);
+}
+
 // Percent and speed change from run to run.
 const withoutSpeed = (page) =>
   withoutSeconds(page)
@@ -340,6 +495,13 @@ export const SCENARIOS = [
     clean: withoutSpeed,
     run: stopExport,
   },
+  { name: "photo editor", page: "apps/foto/index.html", run: editPhoto },
+  { name: "photo editor without the graphics chip", page: "apps/foto/index.html?gpu=0", run: editPhoto },
+  { name: "photo tour", page: "apps/foto/index.html", run: ({ tour }) => tour("") },
+  { name: "commands tour", page: "apps/comandos/index.html", run: ({ tour }) => tour("", 200) },
+  { name: "home opens files", page: "index.html", run: openFromHome },
+  // without the button that downloads a language and opens the page again
+  { name: "home tour", page: "index.html", run: ({ tour }) => tour("principal") },
   { name: "zip archive", page: "apps/zip/index.html", run: archives },
   { name: "zip app package", page: "apps/zip/index.html", run: appPackage },
   // 7-Zip writes the time of day in the archive: only the size is compared
