@@ -1,4 +1,8 @@
 // Small made-up files the tests open: PDF, PNG, WAV, ZIP, Apple files. Nothing here comes from a real person.
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 
 const text = (value) => Buffer.from(value, "latin1");
@@ -150,4 +154,19 @@ export function program() {
     words(0x32, 24, 2, 0xf0000, 0x110000, 0),
     Buffer.alloc(200, 7),
   ]);
+}
+
+// A test picture with a tone, made by the ffmpeg of this computer.
+export function shortVideo(seconds = 4) {
+  const folder = mkdtempSync(join(tmpdir(), "short-video-"));
+  const target = join(folder, "clip.mp4");
+  const sources = ["testsrc2=size=640x360:rate=30", "sine=f=300"].flatMap((source) => ["-f", "lavfi", "-i", source]);
+  const codecs = "-c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac".split(" ");
+  const run = spawnSync("ffmpeg", ["-v", "error", ...sources, "-t", String(seconds), ...codecs, target]);
+  try {
+    if (run.status !== 0) throw new Error("this scenario needs ffmpeg with libx264 on this computer");
+    return readFileSync(target);
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
 }

@@ -1,7 +1,7 @@
 // What apps-same.mjs does in each app: the page to open and the steps to take there.
 // run({ tab, step, tour }): tab is the Playwright page, step(name) notes what the page looks like now, and
 // tour(skip, most) uses every control of the page once (skip: controls to leave out).
-import { infoPlist, plist, png, profile, program, riskyPdf, safePdf, wav, zip } from "./fixtures.mjs";
+import { infoPlist, plist, png, profile, program, riskyPdf, safePdf, shortVideo, wav, zip } from "./fixtures.mjs";
 
 const file = (name, buffer, mimeType = "application/octet-stream") => ({ name, mimeType, buffer });
 
@@ -201,7 +201,109 @@ const zippedFiles = () => [
   ),
 ];
 
+async function cutVideo({ tab, step }) {
+  const choosing = tab.waitForEvent("filechooser");
+  await tab.locator("#p-botoes button", { hasText: "Choose video" }).click();
+  await (await choosing).setFiles(file("clip.mp4", shortVideo(), "video/mp4"));
+  await tab.waitForSelector("#exportar:not([disabled])");
+  await tab.waitForTimeout(2500); // the small pictures
+  await step("video open");
+  const track = await tab.locator("#faixa").boundingBox();
+  const drag = async (from, to) => {
+    const y = track.y + track.height / 2;
+    await tab.mouse.move(track.x + track.width * from, y);
+    await tab.mouse.down();
+    await tab.mouse.move(track.x + track.width * to, y, { steps: 4 });
+    await tab.waitForTimeout(400);
+    await step("dragging");
+    await tab.mouse.up();
+    await tab.waitForTimeout(300);
+    await tab.evaluate(() => document.querySelector("#video").pause());
+    await step(`handle moved from ${from} to ${to}`);
+  };
+  await drag(0.002, 0.25);
+  await drag(0.998, 0.75);
+  await tab.click("#tocar");
+  await tab.waitForTimeout(300);
+  await tab.click("#tocar");
+  await step("played");
+  const exportNow = async (sound, height) => {
+    // dispatched: a message of the Hub may cover the page
+    await tab.dispatchEvent(`#som [data-som=${sound}]`, "click");
+    if (height !== null) await tab.dispatchEvent(`#qualidade [data-h="${height}"]`, "click");
+    await step(`choice ${sound} ${height}`);
+    await tab.dispatchEvent("#exportar", "click");
+    await tab.waitForFunction(
+      () => /^(Done|Could|Pronto)/.test(document.querySelector("#p-titulo").textContent),
+      null,
+      { timeout: 60000 },
+    );
+    await step(`exported ${sound} ${height}`);
+    await tab.locator("#p-botoes button").first().click(); // Save to device
+    await tab.waitForTimeout(300);
+    await step("saved");
+    await tab.evaluate(() => window.inkFecharPainel());
+  };
+  await exportNow("com", 0);
+  await exportNow("sem", 480);
+  await exportNow("so", null);
+}
+
+// An export stopped in the middle: kept, continued after the page opens again, and thrown away.
+async function stopExport({ tab, step }) {
+  const choose = async () => {
+    const choosing = tab.waitForEvent("filechooser");
+    await tab.locator("#p-botoes button", { hasText: "Choose video" }).click();
+    await (await choosing).setFiles(file("clip.mp4", shortVideo(20), "video/mp4"));
+    await tab.waitForSelector("#exportar:not([disabled])");
+  };
+  const start = async () => {
+    await tab.click("#exportar");
+    await tab.waitForFunction(() => /· [3-9]\d% ·/.test(document.querySelector("#p-texto").textContent), null, {
+      polling: 20,
+      timeout: 60000,
+    });
+  };
+  const button = (words) => tab.locator("#p-botoes button", { hasText: words }).click();
+  await choose();
+  await tab.click('#qualidade [data-h="480"]');
+  await start();
+  await button("Cancel");
+  await tab.waitForSelector("#p-botoes button >> nth=2");
+  await step("export cancelled");
+  await button("Keep for later");
+  await tab.reload();
+  await tab.waitForSelector("#p-botoes button >> nth=1");
+  await step("offered again");
+  await button("Continue");
+  await tab.waitForFunction(() => /^Done/.test(document.querySelector("#p-titulo").textContent), null, {
+    timeout: 60000,
+  });
+  await step("continued and done");
+  await tab.reload();
+  await tab.waitForTimeout(500);
+  await step("nothing left");
+  await choose();
+  await tab.click('#qualidade [data-h="480"]');
+  await start();
+  await button("Cancel");
+  await tab.waitForSelector("#p-botoes button >> nth=2");
+  await button("Discard");
+  await tab.waitForTimeout(500);
+  await tab.reload();
+  await tab.waitForTimeout(500);
+  await step("thrown away");
+}
+
 const withoutSeconds = (page) => page.replace(/· [\d.]+ s\b/g, "· s");
+// Percent and speed change from run to run.
+const withoutSpeed = (page) =>
+  withoutSeconds(page)
+    .replace(/[\d.,]+ (?:s|fps)\b/g, "N")
+    .replace(/\d+(?:\.\d+)?%/g, "N%")
+    .replace(/, \d+ pieces[^<·]*/g, "")
+    .replace(/\([\d.,]+ [KM]B\)/g, "(size)")
+    .replace(/^(video\/\S+ .*) \d+ $/gm, "$1");
 
 export const SCENARIOS = [
   { name: "inktools search and tour", page: "apps/inktools/index.html", run: toolSearch },
@@ -224,6 +326,20 @@ export const SCENARIOS = [
   { name: "security batch of files", page: "apps/seguranca/pdf.html", anyHash: true, run: cleanBatch(looseFiles) },
   { name: "security batch from a zip", page: "apps/seguranca/pdf.html", anyHash: true, run: cleanBatch(zippedFiles) },
   { name: "security tour", page: "apps/seguranca/index.html", run: ({ tour }) => tour("") },
+  {
+    name: "video cutter",
+    page: "apps/video/cortar/index.html?escolher=1",
+    anyHash: true,
+    clean: withoutSpeed,
+    run: cutVideo,
+  },
+  {
+    name: "video cutter stopped",
+    page: "apps/video/cortar/index.html?escolher=novo",
+    anyHash: true,
+    clean: withoutSpeed,
+    run: stopExport,
+  },
   { name: "zip archive", page: "apps/zip/index.html", run: archives },
   { name: "zip app package", page: "apps/zip/index.html", run: appPackage },
   // 7-Zip writes the time of day in the archive: only the size is compared
