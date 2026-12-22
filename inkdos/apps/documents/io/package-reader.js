@@ -172,25 +172,19 @@
     }
     fail("invalid-zip", "DOCX ZIP end-of-central-directory not found");
   }
-  async function open(buffer, options = {}) {
-    const signal = options.signal || null,
-      b = { ...DEFAULT_BUDGETS, ...(options.budgets || {}) };
-    abort(signal);
-    const ab =
-      buffer instanceof ArrayBuffer
-        ? buffer
-        : buffer && buffer.buffer instanceof ArrayBuffer
-          ? buffer.buffer.slice(
-              buffer.byteOffset || 0,
-              (buffer.byteOffset || 0) + (buffer.byteLength || buffer.length || 0),
-            )
-          : null;
-    if (!ab) fail("invalid-input", "DOCX input must be an ArrayBuffer or typed array");
-    if (ab.byteLength <= 0 || ab.byteLength > b.maxInputBytes)
-      fail("input-budget", "DOCX input exceeds the compressed-byte budget");
-    const bytes = new Uint8Array(ab),
-      view = new DataView(ab),
-      eocd = locateEocd(bytes, view);
+  function toArrayBuffer(buffer) {
+    return buffer instanceof ArrayBuffer
+      ? buffer
+      : buffer && buffer.buffer instanceof ArrayBuffer
+        ? buffer.buffer.slice(
+            buffer.byteOffset || 0,
+            (buffer.byteOffset || 0) + (buffer.byteLength || buffer.length || 0),
+          )
+        : null;
+  }
+  // Where the list at the end of the ZIP is, and how many files it has
+  function readDirectory(bytes, view, b) {
+    const eocd = locateEocd(bytes, view);
     const disk = u16(view, eocd + 4),
       centralDisk = u16(view, eocd + 6),
       diskCount = u16(view, eocd + 8),
@@ -202,42 +196,62 @@
       fail("zip64", "ZIP64 DOCX is outside the current scope");
     if (count < 1 || count > b.maxEntries) fail("entry-budget", "DOCX entry count exceeds budget");
     if (centralOffset + centralSize > eocd) fail("invalid-zip", "ZIP central directory is out of bounds");
-    let p = centralOffset,
-      totalUncompressed = 0;
+    return { eocd, count, centralSize, centralOffset };
+  }
+  // The fields of an entry of that list; p: its place.
+  function readCentralEntry(bytes, view, p, eocd) {
+    if (p + 46 > eocd || u32(view, p) !== 0x02014b50) fail("invalid-zip", "Invalid ZIP central directory entry");
+    const flags = u16(view, p + 8),
+      method = u16(view, p + 10),
+      crc = u32(view, p + 16),
+      compSize = u32(view, p + 20),
+      size = u32(view, p + 24),
+      nameLen = u16(view, p + 28),
+      extraLen = u16(view, p + 30),
+      commentLen = u16(view, p + 32),
+      diskStart = u16(view, p + 34),
+      localOffset = u32(view, p + 42);
+    if (flags & 1 || flags & 0x40) fail("encrypted", "Encrypted DOCX entries are not supported");
+    if (diskStart) fail("multidisk", "Multi-disk entry is not supported");
+    if (
+      compSize === 0xffffffff ||
+      size === 0xffffffff ||
+      localOffset === 0xffffffff ||
+      hasZip64Extra(bytes, p + 46 + nameLen, extraLen)
+    )
+      fail("zip64", "ZIP64 entry is outside the current scope");
+    if (method !== 0 && method !== 8) fail("compression", "Unsupported ZIP compression method " + method);
+    if (p + 46 + nameLen + extraLen + commentLen > eocd)
+      fail("invalid-zip", "ZIP central entry exceeds directory bounds");
+    const rawName = decodeName(bytes.slice(p + 46, p + 46 + nameLen)),
+      next = p + 46 + nameLen + extraLen + commentLen;
+    return { rawName, flags, method, crc, compSize, size, localOffset, next };
+  }
+  // The place of the data of an entry, after checking that the header in front of it says the same name
+  function locateData(bytes, view, { compSize, localOffset }, path, centralOffset) {
+    if (localOffset + 30 > centralOffset || u32(view, localOffset) !== 0x04034b50)
+      fail("invalid-zip", "ZIP local header is invalid for " + path);
+    const localNameLen = u16(view, localOffset + 26),
+      localExtraLen = u16(view, localOffset + 28),
+      dataStart = localOffset + 30 + localNameLen + localExtraLen;
+    if (dataStart + compSize > centralOffset) fail("invalid-zip", "ZIP entry data overlaps central directory: " + path);
+    const localName = normalizePath(decodeName(bytes.slice(localOffset + 30, localOffset + 30 + localNameLen)));
+    if (localName !== path) fail("invalid-zip", "ZIP local/central path mismatch: " + path);
+    return dataStart;
+  }
+  // The files of the ZIP by path and in order, without the folders. b: the limits (sizes, how much a file may grow).
+  function readEntries(bytes, view, { eocd, count, centralSize, centralOffset }, b, signal) {
     const entries = new Map(),
       ordered = [];
+    let p = centralOffset,
+      totalUncompressed = 0;
     for (let i = 0; i < count; i++) {
       abort(signal);
-      if (p + 46 > eocd || u32(view, p) !== 0x02014b50) fail("invalid-zip", "Invalid ZIP central directory entry");
-      const flags = u16(view, p + 8),
-        method = u16(view, p + 10),
-        crc = u32(view, p + 16),
-        compSize = u32(view, p + 20),
-        size = u32(view, p + 24),
-        nameLen = u16(view, p + 28),
-        extraLen = u16(view, p + 30),
-        commentLen = u16(view, p + 32),
-        diskStart = u16(view, p + 34),
-        localOffset = u32(view, p + 42);
-      if (flags & 1 || flags & 0x40) fail("encrypted", "Encrypted DOCX entries are not supported");
-      if (diskStart) fail("multidisk", "Multi-disk entry is not supported");
-      if (
-        compSize === 0xffffffff ||
-        size === 0xffffffff ||
-        localOffset === 0xffffffff ||
-        hasZip64Extra(bytes, p + 46 + nameLen, extraLen)
-      )
-        fail("zip64", "ZIP64 entry is outside the current scope");
-      if (method !== 0 && method !== 8) fail("compression", "Unsupported ZIP compression method " + method);
-      if (p + 46 + nameLen + extraLen + commentLen > eocd)
-        fail("invalid-zip", "ZIP central entry exceeds directory bounds");
-      const rawName = decodeName(bytes.slice(p + 46, p + 46 + nameLen)),
-        isDirectory = rawName.endsWith("/");
-      if (isDirectory) {
-        p += 46 + nameLen + extraLen + commentLen;
-        continue;
-      }
-      const path = normalizePath(rawName);
+      const entry = readCentralEntry(bytes, view, p, eocd),
+        { size, compSize } = entry;
+      p = entry.next;
+      if (entry.rawName.endsWith("/")) continue;
+      const path = normalizePath(entry.rawName);
       if (entries.has(path)) fail("duplicate-path", "Duplicate normalized ZIP path: " + path);
       if (size > b.maxEntryUncompressedBytes) fail("entry-budget", "ZIP entry exceeds single-entry budget: " + path);
       totalUncompressed += size;
@@ -245,33 +259,28 @@
         fail("expanded-budget", "DOCX declared expanded bytes exceed budget");
       if (size > 1024 && compSize > 0 && size / compSize > b.maxCompressionRatio)
         fail("compression-ratio", "Suspicious compression ratio in " + path);
-      if (localOffset + 30 > centralOffset || u32(view, localOffset) !== 0x04034b50)
-        fail("invalid-zip", "ZIP local header is invalid for " + path);
-      const localNameLen = u16(view, localOffset + 26),
-        localExtraLen = u16(view, localOffset + 28),
-        dataStart = localOffset + 30 + localNameLen + localExtraLen;
-      if (dataStart + compSize > centralOffset)
-        fail("invalid-zip", "ZIP entry data overlaps central directory: " + path);
-      const localName = normalizePath(decodeName(bytes.slice(localOffset + 30, localOffset + 30 + localNameLen)));
-      if (localName !== path) fail("invalid-zip", "ZIP local/central path mismatch: " + path);
-      const rec = Object.freeze({
-        path,
-        method,
-        flags,
-        crc32: crc >>> 0,
-        compressedSize: compSize,
-        uncompressedSize: size,
-        localOffset,
-        dataStart,
-      });
+      const dataStart = locateData(bytes, view, entry, path, centralOffset),
+        rec = Object.freeze({
+          path,
+          method: entry.method,
+          flags: entry.flags,
+          crc32: entry.crc >>> 0,
+          compressedSize: compSize,
+          uncompressedSize: size,
+          localOffset: entry.localOffset,
+          dataStart,
+        });
       entries.set(path, rec);
       ordered.push(rec);
-      p += 46 + nameLen + extraLen + commentLen;
     }
     if (p !== centralOffset + centralSize)
       fail("invalid-zip", "ZIP central directory size does not match parsed entries");
+    return { entries, ordered, totalUncompressed };
+  }
+  // read(path): the bytes of a file, checked and kept for the next time
+  function entryReader(bytes, entries, signal) {
     const cache = new Map();
-    async function read(path, readOptions = {}) {
+    return async function read(path, readOptions = {}) {
       abort(readOptions.signal || signal);
       const safe = normalizePath(path),
         rec = entries.get(safe);
@@ -284,7 +293,21 @@
       if (crc32(out) !== rec.crc32) fail("crc-mismatch", "CRC-32 mismatch for " + safe);
       cache.set(safe, out.slice());
       return out.slice();
-    }
+    };
+  }
+  async function open(buffer, options = {}) {
+    const signal = options.signal || null,
+      b = { ...DEFAULT_BUDGETS, ...(options.budgets || {}) };
+    abort(signal);
+    const ab = toArrayBuffer(buffer);
+    if (!ab) fail("invalid-input", "DOCX input must be an ArrayBuffer or typed array");
+    if (ab.byteLength <= 0 || ab.byteLength > b.maxInputBytes)
+      fail("input-budget", "DOCX input exceeds the compressed-byte budget");
+    const bytes = new Uint8Array(ab),
+      view = new DataView(ab),
+      dir = readDirectory(bytes, view, b),
+      { entries, ordered, totalUncompressed } = readEntries(bytes, view, dir, b, signal),
+      read = entryReader(bytes, entries, signal);
     if (!entries.has("[Content_Types].xml")) fail("docx-structure", "DOCX [Content_Types].xml is missing");
     if (!entries.has("word/document.xml") && !entries.has("documents/document.xml"))
       fail("docx-structure", "DOCX main document part is missing");

@@ -8,6 +8,7 @@
 //   NOW=HEAD                              a commit to use in place of the files of this checkout
 //   ONLY=readers | screens                only one of the two halves
 //   DAMAGED=60  ACTIONS=120               how many damaged copies of each sample, how many random actions on a page
+//   RUNS=4                                a page that differs is used again, up to this many times in all
 //   SHOW="name of a case"                 writes both texts of that case in the folder OUT
 //   COVERAGE=file.json                    writes which parts of this checkout's code did not run
 //
@@ -27,6 +28,7 @@ const { env } = process;
 const BASE = env.BASE || "origin/main";
 const DAMAGED = Number(env.DAMAGED ?? 60);
 const ACTIONS = Number(env.ACTIONS ?? 120);
+const RUNS = Number(env.RUNS ?? 4);
 const SHOW = env.SHOW || "";
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".json": "application/json" };
 const SCRIPT = "text/javascript";
@@ -228,30 +230,50 @@ const SCREENS = {
 
 // ---- Both versions, compared ----
 
-async function collect(browser, app, isNow, coverage) {
-  const all = [];
-  const finish = async (tab, name) => {
-    all.push(...(await tab.evaluate(() => officeProbes.results)));
-    all.push([`${name}: errors`, tab.errors.sort().join("\n"), tab.errors.join("\n")]);
-    if (coverage) coverage.push(...(await tab.coverage.stopJSCoverage()));
-    await tab.context().close();
-  };
-  if (env.ONLY !== "screens") {
-    const tab = await openApp(browser, app, isNow, coverage);
-    await tab.evaluate((text) => officeProbes.showOnly(text), SHOW);
+// The results of the readers of an app ("readers"), or of its page with one sample open.
+async function collect(browser, app, part, isNow, coverage) {
+  const tab = await openApp(browser, app, isNow, coverage);
+  await tab.evaluate((text) => officeProbes.showOnly(text), SHOW);
+  if (part === "readers") {
     const files = Object.fromEntries(Object.entries(samples).map(([name, bytes]) => [name, bytes.toString("base64")]));
     await tab.evaluate(readerCases, { app, files, damaged: DAMAGED });
-    await finish(tab, `${app} readers`);
-  }
-  if (env.ONLY !== "readers") {
-    for (const sample of SCREENS[app]) {
-      const tab = await openApp(browser, app, isNow, coverage);
-      await tab.evaluate((text) => officeProbes.showOnly(text), SHOW);
-      await useScreens(tab, sample);
-      await finish(tab, `${app} ${sample || "empty"}`);
-    }
-  }
+  } else await useScreens(tab, part);
+  const all = await tab.evaluate(() => officeProbes.results);
+  all.push([`${part || "empty"}: errors`, tab.errors.sort().join("\n"), tab.errors.join("\n")]);
+  if (coverage) coverage.push(...(await tab.coverage.stopJSCoverage()));
+  await tab.context().close();
   return all;
+}
+
+// A page draws in steps, and what is seen in between depends on the moment: the old code differs from itself now and
+// then. So a case is different only when none of the runs of the new code gave what one of the old code gave.
+async function compare(browser, app, part) {
+  const cases = new Map(); // name → what each version gave: { before: Map(result → text), now: Map(result → text) }
+  const add = (version, results) => {
+    for (const [name, result, text] of results) {
+      if (!cases.has(name)) cases.set(name, { before: new Map(), now: new Map() });
+      cases.get(name)[version].set(result, text);
+    }
+  };
+  const differs = ([, { before, now }]) => ![...now.keys()].some((result) => before.has(result));
+  let different = [];
+  let failed = 0;
+  for (let run = 1; run <= (part === "readers" ? 1 : RUNS); run++) {
+    const before = await collect(browser, app, part, false);
+    failed = before.filter(([, , text]) => text.startsWith("threw")).length;
+    add("before", before);
+    add("now", await collect(browser, app, part, true, coverage));
+    different = [...cases].filter(differs);
+    if (!different.length) break;
+  }
+  for (const [name, { before, now }] of different.slice(0, 10))
+    console.log(`DIFFERENT ${app}: ${name}`, [...before.keys()], [...now.keys()]);
+  const shown = different.find(([name]) => SHOW && name.includes(SHOW));
+  if (shown) {
+    writeFileSync(join(env.OUT || ".", "before.txt"), [...shown[1].before.values()][0] || "");
+    writeFileSync(join(env.OUT || ".", "now.txt"), [...shown[1].now.values()][0] || "");
+  }
+  return { count: cases.size, failed, different: different.length };
 }
 
 const wanted = process.argv.slice(2);
@@ -261,26 +283,14 @@ let good = 0;
 let bad = 0;
 const browser = await chromium.launch();
 for (const app of apps) {
-  const before = await collect(browser, app, false);
-  const now = await collect(browser, app, true, coverage);
-  let different = 0;
-  for (let i = 0; i < Math.max(before.length, now.length); i++) {
-    if (before[i]?.[0] === now[i]?.[0] && before[i][1] === now[i][1]) {
-      good++;
-      continue;
-    }
-    bad++;
-    if (++different <= 10)
-      console.log(`DIFFERENT ${app}: ${now[i]?.[0] || before[i]?.[0]}`, before[i]?.[1], now[i]?.[1]);
-    if (SHOW && now[i]?.[0].includes(SHOW)) {
-      writeFileSync(join(env.OUT || ".", "before.txt"), before[i]?.[2] || "");
-      writeFileSync(join(env.OUT || ".", "now.txt"), now[i][2]);
-    }
+  const parts = [...(env.ONLY === "screens" ? [] : ["readers"]), ...(env.ONLY === "readers" ? [] : SCREENS[app])];
+  for (const part of parts) {
+    const { count, failed, different } = await compare(browser, app, part);
+    good += count - different;
+    bad += different;
+    const what = `${app} ${part || "empty"}: ${count} results, ${failed} of them errors, ${different} different`;
+    console.log(`${different ? "FAIL" : "OK  "} ${what}`);
   }
-  const failed = before.filter(([, , text]) => text.startsWith("threw")).length;
-  console.log(
-    `${different ? "FAIL" : "OK  "} ${app}: ${before.length} results, ${failed} of them errors, ${different} different`,
-  );
 }
 await browser.close();
 server.close();

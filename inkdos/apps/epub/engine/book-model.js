@@ -120,15 +120,9 @@
     if (!preferred) fail("package", "EPUB package document is missing: " + candidates[0].path);
     return preferred.path;
   }
-  async function build(pkg, options = {}) {
-    const signal = options.signal || null;
-    abort(signal);
-    const cdoc = parseXml(await pkg.read("META-INF/container.xml", { signal }), "container.xml"),
-      root = selectRootfile(cdoc, pkg);
-    abort(signal);
-    const opf = parseXml(await pkg.read(root, { signal }), "package document");
-    const title = textFirst(opf, "title") || "Untitled EPUB",
-      manifest = new Map();
+  // The files of the book: id -> { id, href, path, mediaType, fallback, properties }
+  function readManifest(opf, root) {
+    const manifest = new Map();
     for (const item of els(opf, "item")) {
       const id = attr(item, "id"),
         href = attr(item, "href"),
@@ -142,43 +136,51 @@
       manifest.set(id, { id, href, path: r.path, mediaType, fallback, properties });
     }
     if (!manifest.size) fail("manifest", "EPUB manifest is empty");
-    function resolveSpineItem(item) {
-      let candidate = item;
-      const seen = new Set();
-      while (candidate) {
-        if (seen.has(candidate.id)) fail("spine-fallback", "EPUB manifest fallback cycle at: " + candidate.id);
-        seen.add(candidate.id);
-        if (EPUB_CONTENT_TYPES.has(candidate.mediaType)) return candidate;
-        const fallbackId = String(candidate.fallback || "").trim();
-        if (!fallbackId) return null;
-        candidate = manifest.get(fallbackId);
-        if (!candidate) fail("spine-fallback", "EPUB manifest fallback is missing: " + fallbackId);
-      }
-      return null;
+    return manifest;
+  }
+  // The file itself, or the first of its substitutes that can be read here
+  function resolveSpineItem(manifest, item) {
+    let candidate = item;
+    const seen = new Set();
+    while (candidate) {
+      if (seen.has(candidate.id)) fail("spine-fallback", "EPUB manifest fallback cycle at: " + candidate.id);
+      seen.add(candidate.id);
+      if (EPUB_CONTENT_TYPES.has(candidate.mediaType)) return candidate;
+      const fallbackId = String(candidate.fallback || "").trim();
+      if (!fallbackId) return null;
+      candidate = manifest.get(fallbackId);
+      if (!candidate) fail("spine-fallback", "EPUB manifest fallback is missing: " + fallbackId);
     }
+    return null;
+  }
+  // The files with text, in the order of reading
+  function readSpine(opf, manifest) {
     const spine = [];
     for (const ref of els(opf, "itemref")) {
       const idref = attr(ref, "idref"),
         item = manifest.get(idref);
       if (!item) fail("spine", "Spine references missing manifest id: " + idref);
-      const resolved = resolveSpineItem(item);
+      const resolved = resolveSpineItem(manifest, item);
       if (!resolved) continue;
       spine.push({ ...resolved, linear: (attr(ref, "linear") || "yes").toLowerCase() !== "no" });
     }
     if (!spine.length) fail("spine", "EPUB has no readable content spine items");
-    function resolveResourceFrom(base, href) {
-      const r = resolve(base, href);
-      if (r.external || !r.path || !pkg.has(r.path)) return null;
-      const item = Array.from(manifest.values()).find((x) => x.path === r.path);
-      if (!item) return null;
-      return { path: r.path, mediaType: item.mediaType, fragment: r.fragment || "" };
-    }
-    function resolveLinkFrom(base, href) {
-      const r = resolve(base, href);
-      if (r.external) return { kind: "external", href: String(href) };
-      if (!r.path || !pkg.has(r.path)) return null;
-      return { kind: "internal", path: r.path, fragment: r.fragment || "" };
-    }
+    return spine;
+  }
+  function resolveResource(pkg, manifest, base, href) {
+    const r = resolve(base, href);
+    if (r.external || !r.path || !pkg.has(r.path)) return null;
+    const item = Array.from(manifest.values()).find((x) => x.path === r.path);
+    if (!item) return null;
+    return { path: r.path, mediaType: item.mediaType, fragment: r.fragment || "" };
+  }
+  function resolveLink(pkg, base, href) {
+    const r = resolve(base, href);
+    if (r.external) return { kind: "external", href: String(href) };
+    if (!r.path || !pkg.has(r.path)) return null;
+    return { kind: "internal", path: r.path, fragment: r.fragment || "" };
+  }
+  async function readChapters(pkg, manifest, spine, signal) {
     const chapters = [];
     for (let i = 0; i < spine.length; i++) {
       abort(signal);
@@ -187,8 +189,8 @@
       const doc = parseXml(await pkg.read(item.path, { signal }), "spine content " + item.path);
       const blocks = P.projectDocument(doc, {
         anchorPrefix: "s" + i + ":",
-        resolveResource: (href) => resolveResourceFrom(item.path, href),
-        resolveLink: (href) => resolveLinkFrom(item.path, href),
+        resolveResource: (href) => resolveResource(pkg, manifest, item.path, href),
+        resolveLink: (href) => resolveLink(pkg, item.path, href),
       });
       if (!blocks.length) continue;
       const firstHeading = blocks.find((b) => b.type === "heading");
@@ -207,31 +209,48 @@
       });
     }
     if (!chapters.length) fail("content", "EPUB has no readable projected content");
-    let toc = [];
-    const navItem = Array.from(manifest.values()).find((x) => x.properties.has("nav"));
-    if (navItem && pkg.has(navItem.path)) {
-      try {
-        const navDoc = parseXml(await pkg.read(navItem.path, { signal }), "navigation document"),
-          navs = els(navDoc, "nav"),
-          tocNav =
-            navs.find((n) =>
-              String(attr(n, "type") || "")
-                .split(/\s+/)
-                .includes("toc"),
-            ) || navs[0];
-        if (tocNav) {
-          for (const a of els(tocNav, "a")) {
-            const label = (a.textContent || "").replace(/\s+/g, " ").trim(),
-              href = attr(a, "href");
-            const r = resolve(navItem.path, href);
-            if (label && r && !r.external && pkg.has(r.path))
-              toc.push({ label, path: r.path, fragment: r.fragment || "" });
-          }
+    return chapters;
+  }
+  // The table of contents of the book itself; empty when it has none or it cannot be read.
+  async function readContents(pkg, manifest, signal) {
+    const toc = [],
+      navItem = Array.from(manifest.values()).find((x) => x.properties.has("nav"));
+    if (!navItem || !pkg.has(navItem.path)) return toc;
+    try {
+      const navDoc = parseXml(await pkg.read(navItem.path, { signal }), "navigation document"),
+        navs = els(navDoc, "nav"),
+        tocNav =
+          navs.find((n) =>
+            String(attr(n, "type") || "")
+              .split(/\s+/)
+              .includes("toc"),
+          ) || navs[0];
+      if (tocNav) {
+        for (const a of els(tocNav, "a")) {
+          const label = (a.textContent || "").replace(/\s+/g, " ").trim(),
+            href = attr(a, "href");
+          const r = resolve(navItem.path, href);
+          if (label && r && !r.external && pkg.has(r.path))
+            toc.push({ label, path: r.path, fragment: r.fragment || "" });
         }
-      } catch (_) {
-        toc = [];
       }
+    } catch (_) {
+      return [];
     }
+    return toc;
+  }
+  async function build(pkg, options = {}) {
+    const signal = options.signal || null;
+    abort(signal);
+    const cdoc = parseXml(await pkg.read("META-INF/container.xml", { signal }), "container.xml"),
+      root = selectRootfile(cdoc, pkg);
+    abort(signal);
+    const opf = parseXml(await pkg.read(root, { signal }), "package document");
+    const title = textFirst(opf, "title") || "Untitled EPUB",
+      manifest = readManifest(opf, root),
+      spine = readSpine(opf, manifest),
+      chapters = await readChapters(pkg, manifest, spine, signal);
+    let toc = await readContents(pkg, manifest, signal);
     if (!toc.length) toc = chapters.map((c) => ({ label: c.title, path: c.path, fragment: "" }));
     return Object.freeze({
       title,

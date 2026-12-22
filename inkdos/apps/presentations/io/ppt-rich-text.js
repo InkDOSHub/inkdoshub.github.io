@@ -6,9 +6,6 @@
   const { descendants, firstChild, RT, firstDesc, reading } = NS.PptRecords;
   const { legacyPfException, legacyCfException, symbolBullet } = NS.PptTextStyles;
 
-  // Full paragraph/character runs from StyleTextPropAtom (MS-PPT 2.9.44): per-paragraph level, bullet, alignment, spacing, margins
-  // and per-run size/bold/italic/underline/colour/font, falling back to the master level styles. Returns null when the runs do not
-  // cover the text exactly, so the caller keeps its previous single-style reading.
   // PowerPoint 2000+ extension: StyleTextProp9Atom (0x0FAC) inside the shape's ___PPT9 binary tag, one entry per paragraph run,
   // carrying the bullet auto-number scheme (MS-PPT 2.9.20 TextPFException9). Returns null unless the entries cover the atom exactly.
   const AUTONUM_SCHEMES = [
@@ -73,6 +70,131 @@
     } catch (_) {}
     return null;
   }
+  // The runs of paragraph looks and of character looks, each with the place in the text it is for (from, to). Null when they
+  // do not cover the text exactly.
+  function readRuns(d, total) {
+    const pfs = [],
+      cfs = [];
+    let p = 0,
+      t = 0;
+    while (t < total) {
+      if (p + 6 > d.length) return null;
+      const count = u32(d, p),
+        level = u16(d, p + 4);
+      if (count < 1 || count > total - t || level > 8) return null;
+      const pf = legacyPfException(d, p + 6);
+      if (!pf) return null;
+      pfs.push({ from: t, to: t + count, level, pf });
+      t += count;
+      p = pf.end;
+    }
+    t = 0;
+    while (t < total) {
+      if (p + 4 > d.length) return null;
+      const count = u32(d, p);
+      if (count < 1 || count > total - t) return null;
+      const cf = legacyCfException(d, p + 4);
+      if (!cf) return null;
+      cfs.push({ from: t, to: t + count, cf });
+      t += count;
+      p = cf.end;
+    }
+    return { pfs, cfs };
+  }
+  const hexColor = (c) => "#" + [c.r, c.g, c.b].map((v) => v.toString(16).padStart(2, "0")).join("");
+  const runAt = (list, i) => list.find((x) => i >= x.from && i < x.to) || list[list.length - 1];
+  // What the levels of the slide master up to this one say ("pf": paragraph, "cf": characters)
+  function inherit(levels, key, upto) {
+    const o = {};
+    for (let k = 0; k <= upto; k++) {
+      const src = levels[k]?.[key];
+      if (src) for (const f in src) if (src[f] != null) o[f] = src[f];
+    }
+    return o;
+  }
+  // The characters from "start" to "end", cut where the look changes. mcf: the look given by the slide master.
+  function characterRuns(rich, start, end, mcf) {
+    const { raw, cfs, base, fontTable, fallbackFamily, defaultColor, colorOf } = rich,
+      runs = [];
+    let i = start;
+    while (i < end) {
+      const cr = runAt(cfs, i),
+        stop = Math.min(end, cr.to),
+        cf = cr.cf,
+        size = cf.fontSizePt || mcf.fontSizePt || base;
+      runs.push({
+        text: raw.slice(i, stop).replace(/\u000b/g, "\n"),
+        fontSizePt: size,
+        bold: (cf.bold ?? mcf.bold) === true,
+        italic: (cf.italic ?? mcf.italic) === true,
+        underline: (cf.underline ?? mcf.underline) === true,
+        ...((cf.shadow ?? mcf.shadow) === true ? { shadow: true } : {}),
+        color: colorOf(cf.colorRef) || colorOf(mcf.colorRef) || defaultColor,
+        fontFamily:
+          (cf.fontRef != null && fontTable[cf.fontRef]) ||
+          (mcf.fontRef != null && fontTable[mcf.fontRef]) ||
+          fallbackFamily,
+      });
+      if (/\b(bold|black|heavy)\b/i.test(runs[runs.length - 1].fontFamily || "")) runs[runs.length - 1].bold = true;
+      i = stop;
+    }
+    return runs;
+  }
+  // pf: the look of the paragraph; mpf: the look given by the slide master.
+  function readBullet(rich, part, pf, mpf) {
+    const { title, fontTable, colorOf } = rich,
+      hasBullet = !title && (pf.hasBullet ?? mpf.hasBullet) === true,
+      bfRef = (pf.bulletHasFont ?? mpf.bulletHasFont) === false ? null : (pf.bulletFontRef ?? mpf.bulletFontRef),
+      ch = symbolBullet(bfRef != null ? fontTable[bfRef] : null, pf.bulletChar ?? mpf.bulletChar),
+      bullet = hasBullet && part.trim() ? (ch && ch.charCodeAt(0) > 31 && ch.charCodeAt(0) < 0xf000 ? ch : "•") : null;
+    const bcol =
+        bullet && (pf.bulletHasColor ?? mpf.bulletHasColor) === true
+          ? colorOf(pf.bulletColorRef ?? mpf.bulletColorRef)
+          : null,
+      bsz = bullet && (pf.bulletHasSize ?? mpf.bulletHasSize) === true ? (pf.bulletSize ?? mpf.bulletSize) : null;
+    return { bullet, bcol, bsz };
+  }
+  function readParagraph(rich, part, start) {
+    const { pfs, cfs, pf9, levels, base } = rich,
+      end = start + part.length,
+      pr = runAt(pfs, start),
+      n9 = pf9 ? pf9[pfs.indexOf(pr)] : null,
+      lvl = Math.max(0, Math.min(pr.level, levels.length - 1)),
+      mpf = inherit(levels, "pf", lvl),
+      mcf = inherit(levels, "cf", lvl),
+      pf = pr.pf,
+      runs = characterRuns(rich, start, end, mcf),
+      sizeHere = runAt(cfs, start).cf.fontSizePt || mcf.fontSizePt || base,
+      size = Math.max(1, ...runs.map((r) => r.fontSizePt || base), runs.length ? 0 : sizeHere),
+      ls = pf.lineSpacing ?? mpf.lineSpacing ?? 100,
+      space = (v) => (v == null ? 0 : v < 0 ? -v / 8 : (v / 100) * size * 1.2),
+      left = pf.leftMargin ?? mpf.leftMargin,
+      indent = pf.indent ?? mpf.indent,
+      { bullet, bcol, bsz } = readBullet(rich, part, pf, mpf);
+    return {
+      align: pf.align || mpf.align || null,
+      level: 0,
+      bullet,
+      ...(bcol ? { bulletColor: bcol } : {}),
+      ...(bsz >= 25 && bsz <= 400 && bsz !== 100 ? { bulletSizePct: bsz } : {}),
+      ...(ls < 0 ? { lineSpacingPt: -ls / 8 } : { lineSpacing: ls / 100 }),
+      ...(n9 && n9.hasAutoNumber && bullet !== null
+        ? { autoNumber: { type: AUTONUM_SCHEMES[n9.scheme ?? 3] || "arabicPeriod", startAt: n9.start || 1 } }
+        : {}),
+      spaceBeforePt: space(pf.spaceBefore ?? mpf.spaceBefore),
+      spaceAfterPt: space(pf.spaceAfter ?? mpf.spaceAfter),
+      ...((pf.defaultTabSize ?? mpf.defaultTabSize)
+        ? { tabSizePt: (pf.defaultTabSize ?? mpf.defaultTabSize) / 8 }
+        : {}),
+      ...(left != null || indent != null
+        ? { marginLeftPt: (left ?? 0) / 8, indentPt: ((indent ?? 0) - (left ?? 0)) / 8 }
+        : {}),
+      runs: runs.length ? runs : [{ text: "", fontSizePt: sizeHere }],
+    };
+  }
+  // Full paragraph/character runs from StyleTextPropAtom (MS-PPT 2.9.44): per-paragraph level, bullet, alignment, spacing, margins
+  // and per-run size/bold/italic/underline/colour/font, falling back to the master level styles. Returns null when the runs do not
+  // cover the text exactly, so the caller keeps its previous single-style reading.
   function legacyRichParagraphs(textbox, { type, ms, base, fontTable, fallbackFamily, defaultColor, sp = null }) {
     try {
       if (!textbox) return null;
@@ -82,122 +204,28 @@
       for (const r of descendants(textbox, (x) => x.type === RT.TextChars || x.type === RT.TextBytes, []))
         raw += String(r.type === RT.TextChars ? utf16(r.data) : ansi(r.data)).replace(/\u0000/g, "");
       if (!raw) return null;
-      const d = style.data,
-        total = raw.length + 1,
-        pfs = [],
-        cfs = [];
-      let p = 0,
-        t = 0;
-      while (t < total) {
-        if (p + 6 > d.length) return null;
-        const count = u32(d, p),
-          level = u16(d, p + 4);
-        if (count < 1 || count > total - t || level > 8) return null;
-        const pf = legacyPfException(d, p + 6);
-        if (!pf) return null;
-        pfs.push({ from: t, to: t + count, level, pf });
-        t += count;
-        p = pf.end;
-      }
-      t = 0;
-      while (t < total) {
-        if (p + 4 > d.length) return null;
-        const count = u32(d, p);
-        if (count < 1 || count > total - t) return null;
-        const cf = legacyCfException(d, p + 4);
-        if (!cf) return null;
-        cfs.push({ from: t, to: t + count, cf });
-        t += count;
-        p = cf.end;
-      }
-      const pf9 = legacyPf9Runs(sp),
-        scheme = reading.masterStyles?.scheme || [],
-        hex = (c) => "#" + [c.r, c.g, c.b].map((v) => v.toString(16).padStart(2, "0")).join(""),
-        colorOf = (cr) => (!cr ? null : cr.index === 0xfe ? hex(cr) : scheme[cr.index] ? hex(scheme[cr.index]) : null),
-        at = (list, i) => list.find((x) => i >= x.from && i < x.to) || list[list.length - 1],
-        levels = ms?.levels || [],
-        title = type === 0 || type === 6,
+      const read = readRuns(style.data, raw.length + 1);
+      if (!read) return null;
+      const scheme = reading.masterStyles?.scheme || [],
+        colorOf = (cr) =>
+          !cr ? null : cr.index === 0xfe ? hexColor(cr) : scheme[cr.index] ? hexColor(scheme[cr.index]) : null,
+        rich = {
+          ...read,
+          raw,
+          base,
+          fontTable,
+          fallbackFamily,
+          defaultColor,
+          colorOf,
+          pf9: legacyPf9Runs(sp),
+          levels: ms?.levels || [],
+          title: type === 0 || type === 6,
+        },
         out = [];
       let start = 0;
-      const inherit = (key, upto) => {
-        const o = {};
-        for (let k = 0; k <= upto; k++) {
-          const src = levels[k]?.[key];
-          if (src) for (const f in src) if (src[f] != null) o[f] = src[f];
-        }
-        return o;
-      };
       for (const part of raw.split("\r")) {
-        const end = start + part.length,
-          pr = at(pfs, start),
-          n9 = pf9 ? pf9[pfs.indexOf(pr)] : null,
-          lvl = Math.max(0, Math.min(pr.level, levels.length - 1)),
-          mpf = inherit("pf", lvl),
-          mcf = inherit("cf", lvl),
-          pf = pr.pf,
-          runs = [];
-        let i = start;
-        while (i < end) {
-          const cr = at(cfs, i),
-            stop = Math.min(end, cr.to),
-            cf = cr.cf,
-            size = cf.fontSizePt || mcf.fontSizePt || base;
-          runs.push({
-            text: raw.slice(i, stop).replace(/\u000b/g, "\n"),
-            fontSizePt: size,
-            bold: (cf.bold ?? mcf.bold) === true,
-            italic: (cf.italic ?? mcf.italic) === true,
-            underline: (cf.underline ?? mcf.underline) === true,
-            ...((cf.shadow ?? mcf.shadow) === true ? { shadow: true } : {}),
-            color: colorOf(cf.colorRef) || colorOf(mcf.colorRef) || defaultColor,
-            fontFamily:
-              (cf.fontRef != null && fontTable[cf.fontRef]) ||
-              (mcf.fontRef != null && fontTable[mcf.fontRef]) ||
-              fallbackFamily,
-          });
-          if (/\b(bold|black|heavy)\b/i.test(runs[runs.length - 1].fontFamily || "")) runs[runs.length - 1].bold = true;
-          i = stop;
-        }
-        const size = Math.max(
-            1,
-            ...runs.map((r) => r.fontSizePt || base),
-            runs.length ? 0 : at(cfs, start).cf.fontSizePt || mcf.fontSizePt || base,
-          ),
-          ls = pf.lineSpacing ?? mpf.lineSpacing ?? 100,
-          sp = (v) => (v == null ? 0 : v < 0 ? -v / 8 : (v / 100) * size * 1.2),
-          hasBullet = !title && (pf.hasBullet ?? mpf.hasBullet) === true,
-          bfRef = (pf.bulletHasFont ?? mpf.bulletHasFont) === false ? null : (pf.bulletFontRef ?? mpf.bulletFontRef),
-          ch = symbolBullet(bfRef != null ? fontTable[bfRef] : null, pf.bulletChar ?? mpf.bulletChar),
-          bullet =
-            hasBullet && part.trim() ? (ch && ch.charCodeAt(0) > 31 && ch.charCodeAt(0) < 0xf000 ? ch : "•") : null,
-          left = pf.leftMargin ?? mpf.leftMargin,
-          indent = pf.indent ?? mpf.indent;
-        const bcol =
-            bullet && (pf.bulletHasColor ?? mpf.bulletHasColor) === true
-              ? colorOf(pf.bulletColorRef ?? mpf.bulletColorRef)
-              : null,
-          bsz = bullet && (pf.bulletHasSize ?? mpf.bulletHasSize) === true ? (pf.bulletSize ?? mpf.bulletSize) : null;
-        out.push({
-          align: pf.align || mpf.align || null,
-          level: 0,
-          bullet,
-          ...(bcol ? { bulletColor: bcol } : {}),
-          ...(bsz >= 25 && bsz <= 400 && bsz !== 100 ? { bulletSizePct: bsz } : {}),
-          ...(ls < 0 ? { lineSpacingPt: -ls / 8 } : { lineSpacing: ls / 100 }),
-          ...(n9 && n9.hasAutoNumber && bullet !== null
-            ? { autoNumber: { type: AUTONUM_SCHEMES[n9.scheme ?? 3] || "arabicPeriod", startAt: n9.start || 1 } }
-            : {}),
-          spaceBeforePt: sp(pf.spaceBefore ?? mpf.spaceBefore),
-          spaceAfterPt: sp(pf.spaceAfter ?? mpf.spaceAfter),
-          ...((pf.defaultTabSize ?? mpf.defaultTabSize)
-            ? { tabSizePt: (pf.defaultTabSize ?? mpf.defaultTabSize) / 8 }
-            : {}),
-          ...(left != null || indent != null
-            ? { marginLeftPt: (left ?? 0) / 8, indentPt: ((indent ?? 0) - (left ?? 0)) / 8 }
-            : {}),
-          runs: runs.length ? runs : [{ text: "", fontSizePt: at(cfs, start).cf.fontSizePt || mcf.fontSizePt || base }],
-        });
-        start = end + 1;
+        out.push(readParagraph(rich, part, start));
+        start += part.length + 1;
       }
       return out.length ? out : null;
     } catch (_) {

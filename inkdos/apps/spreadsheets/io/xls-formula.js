@@ -5,6 +5,7 @@
   const { bytesView, f64, unicodeString, colName, u16, utf16, cp1252 } = NS.XlsBytes;
   const { FORMULA_FUNCTIONS } = NS.XlsFunctions;
 
+  const ERROR_VALUES = { 0: "#NULL!", 7: "#DIV/0!", 15: "#VALUE!", 23: "#REF!", 29: "#NAME?", 36: "#NUM!", 42: "#N/A" };
   function formulaCached(data) {
     if (data.length < 14) return { value: "", type: "s", special: true };
     const r = data.subarray(6, 14),
@@ -14,9 +15,7 @@
       if (type === 1) return { value: !!r[2], type: "b", special: true };
       if (type === 2)
         return {
-          value:
-            { 0: "#NULL!", 7: "#DIV/0!", 15: "#VALUE!", 23: "#REF!", 29: "#NAME?", 36: "#NUM!", 42: "#N/A" }[r[2]] ||
-            "#ERROR!",
+          value: ERROR_VALUES[r[2]] || "#ERROR!",
           type: "e",
           special: true,
         };
@@ -54,268 +53,191 @@
       c2 = u16(v, offset + 6);
     return `${formulaRef(r1, c1, baseRow, baseCol, relative)}:${formulaRef(r2, c2, baseRow, baseCol, relative)}`;
   }
-  function decodeFormulaTokens(tokens, baseRow, baseCol, sheetNames = [], shared = false) {
-    const stack = [];
-    let p = 0,
-      ok = true;
-    const pop = () => (stack.length ? stack.pop() : null),
-      push = (v) => {
-        if (v == null) ok = false;
-        else stack.push(String(v));
-      },
-      binary = (op) => {
-        const b = pop(),
-          a = pop();
-        if (a == null || b == null) {
-          ok = false;
-          return;
-        }
-        push(`(${a}${op}${b})`);
-      };
-    while (ok && p < tokens.length) {
-      const op = tokens[p++];
-      if ([0x24, 0x44, 0x64, 0x2c, 0x4c, 0x6c].includes(op)) {
-        if (p + 4 > tokens.length) {
-          ok = false;
-          break;
-        }
-        const v = bytesView(tokens),
-          row = u16(v, p),
-          col = u16(v, p + 2);
-        push(formulaRef(row, col, baseRow, baseCol, [0x2c, 0x4c, 0x6c].includes(op)));
-        p += 4;
-        continue;
-      }
-      if ([0x25, 0x45, 0x65, 0x2d, 0x4d, 0x6d].includes(op)) {
-        if (p + 8 > tokens.length) {
-          ok = false;
-          break;
-        }
-        push(formulaArea(tokens, p, baseRow, baseCol, [0x2d, 0x4d, 0x6d].includes(op)));
-        p += 8;
-        continue;
-      }
-      if ([0x3a, 0x5a, 0x7a, 0x3b, 0x5b, 0x7b].includes(op)) {
-        const area = (op & 0x1f) === 0x1b;
-        if (p + (area ? 10 : 6) > tokens.length) {
-          ok = false;
-          break;
-        }
-        const v = bytesView(tokens),
-          name = sheetNames[u16(v, p)];
-        if (name == null) {
-          ok = false;
-          break;
-        }
-        const prefix = `'${String(name).replace(/'/g, "''")}'!`;
-        push(
-          prefix +
-            (area
-              ? formulaArea(tokens, p + 2, baseRow, baseCol, shared)
-              : formulaRef(u16(v, p + 2), u16(v, p + 4), baseRow, baseCol, shared)),
-        );
-        p += area ? 10 : 6;
-        continue;
-      }
-      if (op === 0x1e) {
-        if (p + 2 > tokens.length) {
-          ok = false;
-          break;
-        }
-        push(u16(bytesView(tokens), p));
-        p += 2;
-        continue;
-      }
-      if (op === 0x1f) {
-        if (p + 8 > tokens.length) {
-          ok = false;
-          break;
-        }
-        push(String(f64(bytesView(tokens), p)));
-        p += 8;
-        continue;
-      }
-      if (op === 0x1d) {
-        if (p >= tokens.length) {
-          ok = false;
-          break;
-        }
-        push(tokens[p++] ? "TRUE" : "FALSE");
-        continue;
-      }
-      if (op === 0x1c) {
-        if (p >= tokens.length) {
-          ok = false;
-          break;
-        }
-        const errors = { 0: "#NULL!", 7: "#DIV/0!", 15: "#VALUE!", 23: "#REF!", 29: "#NAME?", 36: "#NUM!", 42: "#N/A" };
-        push(errors[tokens[p++]] || "#ERROR!");
-        continue;
-      }
-      if (op === 0x17) {
-        if (p + 2 > tokens.length) {
-          ok = false;
-          break;
-        }
-        const cch = tokens[p++],
-          flags = tokens[p++],
-          wide = !!(flags & 1),
-          count = cch * (wide ? 2 : 1);
-        if (p + count > tokens.length) {
-          ok = false;
-          break;
-        }
-        const raw = tokens.subarray(p, p + count),
-          value = wide ? utf16(raw) : cp1252(raw);
-        p += count;
-        push(`"${String(value).replace(/"/g, '""')}"`);
-        continue;
-      }
-      if (op >= 0x03 && op <= 0x0e) {
-        binary(
-          {
-            0x03: "+",
-            0x04: "-",
-            0x05: "*",
-            0x06: "/",
-            0x07: "^",
-            0x08: "&",
-            0x09: "<",
-            0x0a: "<=",
-            0x0b: "=",
-            0x0c: ">=",
-            0x0d: ">",
-            0x0e: "<>",
-          }[op],
-        );
-        continue;
-      }
-      if (op === 0x12 || op === 0x13) {
-        const a = pop();
-        if (a == null) {
-          ok = false;
-          break;
-        }
-        push(`${op === 0x13 ? "-" : "+"}(${a})`);
-        continue;
-      }
-      if (op === 0x14) {
-        const a = pop();
-        if (a == null) {
-          ok = false;
-          break;
-        }
-        push(`(${a})%`);
-        continue;
-      }
-      if (op === 0x15) {
-        const a = pop();
-        if (a == null) {
-          ok = false;
-          break;
-        }
-        push(`(${a})`);
-        continue;
-      }
-      if (op === 0x19) {
-        if (p + 3 > tokens.length) {
-          ok = false;
-          break;
-        }
-        const flags = tokens[p],
-          data = u16(bytesView(tokens), p + 1);
-        p += 3;
-        if (flags & 0x04) p += (data + 1) * 2;
-        if (flags & 0x10) {
-          const a = pop();
-          if (a == null) {
-            ok = false;
-            break;
-          }
-          push(`SUM(${a})`);
-        }
-        continue;
-      }
-      if (op === 0x16) {
-        stack.push("");
-        continue;
-      }
-      if ([0x2a, 0x4a, 0x6a, 0x2b, 0x4b, 0x6b, 0x3c, 0x5c, 0x7c, 0x3d, 0x5d, 0x7d].includes(op)) {
-        const n = { 0x0a: 4, 0x0b: 8, 0x1c: 6, 0x1d: 10 }[op & 0x1f];
-        if (p + n > tokens.length) {
-          ok = false;
-          break;
-        }
-        p += n;
-        push("#REF!");
-        continue;
-      }
-      if ([0x26, 0x46, 0x66, 0x27, 0x47, 0x67, 0x28, 0x48, 0x68].includes(op)) {
-        if (p + 6 > tokens.length) {
-          ok = false;
-          break;
-        }
-        p += 6;
-        continue;
-      }
-      if ([0x29, 0x49, 0x69].includes(op)) {
-        if (p + 2 > tokens.length) {
-          ok = false;
-          break;
-        }
-        p += 2;
-        continue;
-      }
-      if (op === 0x10 || op === 0x11 || op === 0x0f) {
-        binary({ 0x10: ",", 0x11: ":", 0x0f: " " }[op]);
-        continue;
-      }
-      if ([0x21, 0x41, 0x61].includes(op)) {
-        if (p + 2 > tokens.length) {
-          ok = false;
-          break;
-        }
-        const id = u16(bytesView(tokens), p) & 0x7fff;
-        p += 2;
-        const meta = FORMULA_FUNCTIONS[id];
-        if (!meta) {
-          ok = false;
-          break;
-        }
-        const args = [];
-        for (let i = 0; i < meta[1]; i++) args.unshift(pop());
-        if (args.some((x) => x == null)) {
-          ok = false;
-          break;
-        }
-        push(`${meta[0]}(${args.join(",")})`);
-        continue;
-      }
-      if ([0x22, 0x42, 0x62].includes(op)) {
-        if (p + 3 > tokens.length) {
-          ok = false;
-          break;
-        }
-        const argc = tokens[p++],
-          id = u16(bytesView(tokens), p) & 0x7fff;
-        p += 2;
-        const meta = FORMULA_FUNCTIONS[id];
-        if (!meta) {
-          ok = false;
-          break;
-        }
-        const args = [];
-        for (let i = 0; i < argc; i++) args.unshift(pop());
-        if (args.some((x) => x == null)) {
-          ok = false;
-          break;
-        }
-        push(`${meta[0]}(${args.join(",")})`);
-        continue;
-      }
-      ok = false;
+  // A formula is a list of tokens for a stack: a value or a reference is put on it, an operator takes its values from it. Each
+  // function below reads one kind of token; "formula" holds the tokens, the place reached and the stack.
+  function push(formula, text) {
+    if (text == null) formula.ok = false;
+    else formula.stack.push(String(text));
+  }
+  // The last text of the stack; without one the formula cannot be read.
+  function pop(formula) {
+    if (!formula.stack.length) formula.ok = false;
+    return formula.stack.pop();
+  }
+  function enough(formula, count) {
+    if (formula.p + count > formula.tokens.length) formula.ok = false;
+    return formula.ok;
+  }
+  const binary = (sign) => (formula) => {
+    const b = pop(formula),
+      a = pop(formula);
+    if (formula.ok) push(formula, `(${a}${sign}${b})`);
+  };
+  const around = (before, after) => (formula) => {
+    const a = pop(formula);
+    if (formula.ok) push(formula, before + a + after);
+  };
+  const skip = (count) => (formula) => {
+    if (enough(formula, count)) formula.p += count;
+  };
+  const cellToken = (relative) => (formula) => {
+    if (!enough(formula, 4)) return;
+    const { tokens, p, baseRow, baseCol } = formula,
+      v = bytesView(tokens),
+      row = u16(v, p),
+      col = u16(v, p + 2);
+    push(formula, formulaRef(row, col, baseRow, baseCol, relative));
+    formula.p += 4;
+  };
+  const areaToken = (relative) => (formula) => {
+    if (!enough(formula, 8)) return;
+    push(formula, formulaArea(formula.tokens, formula.p, formula.baseRow, formula.baseCol, relative));
+    formula.p += 8;
+  };
+  // A cell or an area of another sheet
+  const sheetToken = (area) => (formula) => {
+    if (!enough(formula, area ? 10 : 6)) return;
+    const { tokens, p, baseRow, baseCol, sheetNames, shared } = formula,
+      v = bytesView(tokens),
+      name = sheetNames[u16(v, p)];
+    if (name == null) {
+      formula.ok = false;
+      return;
     }
-    return ok && stack.length === 1 ? stack[0] : "";
+    const prefix = `'${String(name).replace(/'/g, "''")}'!`;
+    push(
+      formula,
+      prefix +
+        (area
+          ? formulaArea(tokens, p + 2, baseRow, baseCol, shared)
+          : formulaRef(u16(v, p + 2), u16(v, p + 4), baseRow, baseCol, shared)),
+    );
+    formula.p += area ? 10 : 6;
+  };
+  const lostReference = (count) => (formula) => {
+    if (!enough(formula, count)) return;
+    formula.p += count;
+    push(formula, "#REF!");
+  };
+  function integerToken(formula) {
+    if (!enough(formula, 2)) return;
+    push(formula, u16(bytesView(formula.tokens), formula.p));
+    formula.p += 2;
+  }
+  function numberToken(formula) {
+    if (!enough(formula, 8)) return;
+    push(formula, String(f64(bytesView(formula.tokens), formula.p)));
+    formula.p += 8;
+  }
+  function booleanToken(formula) {
+    if (enough(formula, 1)) push(formula, formula.tokens[formula.p++] ? "TRUE" : "FALSE");
+  }
+  function errorToken(formula) {
+    if (enough(formula, 1)) push(formula, ERROR_VALUES[formula.tokens[formula.p++]] || "#ERROR!");
+  }
+  function textToken(formula) {
+    if (!enough(formula, 2)) return;
+    const { tokens } = formula,
+      cch = tokens[formula.p++],
+      flags = tokens[formula.p++],
+      wide = !!(flags & 1),
+      count = cch * (wide ? 2 : 1);
+    if (!enough(formula, count)) return;
+    const raw = tokens.subarray(formula.p, formula.p + count),
+      value = wide ? utf16(raw) : cp1252(raw);
+    formula.p += count;
+    push(formula, `"${String(value).replace(/"/g, '""')}"`);
+  }
+  // Notes for Excel: spaces, jumps, and the short form of SUM
+  function attributeToken(formula) {
+    if (!enough(formula, 3)) return;
+    const { tokens, p } = formula,
+      flags = tokens[p],
+      data = u16(bytesView(tokens), p + 1);
+    formula.p += 3;
+    if (flags & 0x04) formula.p += (data + 1) * 2;
+    if (flags & 0x10) around("SUM(", ")")(formula);
+  }
+  function functionCall(formula, id, argc) {
+    const meta = FORMULA_FUNCTIONS[id];
+    if (!meta) {
+      formula.ok = false;
+      return;
+    }
+    const args = [];
+    for (let i = 0; i < (argc ?? meta[1]); i++) args.unshift(pop(formula));
+    if (formula.ok) push(formula, `${meta[0]}(${args.join(",")})`);
+  }
+  // A function that always takes the same number of values
+  function functionToken(formula) {
+    if (!enough(formula, 2)) return;
+    const id = u16(bytesView(formula.tokens), formula.p) & 0x7fff;
+    formula.p += 2;
+    functionCall(formula, id);
+  }
+  function functionTokenWithCount(formula) {
+    if (!enough(formula, 3)) return;
+    const argc = formula.tokens[formula.p++],
+      id = u16(bytesView(formula.tokens), formula.p) & 0x7fff;
+    formula.p += 2;
+    functionCall(formula, id, argc);
+  }
+  // Tokens for a value exist three times (reference, value, array); the code is 0x20 higher each time.
+  const three = (code, read) => ({ [code]: read, [code + 0x20]: read, [code + 0x40]: read });
+  const TOKENS = {
+    0x03: binary("+"),
+    0x04: binary("-"),
+    0x05: binary("*"),
+    0x06: binary("/"),
+    0x07: binary("^"),
+    0x08: binary("&"),
+    0x09: binary("<"),
+    0x0a: binary("<="),
+    0x0b: binary("="),
+    0x0c: binary(">="),
+    0x0d: binary(">"),
+    0x0e: binary("<>"),
+    0x0f: binary(" "),
+    0x10: binary(","),
+    0x11: binary(":"),
+    0x12: around("+(", ")"),
+    0x13: around("-(", ")"),
+    0x14: around("(", ")%"),
+    0x15: around("(", ")"),
+    // a value that was left out
+    0x16: (formula) => push(formula, ""),
+    0x17: textToken,
+    0x19: attributeToken,
+    0x1c: errorToken,
+    0x1d: booleanToken,
+    0x1e: integerToken,
+    0x1f: numberToken,
+    ...three(0x21, functionToken),
+    ...three(0x22, functionTokenWithCount),
+    ...three(0x24, cellToken(false)),
+    ...three(0x25, areaToken(false)),
+    ...three(0x26, skip(6)),
+    ...three(0x27, skip(6)),
+    ...three(0x28, skip(6)),
+    ...three(0x29, skip(2)),
+    ...three(0x2a, lostReference(4)),
+    ...three(0x2b, lostReference(8)),
+    ...three(0x2c, cellToken(true)),
+    ...three(0x2d, areaToken(true)),
+    ...three(0x3a, sheetToken(false)),
+    ...three(0x3b, sheetToken(true)),
+    ...three(0x3c, lostReference(6)),
+    ...three(0x3d, lostReference(10)),
+  };
+  // The text of a formula, or "" when it has something this reader does not know.
+  function decodeFormulaTokens(tokens, baseRow, baseCol, sheetNames = [], shared = false) {
+    const formula = { tokens, baseRow, baseCol, sheetNames, shared, p: 0, stack: [], ok: true };
+    while (formula.ok && formula.p < tokens.length) {
+      const read = TOKENS[tokens[formula.p++]];
+      if (read) read(formula);
+      else formula.ok = false;
+    }
+    return formula.ok && formula.stack.length === 1 ? formula.stack[0] : "";
   }
   function sharedFormulaDefinitions(records) {
     const out = [];

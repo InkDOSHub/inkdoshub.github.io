@@ -68,8 +68,98 @@
       };
     }
   }
+  // Pictures become addresses (blob:) the page can show. mediaUrls: relation -> address
+  function openPictures(files, root, rels, mediaUrls) {
+    for (const [id, target] of Object.entries(rels)) {
+      if (/media\//i.test(target)) {
+        const path = normalPath(root, target),
+          bytes = files.get(path);
+        if (bytes) {
+          const ext = path.split(".").pop().toLowerCase(),
+            mime =
+              ext === "png"
+                ? "image/png"
+                : ext === "gif"
+                  ? "image/gif"
+                  : ext === "svg"
+                    ? "image/svg+xml"
+                    : "image/jpeg";
+          mediaUrls[id] = URL.createObjectURL(new Blob([bytes], { type: mime }));
+        }
+      }
+    }
+  }
+  // The blocks of one child of the body; source: { numbering, styles, mediaUrls, listCounters, rels }.
+  function blocksOf(child, sourceIndex, source) {
+    const { numbering, styles, mediaUrls, listCounters, rels } = source,
+      paragraph = (node, made) =>
+        paragraphBlock(node, numbering, styles, mediaUrls, listCounters, sourceIndex, made, rels);
+    if (child.localName === "p") return [paragraph(child, 0)];
+    if (child.localName === "tbl") return [tableBlock(child, sourceIndex, 0, mediaUrls)];
+    if (child.localName !== "sdt") return [];
+    const made = [],
+      content = first(child, "sdtContent") || child;
+    for (const nested of Array.from(content.children)) {
+      let block = null;
+      if (nested.localName === "p") block = paragraph(nested, made.length);
+      else if (nested.localName === "tbl") block = tableBlock(nested, sourceIndex, made.length, mediaUrls);
+      if (block) {
+        block.html =
+          '<div class="content-control content-control-block" data-docx-content-control="true">' +
+          block.html +
+          "</div>";
+        made.push(block);
+      }
+    }
+    return made;
+  }
+  // The blocks from "from" on are a section with this page layout.
+  function closeSection(blocks, from, spec) {
+    for (let j = from; j < blocks.length; j++) blocks[j].pageSpec = spec;
+    if (from < blocks.length) blocks[from].sectionStart = true;
+  }
+  // A section without a header or a footer shows the one of the section before it.
+  function inheritHeaders(blocks, finalSpec) {
+    let inheritedHeader = "",
+      inheritedFooter = "";
+    for (const block of blocks) {
+      const spec = block.pageSpec || finalSpec;
+      if (spec.headerText) inheritedHeader = spec.headerText;
+      else spec.headerText = inheritedHeader;
+      if (spec.footerText) inheritedFooter = spec.footerText;
+      else spec.footerText = inheritedFooter;
+    }
+  }
+  function parseBody(body, source, specOf) {
+    const blocks = [],
+      outline = [],
+      renderedSourceIndexes = [],
+      bodyChildren = Array.from(body.children);
+    let sectionStart = 0;
+    for (let sourceIndex = 0; sourceIndex < bodyChildren.length; sourceIndex++) {
+      const child = bodyChildren[sourceIndex];
+      if (child.localName === "sectPr") continue;
+      const made = blocksOf(child, sourceIndex, source);
+      for (const block of made) {
+        blocks.push(block);
+        if (block.outlineLevel && block.text.trim())
+          outline.push({ level: block.outlineLevel, text: block.text.trim(), blockIndex: blocks.length - 1 });
+      }
+      if (made.length) renderedSourceIndexes.push(sourceIndex);
+      const localSect = child.localName === "p" ? first(first(child, "pPr"), "sectPr") : null;
+      if (localSect) {
+        closeSection(blocks, sectionStart, specOf(localSect));
+        sectionStart = blocks.length;
+      }
+    }
+    const finalSpec = specOf(bodyChildren.reverse().find((x) => x.localName === "sectPr") || null);
+    closeSection(blocks, sectionStart, finalSpec);
+    if (blocks.length) blocks[0].sectionStart = false;
+    inheritHeaders(blocks, finalSpec);
+    return { blocks, outline, renderedSourceIndexes, finalSpec, originalBlockCount: bodyChildren.length };
+  }
   async function parse(buffer) {
-    let mediaUrls = {};
+    const mediaUrls = {};
     try {
       const files = await unzip(buffer),
         mainPath = files.has("word/document.xml")
@@ -86,89 +176,12 @@
         rels = relsDoc ? parseRels(xml(relsDoc, relsPath)) : {},
         numbering = parseNumbering(files, root),
         listCounters = {};
-      for (const [id, target] of Object.entries(rels)) {
-        if (/media\//i.test(target)) {
-          const path = normalPath(root, target),
-            bytes = files.get(path);
-          if (bytes) {
-            const ext = path.split(".").pop().toLowerCase(),
-              mime =
-                ext === "png"
-                  ? "image/png"
-                  : ext === "gif"
-                    ? "image/gif"
-                    : ext === "svg"
-                      ? "image/svg+xml"
-                      : "image/jpeg";
-            mediaUrls[id] = URL.createObjectURL(new Blob([bytes], { type: mime }));
-          }
-        }
-      }
-      const blocks = [],
-        outline = [],
-        body = first(doc, "body"),
-        renderedSourceIndexes = [];
+      openPictures(files, root, rels, mediaUrls);
+      const body = first(doc, "body");
       if (!body) throw new Error("DOCX body is missing.");
-      let sectionStart = 0;
-      const bodyChildren = Array.from(body.children);
-      function addBlock(block) {
-        blocks.push(block);
-        if (block.outlineLevel && block.text.trim())
-          outline.push({ level: block.outlineLevel, text: block.text.trim(), blockIndex: blocks.length - 1 });
-      }
-      for (let sourceIndex = 0; sourceIndex < bodyChildren.length; sourceIndex++) {
-        const child = bodyChildren[sourceIndex];
-        if (child.localName === "sectPr") continue;
-        let made = 0;
-        if (child.localName === "p") {
-          addBlock(paragraphBlock(child, numbering, styles, mediaUrls, listCounters, sourceIndex, 0, rels));
-          made = 1;
-        } else if (child.localName === "tbl") {
-          addBlock(tableBlock(child, sourceIndex, 0, mediaUrls));
-          made = 1;
-        } else if (child.localName === "sdt") {
-          const content = first(child, "sdtContent") || child;
-          for (const nested of Array.from(content.children)) {
-            let block = null;
-            if (nested.localName === "p")
-              block = paragraphBlock(nested, numbering, styles, mediaUrls, listCounters, sourceIndex, made, rels);
-            else if (nested.localName === "tbl") block = tableBlock(nested, sourceIndex, made, mediaUrls);
-            if (block) {
-              block.html =
-                '<div class="content-control content-control-block" data-docx-content-control="true">' +
-                block.html +
-                "</div>";
-              addBlock(block);
-              made++;
-            }
-          }
-        }
-        if (made) renderedSourceIndexes.push(sourceIndex);
-        const localSect = child.localName === "p" ? first(first(child, "pPr"), "sectPr") : null;
-        if (localSect) {
-          const spec = pageSpecFromSect(localSect, styles, files, root, rels, mediaUrls);
-          for (let j = sectionStart; j < blocks.length; j++) blocks[j].pageSpec = spec;
-          if (sectionStart < blocks.length) blocks[sectionStart].sectionStart = true;
-          sectionStart = blocks.length;
-        }
-      }
-      const finalSect =
-          Array.from(body.children)
-            .reverse()
-            .find((x) => x.localName === "sectPr") || null,
-        finalSpec = pageSpecFromSect(finalSect, styles, files, root, rels, mediaUrls);
-      for (let j = sectionStart; j < blocks.length; j++) blocks[j].pageSpec = finalSpec;
-      if (sectionStart < blocks.length) blocks[sectionStart].sectionStart = true;
-      if (blocks.length) blocks[0].sectionStart = false;
-      let inheritedHeader = "",
-        inheritedFooter = "";
-      for (const block of blocks) {
-        const spec = block.pageSpec || finalSpec;
-        if (spec.headerText) inheritedHeader = spec.headerText;
-        else spec.headerText = inheritedHeader;
-        if (spec.footerText) inheritedFooter = spec.footerText;
-        else spec.footerText = inheritedFooter;
-      }
+      const source = { numbering, styles, mediaUrls, listCounters, rels },
+        specOf = (sect) => pageSpecFromSect(sect, styles, files, root, rels, mediaUrls),
+        { blocks, outline, renderedSourceIndexes, finalSpec, originalBlockCount } = parseBody(body, source, specOf);
       return {
         blocks,
         outline,
@@ -178,7 +191,7 @@
           mainPath,
           root,
           renderedSourceIndexes: Array.from(new Set(renderedSourceIndexes)),
-          originalBlockCount: bodyChildren.length,
+          originalBlockCount,
         },
       };
     } catch (error) {

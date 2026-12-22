@@ -1,10 +1,6 @@
 // Bitmaps inside old Windows drawings, given as BMP files.
 (function (global) {
   "use strict";
-  // EMF / WMF -> SVG for pictures embedded in legacy presentations (charts, equations and OLE previews are stored as
-  // metafiles). Covers the GDI drawing subset Office previews use: pens, brushes, fonts, world/window mapping, lines,
-  // polygons, Béziers, rectangles, ellipses, paths, text and DIB bitmaps. Unknown records are skipped; EMF+ comments are
-  // ignored because dual EMF files carry the GDI fallback. Returns an SVG string or null.
   const NS = (global.InkDOS2Presentations = global.InkDOS2Presentations || {});
 
   function b64(bytes) {

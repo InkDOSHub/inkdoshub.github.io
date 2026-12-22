@@ -94,146 +94,155 @@
     }
     style.textContent = normalized;
   }
+  // One function per change of a table. tbl: the table in the XML of the slide; the change was already made in the model, so
+  // anything that does not fit is an error.
+  function insertRow(doc, tbl, { index }) {
+    const rows = kids(tbl, "tr"),
+      anchorIndex = index > 0 ? index - 1 : 0,
+      source = rows[anchorIndex];
+    if (!source || index < 0 || index > rows.length)
+      throw new Error("Table row insertion could not be replayed in source OOXML.");
+    const copy = source.cloneNode(true);
+    for (const tc of kids(copy, "tc")) clearDomCell(doc, tc);
+    insertBeforeEnd(tbl, copy, rows, index);
+  }
+  function deleteRow(doc, tbl, { index }) {
+    const rows = kids(tbl, "tr");
+    if (rows.length <= 1 || index < 0 || index >= rows.length)
+      throw new Error("Table row deletion could not be replayed in source OOXML.");
+    rows[index].remove();
+  }
+  function insertColumn(doc, tbl, { index }) {
+    const grid = child(tbl, "tblGrid"),
+      cols = grid ? kids(grid, "gridCol") : [],
+      anchorIndex = index > 0 ? index - 1 : 0,
+      source = cols[anchorIndex];
+    if (!grid || !source || index < 0 || index > cols.length)
+      throw new Error("Table column insertion could not be replayed in source OOXML.");
+    insertBeforeEnd(grid, source.cloneNode(true), cols, index);
+    for (const row of kids(tbl, "tr")) {
+      const cells = kids(row, "tc"),
+        cellSource = cells[anchorIndex];
+      if (!cellSource) throw new Error("Table column insertion cell template is missing.");
+      const copy = cellSource.cloneNode(true);
+      clearDomCell(doc, copy);
+      insertBeforeEnd(row, copy, cells, index);
+    }
+  }
+  function deleteColumn(doc, tbl, { index }) {
+    const grid = child(tbl, "tblGrid"),
+      cols = grid ? kids(grid, "gridCol") : [];
+    if (!grid || cols.length <= 1 || index < 0 || index >= cols.length)
+      throw new Error("Table column deletion could not be replayed in source OOXML.");
+    cols[index].remove();
+    for (const row of kids(tbl, "tr")) {
+      const cells = kids(row, "tc");
+      if (!cells[index]) throw new Error("Table column deletion cell is missing.");
+      cells[index].remove();
+    }
+  }
+  // Row and column changes only work in a table without joined cells.
+  const withoutMerges = (change) => (doc, tbl, op) => {
+    if (domHasMerge(tbl))
+      throw new Error("Table row/column operation cannot be replayed while merged cells are present.");
+    change(doc, tbl, op);
+  };
+  function mergeCells(doc, tbl, op) {
+    if (domHasMerge(tbl))
+      throw new Error("Table merge could not be replayed because merged cells are already present.");
+    const rows = kids(tbl, "tr"),
+      top = Math.min(op.startRow, op.endRow),
+      bottom = Math.max(op.startRow, op.endRow),
+      left = Math.min(op.startColumn, op.endColumn),
+      right = Math.max(op.startColumn, op.endColumn);
+    if (top < 0 || left < 0 || bottom >= rows.length || (top === bottom && left === right))
+      throw new Error("Table merge range is invalid in source OOXML.");
+    for (let r = top; r <= bottom; r++) {
+      const cells = kids(rows[r], "tc");
+      if (right >= cells.length) throw new Error("Table merge range exceeds the source OOXML grid.");
+      for (let c = left; c <= right; c++)
+        if ((r !== top || c !== left) && domCellText(cells[c]) !== "")
+          throw new Error("Table merge would discard non-empty source cell content.");
+    }
+    const leader = kids(rows[top], "tc")[left],
+      rowSpan = bottom - top + 1,
+      colSpan = right - left + 1;
+    if (colSpan > 1) leader.setAttribute("gridSpan", String(colSpan));
+    else leader.removeAttribute("gridSpan");
+    if (rowSpan > 1) leader.setAttribute("rowSpan", String(rowSpan));
+    else leader.removeAttribute("rowSpan");
+    leader.removeAttribute("hMerge");
+    leader.removeAttribute("vMerge");
+    for (let r = top; r <= bottom; r++) {
+      const cells = kids(rows[r], "tc");
+      for (let c = left; c <= right; c++) {
+        if (r === top && c === left) continue;
+        const tc = cells[c];
+        tc.removeAttribute("gridSpan");
+        tc.removeAttribute("rowSpan");
+        if (c > left) tc.setAttribute("hMerge", "1");
+        else tc.removeAttribute("hMerge");
+        if (r > top) tc.setAttribute("vMerge", "1");
+        else tc.removeAttribute("vMerge");
+      }
+    }
+  }
+  function splitCells(doc, tbl, op) {
+    const rows = kids(tbl, "tr"),
+      r = op.row,
+      c = op.column,
+      leader = rows[r] ? kids(rows[r], "tc")[c] : null;
+    if (!leader) throw new Error("Table split leader could not be matched in source OOXML.");
+    const rowSpan = Math.max(1, Number(attr(leader, "rowSpan", 1)) || 1),
+      colSpan = Math.max(1, Number(attr(leader, "gridSpan", 1)) || 1);
+    if ((rowSpan === 1 && colSpan === 1) || r + rowSpan > rows.length)
+      throw new Error("Table split target is not a merged source cell.");
+    const firstRowCells = kids(rows[r], "tc");
+    if (c + colSpan > firstRowCells.length) throw new Error("Table split range exceeds the source OOXML grid.");
+    leader.removeAttribute("rowSpan");
+    leader.removeAttribute("gridSpan");
+    leader.removeAttribute("hMerge");
+    leader.removeAttribute("vMerge");
+    for (let rr = r; rr < r + rowSpan; rr++) {
+      const cells = kids(rows[rr], "tc");
+      if (c + colSpan > cells.length) throw new Error("Table split range exceeds a source OOXML row.");
+      for (let cc = c; cc < c + colSpan; cc++) {
+        const tc = cells[cc];
+        tc.removeAttribute("gridSpan");
+        tc.removeAttribute("rowSpan");
+        tc.removeAttribute("hMerge");
+        tc.removeAttribute("vMerge");
+      }
+    }
+  }
+  function fillCell(doc, tbl, op) {
+    const row = kids(tbl, "tr")[op.row],
+      tc = row ? kids(row, "tc")[op.column] : null;
+    if (!tc) throw new Error("Table cell fill target could not be matched in source OOXML.");
+    setSolidFill(doc, ensureTcPr(doc, tc), op.color);
+  }
+  function borderCell(doc, tbl, op) {
+    const row = kids(tbl, "tr")[op.row],
+      tc = row ? kids(row, "tc")[op.column] : null;
+    if (!tc) throw new Error("Table cell border target could not be matched in source OOXML.");
+    setCellBorder(doc, ensureTcPr(doc, tc), op.side, op.color, op.widthEmu);
+  }
+  const CHANGES = new Map([
+    ["row.insert", withoutMerges(insertRow)],
+    ["row.delete", withoutMerges(deleteRow)],
+    ["column.insert", withoutMerges(insertColumn)],
+    ["column.delete", withoutMerges(deleteColumn)],
+    ["cells.merge", mergeCells],
+    ["cells.split", splitCells],
+    ["cell.fill", fillCell],
+    ["cell.border", borderCell],
+    ["table.style", (doc, tbl, op) => setTableStyleId(doc, tbl, op.styleId)],
+  ]);
   function applyDomStructureOps(doc, tbl, ops) {
     for (const op of ops) {
-      const kind = op.kind;
-      if (kind === "row.insert" || kind === "row.delete" || kind === "column.insert" || kind === "column.delete") {
-        if (domHasMerge(tbl))
-          throw new Error("Table row/column operation cannot be replayed while merged cells are present.");
-        const index = op.index;
-        if (kind === "row.insert") {
-          const rows = kids(tbl, "tr"),
-            anchorIndex = index > 0 ? index - 1 : 0,
-            source = rows[anchorIndex];
-          if (!source || index < 0 || index > rows.length)
-            throw new Error("Table row insertion could not be replayed in source OOXML.");
-          const copy = source.cloneNode(true);
-          for (const tc of kids(copy, "tc")) clearDomCell(doc, tc);
-          insertBeforeEnd(tbl, copy, rows, index);
-        } else if (kind === "row.delete") {
-          const rows = kids(tbl, "tr");
-          if (rows.length <= 1 || index < 0 || index >= rows.length)
-            throw new Error("Table row deletion could not be replayed in source OOXML.");
-          rows[index].remove();
-        } else if (kind === "column.insert") {
-          const grid = child(tbl, "tblGrid"),
-            cols = grid ? kids(grid, "gridCol") : [],
-            anchorIndex = index > 0 ? index - 1 : 0,
-            source = cols[anchorIndex];
-          if (!grid || !source || index < 0 || index > cols.length)
-            throw new Error("Table column insertion could not be replayed in source OOXML.");
-          insertBeforeEnd(grid, source.cloneNode(true), cols, index);
-          for (const row of kids(tbl, "tr")) {
-            const cells = kids(row, "tc"),
-              cellSource = cells[anchorIndex];
-            if (!cellSource) throw new Error("Table column insertion cell template is missing.");
-            const copy = cellSource.cloneNode(true);
-            clearDomCell(doc, copy);
-            insertBeforeEnd(row, copy, cells, index);
-          }
-        } else {
-          const grid = child(tbl, "tblGrid"),
-            cols = grid ? kids(grid, "gridCol") : [];
-          if (!grid || cols.length <= 1 || index < 0 || index >= cols.length)
-            throw new Error("Table column deletion could not be replayed in source OOXML.");
-          cols[index].remove();
-          for (const row of kids(tbl, "tr")) {
-            const cells = kids(row, "tc");
-            if (!cells[index]) throw new Error("Table column deletion cell is missing.");
-            cells[index].remove();
-          }
-        }
-        continue;
-      }
-      if (kind === "cells.merge") {
-        if (domHasMerge(tbl))
-          throw new Error("Table merge could not be replayed because merged cells are already present.");
-        const rows = kids(tbl, "tr"),
-          top = Math.min(op.startRow, op.endRow),
-          bottom = Math.max(op.startRow, op.endRow),
-          left = Math.min(op.startColumn, op.endColumn),
-          right = Math.max(op.startColumn, op.endColumn);
-        if (top < 0 || left < 0 || bottom >= rows.length || (top === bottom && left === right))
-          throw new Error("Table merge range is invalid in source OOXML.");
-        for (let r = top; r <= bottom; r++) {
-          const cells = kids(rows[r], "tc");
-          if (right >= cells.length) throw new Error("Table merge range exceeds the source OOXML grid.");
-          for (let c = left; c <= right; c++)
-            if ((r !== top || c !== left) && domCellText(cells[c]) !== "")
-              throw new Error("Table merge would discard non-empty source cell content.");
-        }
-        const leader = kids(rows[top], "tc")[left],
-          rowSpan = bottom - top + 1,
-          colSpan = right - left + 1;
-        if (colSpan > 1) leader.setAttribute("gridSpan", String(colSpan));
-        else leader.removeAttribute("gridSpan");
-        if (rowSpan > 1) leader.setAttribute("rowSpan", String(rowSpan));
-        else leader.removeAttribute("rowSpan");
-        leader.removeAttribute("hMerge");
-        leader.removeAttribute("vMerge");
-        for (let r = top; r <= bottom; r++) {
-          const cells = kids(rows[r], "tc");
-          for (let c = left; c <= right; c++) {
-            if (r === top && c === left) continue;
-            const tc = cells[c];
-            tc.removeAttribute("gridSpan");
-            tc.removeAttribute("rowSpan");
-            if (c > left) tc.setAttribute("hMerge", "1");
-            else tc.removeAttribute("hMerge");
-            if (r > top) tc.setAttribute("vMerge", "1");
-            else tc.removeAttribute("vMerge");
-          }
-        }
-        continue;
-      }
-      if (kind === "cells.split") {
-        const rows = kids(tbl, "tr"),
-          r = op.row,
-          c = op.column,
-          leader = rows[r] ? kids(rows[r], "tc")[c] : null;
-        if (!leader) throw new Error("Table split leader could not be matched in source OOXML.");
-        const rowSpan = Math.max(1, Number(attr(leader, "rowSpan", 1)) || 1),
-          colSpan = Math.max(1, Number(attr(leader, "gridSpan", 1)) || 1);
-        if ((rowSpan === 1 && colSpan === 1) || r + rowSpan > rows.length)
-          throw new Error("Table split target is not a merged source cell.");
-        const firstRowCells = kids(rows[r], "tc");
-        if (c + colSpan > firstRowCells.length) throw new Error("Table split range exceeds the source OOXML grid.");
-        leader.removeAttribute("rowSpan");
-        leader.removeAttribute("gridSpan");
-        leader.removeAttribute("hMerge");
-        leader.removeAttribute("vMerge");
-        for (let rr = r; rr < r + rowSpan; rr++) {
-          const cells = kids(rows[rr], "tc");
-          if (c + colSpan > cells.length) throw new Error("Table split range exceeds a source OOXML row.");
-          for (let cc = c; cc < c + colSpan; cc++) {
-            const tc = cells[cc];
-            tc.removeAttribute("gridSpan");
-            tc.removeAttribute("rowSpan");
-            tc.removeAttribute("hMerge");
-            tc.removeAttribute("vMerge");
-          }
-        }
-        continue;
-      }
-      if (kind === "cell.fill") {
-        const row = kids(tbl, "tr")[op.row],
-          tc = row ? kids(row, "tc")[op.column] : null;
-        if (!tc) throw new Error("Table cell fill target could not be matched in source OOXML.");
-        setSolidFill(doc, ensureTcPr(doc, tc), op.color);
-        continue;
-      }
-      if (kind === "cell.border") {
-        const row = kids(tbl, "tr")[op.row],
-          tc = row ? kids(row, "tc")[op.column] : null;
-        if (!tc) throw new Error("Table cell border target could not be matched in source OOXML.");
-        setCellBorder(doc, ensureTcPr(doc, tc), op.side, op.color, op.widthEmu);
-        continue;
-      }
-      if (kind === "table.style") {
-        setTableStyleId(doc, tbl, op.styleId);
-        continue;
-      }
-      throw new Error("Unsupported table structure operation.");
+      const change = CHANGES.get(op.kind);
+      if (!change) throw new Error("Unsupported table structure operation.");
+      change(doc, tbl, op);
     }
   }
   function syncDomTableDimensions(tbl, table) {
