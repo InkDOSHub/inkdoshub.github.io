@@ -36,7 +36,7 @@
   /* Device default (once, v2 of 2026-11-09). Later the person changes it in Customize.
      iPhone: Whiteboard, Webcam, Code, AI Chat and Games hidden. iPad, computer browser and XeOS: the same, Whiteboard shown.
      Windows/Linux app: everything shown (native apps, fast). The main order comes back too. */
-  try {
+  function deviceDefaults() {
     if (!localStorage.getItem("inkdoshub-padrao-v2")) {
       var celular = /iPhone|iPod|Android.+Mobile/.test(navigator.userAgent);
       var base = ["webcam", "codigo", "ia", "jogos", "wasm"];
@@ -100,6 +100,9 @@
       localStorage.removeItem("inkdoshub-abrir-office");
       localStorage.setItem("inkdoshub-padrao-v9", "1");
     }
+  }
+  try {
+    deviceDefaults();
   } catch (_) {}
   function el(tag, cls, txt) {
     var e = document.createElement(tag);
