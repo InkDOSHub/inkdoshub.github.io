@@ -156,22 +156,9 @@ const ZipViewer = (function () {
     desenha();
   }
 
-  async function ver(file, caminho, volta) {
-    verVolta = volta;
-    msg("");
-    if (state.verUrl) {
-      URL.revokeObjectURL(state.verUrl);
-      state.verUrl = null;
-    }
-    var nome = caminho.split("/").pop(),
-      corpo = $("ver-corpo");
-    corpo.innerHTML = "";
-    $("ver-acoes").innerHTML = "";
-    $("ver-nome").textContent = nome;
-    $("ver-info").textContent =
-      (caminho !== nome ? caminho.slice(0, caminho.lastIndexOf("/")) + " · " : "") + tam(file.size);
-    mostrar("ver");
-    salvarComo(file, nome, t("Save"));
+  // ---- One function for each kind of file; they write in the page's "ver-corpo" ----
+
+  function hashButton(file) {
     var hash = botao("SHA-256", async function () {
       if (file.size > 1 << 30) {
         hash.textContent = t("Too large for SHA-256 here (over 1 GB)");
@@ -191,173 +178,213 @@ const ZipViewer = (function () {
         hash.textContent = "SHA-256: " + ((x && x.message) || x);
       }
     });
+  }
+
+  // What the browser shows by itself, read in place (ZIP-VIEW-PDF, owner 17/12, iPad: a PDF showed as hex).
+  function mediaKind(nome, cab) {
+    return /\.pdf$/i.test(nome) || (cab[0] === 0x25 && cab[1] === 0x50 && cab[2] === 0x44 && cab[3] === 0x46)
+      ? "application/pdf"
+      : /\.(mp4|m4v|mov|webm)$/i.test(nome)
+        ? "video"
+        : /\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(nome)
+          ? "audio"
+          : "";
+  }
+
+  function showMedia(file, nome, midia) {
+    var corpo = $("ver-corpo");
+    var mb = midia === "application/pdf" ? new Blob([file], { type: midia }) : file;
+    state.verUrl = URL.createObjectURL(mb);
+    var el = document.createElement(midia === "application/pdf" ? "iframe" : midia);
+    el.src = state.verUrl;
+    el.title = nome;
+    el.style.cssText =
+      "width:100%;border:0;border-radius:12px;background:#fff;" +
+      (midia === "application/pdf" ? "height:75vh" : "max-height:70vh");
+    if (midia !== "application/pdf") {
+      el.controls = true;
+      el.playsInline = true;
+      el.style.background = "#000";
+    }
+    corpo.appendChild(el);
+    var ab = document.createElement("a");
+    ab.className = "ink-btn";
+    ab.href = state.verUrl;
+    ab.target = "_blank";
+    ab.rel = "noopener";
+    ab.textContent = t("Open");
+    $("ver-acoes").insertBefore(ab, $("ver-acoes").firstChild);
+  }
+
+  function showPrograms(arqs) {
+    var corpo = $("ver-corpo");
+    arqs.forEach(function (a) {
+      corpo.appendChild(
+        tabela([
+          ["Architecture", a.arq + " (" + a.bits + "-bit)"],
+          ["Kind", a.tipo],
+          ["Platform", a.plataforma],
+          ["Minimum version", a.minOS],
+          ["SDK", a.sdk],
+          [
+            "Encrypted (App Store)",
+            a.cripto === null ? "" : a.cripto ? t("yes: it only runs on the device that bought it") : t("no"),
+          ],
+          ["Code signature", a.assinado ? t("present") : t("missing")],
+        ]),
+      );
+      if (a.libs.length) {
+        var d = document.createElement("details"),
+          s = document.createElement("summary");
+        s.textContent = t("Libraries ({n})", { n: a.libs.length });
+        d.appendChild(s);
+        d.appendChild(pre(a.libs.join("\n")));
+        corpo.appendChild(d);
+      }
+    });
+    corpo.appendChild(nota(t("An iPhone or iPad program. It cannot run in the browser.")));
+  }
+
+  function showProfile(u8, nome) {
+    var pv = IOS.provisionamento(u8),
+      o = IOS.js(pv),
+      ent = o.Entitlements || {};
+    var exp = o.ExpirationDate instanceof Date ? o.ExpirationDate : null;
+    var resumo = tabela([
+      ["Name", o.Name],
+      ["App ID", o.AppIDName + (ent["application-identifier"] ? " · " + ent["application-identifier"] : "")],
+      ["Team", (o.TeamName || "") + (o.TeamIdentifier ? " (" + o.TeamIdentifier.join(", ") + ")" : "")],
+      ["Expires", exp ? exp.toLocaleString() + (exp < new Date() ? " · " + t("expired") : "") : ""],
+      [
+        "Devices",
+        o.ProvisionsAllDevices
+          ? t("all (Enterprise)")
+          : o.ProvisionedDevices
+            ? String(o.ProvisionedDevices.length)
+            : t("none (App Store)"),
+      ],
+      [
+        "Debugging (get-task-allow)",
+        ent["get-task-allow"] === undefined ? "" : ent["get-task-allow"] ? t("yes (development)") : t("no"),
+      ],
+      ["Certificates", o.DeveloperCertificates ? String(o.DeveloperCertificates.length) : ""],
+    ]);
+    mostrarPlist(pv, nome, true, resumo);
+  }
+
+  function isXmlPlist(u8, nome) {
+    return (
+      !IOS.ehBinario(u8) &&
+      /\.(plist|strings|stringsdict|entitlements|xcent)$/i.test(nome) &&
+      IOS.pareceTexto(u8) &&
+      /<plist[\s>]/.test(IOS.texto(u8.subarray(0, 2048)))
+    );
+  }
+
+  async function showImage(file, u8, nome) {
+    var corpo = $("ver-corpo");
+    var blob = file,
+      apple = /\.png$/i.test(nome) && IOS.ehCgbi(u8);
+    if (apple) blob = await IOS.cgbiParaPng(u8);
+    else if (/\.svg$/i.test(nome)) blob = new Blob([u8], { type: "image/svg+xml" });
+    var img = document.createElement("img");
+    img.className = "img";
+    img.alt = nome;
+    state.verUrl = URL.createObjectURL(blob);
+    img.src = state.verUrl;
+    img.addEventListener("load", function () {
+      $("ver-info").textContent += " · " + img.naturalWidth + "×" + img.naturalHeight;
+    });
+    img.addEventListener("error", function () {
+      corpo.appendChild(nota(t("This browser cannot show this image.")));
+    });
+    corpo.appendChild(img);
+    if (apple) {
+      corpo.appendChild(nota(t("Apple PNG (CgBI), converted to a normal PNG.")));
+      salvarComo(blob, nome, t("Save as normal PNG"));
+    }
+  }
+
+  function showText(u8) {
+    var corpo = $("ver-corpo");
+    var tx = IOS.texto(u8);
+    botao(t("Copy"), function () {
+      navigator.clipboard && navigator.clipboard.writeText(tx).catch(function () {});
+    });
+    corpo.appendChild(pre(tx.length > 2e6 ? tx.slice(0, 2e6) + "\n…" : tx));
+  }
+
+  function showAppleCatalog(u8) {
+    var corpo = $("ver-corpo");
+    // Assets.car: Apple's compiled image catalog. Most images in it are in Apple's own
+    // compression; the ones kept as plain PNG or JPEG are shown here.
+    var imgs = IOS.imagensSoltas(u8);
+    corpo.appendChild(
+      nota(
+        t(
+          "Assets.car (Apple's compiled image catalog): {n} plain images found. The others use Apple's own compression.",
+          { n: imgs.length },
+        ),
+      ),
+    );
+    var gr = document.createElement("div");
+    gr.className = "galeria";
+    imgs.slice(0, 300).forEach(function (b) {
+      var im = document.createElement("img"),
+        u = URL.createObjectURL(b);
+      state.links.push(u);
+      im.src = u;
+      im.alt = "";
+      gr.appendChild(im);
+    });
+    corpo.appendChild(gr);
+  }
+
+  async function showContents(file, nome) {
+    var corpo = $("ver-corpo");
+    var cab = new Uint8Array(await file.slice(0, 8).arrayBuffer()),
+      m = cab.length >= 4 ? new DataView(cab.buffer).getUint32(0) : 0,
+      midia = mediaKind(nome, cab);
+    if (midia) return showMedia(file, nome, midia);
+    // programs and libraries (Mach-O)
+    if (m === 0xcafebabe || m === 0xcafebabf || m === 0xcffaedfe || m === 0xcefaedfe) {
+      var arqs = await IOS.macho(file);
+      if (arqs) return showPrograms(arqs);
+    }
+    if (file.size > MAX_LER) {
+      corpo.appendChild(nota(t("Large file: showing the first 4 KB.")));
+      corpo.appendChild(pre(IOS.hex(new Uint8Array(await file.slice(0, 4096).arrayBuffer()))));
+      return;
+    }
+    var u8 = new Uint8Array(await file.arrayBuffer());
+    if (/\.(mobileprovision|provisionprofile)$/i.test(nome)) return showProfile(u8, nome);
+    if (IOS.ehBinario(u8) || isXmlPlist(u8, nome)) return mostrarPlist(IOS.plist(u8), nome, IOS.ehBinario(u8));
+    if (IMAGEM.test(nome)) return await showImage(file, u8, nome);
+    if (IOS.pareceTexto(u8)) return showText(u8);
+    if (/\.car$/i.test(nome)) showAppleCatalog(u8);
+    corpo.appendChild(pre(IOS.hex(u8)));
+    if (u8.length > 4096) corpo.appendChild(nota(t("Showing the first 4 KB.")));
+  }
+
+  async function ver(file, caminho, volta) {
+    verVolta = volta;
+    msg("");
+    if (state.verUrl) {
+      URL.revokeObjectURL(state.verUrl);
+      state.verUrl = null;
+    }
+    var nome = caminho.split("/").pop(),
+      corpo = $("ver-corpo");
+    corpo.innerHTML = "";
+    $("ver-acoes").innerHTML = "";
+    $("ver-nome").textContent = nome;
+    $("ver-info").textContent =
+      (caminho !== nome ? caminho.slice(0, caminho.lastIndexOf("/")) + " · " : "") + tam(file.size);
+    mostrar("ver");
+    salvarComo(file, nome, t("Save"));
+    hashButton(file);
     try {
-      var cab = new Uint8Array(await file.slice(0, 8).arrayBuffer()),
-        m = cab.length >= 4 ? new DataView(cab.buffer).getUint32(0) : 0;
-      // ZIP-VIEW-PDF (owner 17/12, iPad: a PDF showed as hex): PDF, video and sound are shown by the browser itself, read in place
-      var midia =
-        /\.pdf$/i.test(nome) || (cab[0] === 0x25 && cab[1] === 0x50 && cab[2] === 0x44 && cab[3] === 0x46)
-          ? "application/pdf"
-          : /\.(mp4|m4v|mov|webm)$/i.test(nome)
-            ? "video"
-            : /\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(nome)
-              ? "audio"
-              : "";
-      if (midia) {
-        var mb = midia === "application/pdf" ? new Blob([file], { type: midia }) : file;
-        state.verUrl = URL.createObjectURL(mb);
-        var el = document.createElement(midia === "application/pdf" ? "iframe" : midia);
-        el.src = state.verUrl;
-        el.title = nome;
-        el.style.cssText =
-          "width:100%;border:0;border-radius:12px;background:#fff;" +
-          (midia === "application/pdf" ? "height:75vh" : "max-height:70vh");
-        if (midia !== "application/pdf") {
-          el.controls = true;
-          el.playsInline = true;
-          el.style.background = "#000";
-        }
-        corpo.appendChild(el);
-        var ab = document.createElement("a");
-        ab.className = "ink-btn";
-        ab.href = state.verUrl;
-        ab.target = "_blank";
-        ab.rel = "noopener";
-        ab.textContent = t("Open");
-        $("ver-acoes").insertBefore(ab, $("ver-acoes").firstChild);
-        return;
-      }
-      // programs and libraries (Mach-O)
-      if (m === 0xcafebabe || m === 0xcafebabf || m === 0xcffaedfe || m === 0xcefaedfe) {
-        var arqs = await IOS.macho(file);
-        if (arqs) {
-          arqs.forEach(function (a) {
-            corpo.appendChild(
-              tabela([
-                ["Architecture", a.arq + " (" + a.bits + "-bit)"],
-                ["Kind", a.tipo],
-                ["Platform", a.plataforma],
-                ["Minimum version", a.minOS],
-                ["SDK", a.sdk],
-                [
-                  "Encrypted (App Store)",
-                  a.cripto === null ? "" : a.cripto ? t("yes: it only runs on the device that bought it") : t("no"),
-                ],
-                ["Code signature", a.assinado ? t("present") : t("missing")],
-              ]),
-            );
-            if (a.libs.length) {
-              var d = document.createElement("details"),
-                s = document.createElement("summary");
-              s.textContent = t("Libraries ({n})", { n: a.libs.length });
-              d.appendChild(s);
-              d.appendChild(pre(a.libs.join("\n")));
-              corpo.appendChild(d);
-            }
-          });
-          corpo.appendChild(nota(t("An iPhone or iPad program. It cannot run in the browser.")));
-          return;
-        }
-      }
-      if (file.size > MAX_LER) {
-        corpo.appendChild(nota(t("Large file: showing the first 4 KB.")));
-        corpo.appendChild(pre(IOS.hex(new Uint8Array(await file.slice(0, 4096).arrayBuffer()))));
-        return;
-      }
-      var u8 = new Uint8Array(await file.arrayBuffer());
-      if (/\.(mobileprovision|provisionprofile)$/i.test(nome)) {
-        var pv = IOS.provisionamento(u8),
-          o = IOS.js(pv),
-          ent = o.Entitlements || {};
-        var exp = o.ExpirationDate instanceof Date ? o.ExpirationDate : null;
-        var resumo = tabela([
-          ["Name", o.Name],
-          ["App ID", o.AppIDName + (ent["application-identifier"] ? " · " + ent["application-identifier"] : "")],
-          ["Team", (o.TeamName || "") + (o.TeamIdentifier ? " (" + o.TeamIdentifier.join(", ") + ")" : "")],
-          ["Expires", exp ? exp.toLocaleString() + (exp < new Date() ? " · " + t("expired") : "") : ""],
-          [
-            "Devices",
-            o.ProvisionsAllDevices
-              ? t("all (Enterprise)")
-              : o.ProvisionedDevices
-                ? String(o.ProvisionedDevices.length)
-                : t("none (App Store)"),
-          ],
-          [
-            "Debugging (get-task-allow)",
-            ent["get-task-allow"] === undefined ? "" : ent["get-task-allow"] ? t("yes (development)") : t("no"),
-          ],
-          ["Certificates", o.DeveloperCertificates ? String(o.DeveloperCertificates.length) : ""],
-        ]);
-        mostrarPlist(pv, nome, true, resumo);
-        return;
-      }
-      var plistXml =
-        !IOS.ehBinario(u8) &&
-        /\.(plist|strings|stringsdict|entitlements|xcent)$/i.test(nome) &&
-        IOS.pareceTexto(u8) &&
-        /<plist[\s>]/.test(IOS.texto(u8.subarray(0, 2048)));
-      if (IOS.ehBinario(u8) || plistXml) {
-        mostrarPlist(IOS.plist(u8), nome, IOS.ehBinario(u8));
-        return;
-      }
-      if (IMAGEM.test(nome)) {
-        var blob = file,
-          apple = /\.png$/i.test(nome) && IOS.ehCgbi(u8);
-        if (apple) blob = await IOS.cgbiParaPng(u8);
-        else if (/\.svg$/i.test(nome)) blob = new Blob([u8], { type: "image/svg+xml" });
-        var img = document.createElement("img");
-        img.className = "img";
-        img.alt = nome;
-        state.verUrl = URL.createObjectURL(blob);
-        img.src = state.verUrl;
-        img.addEventListener("load", function () {
-          $("ver-info").textContent += " · " + img.naturalWidth + "×" + img.naturalHeight;
-        });
-        img.addEventListener("error", function () {
-          corpo.appendChild(nota(t("This browser cannot show this image.")));
-        });
-        corpo.appendChild(img);
-        if (apple) {
-          corpo.appendChild(nota(t("Apple PNG (CgBI), converted to a normal PNG.")));
-          salvarComo(blob, nome, t("Save as normal PNG"));
-        }
-        return;
-      }
-      if (IOS.pareceTexto(u8)) {
-        var tx = IOS.texto(u8);
-        botao(t("Copy"), function () {
-          navigator.clipboard && navigator.clipboard.writeText(tx).catch(function () {});
-        });
-        corpo.appendChild(pre(tx.length > 2e6 ? tx.slice(0, 2e6) + "\n…" : tx));
-        return;
-      }
-      if (/\.car$/i.test(nome)) {
-        // Assets.car: Apple's compiled image catalog. Most images in it are in Apple's own
-        // compression; the ones kept as plain PNG or JPEG are shown here.
-        var imgs = IOS.imagensSoltas(u8);
-        corpo.appendChild(
-          nota(
-            t(
-              "Assets.car (Apple's compiled image catalog): {n} plain images found. The others use Apple's own compression.",
-              { n: imgs.length },
-            ),
-          ),
-        );
-        var gr = document.createElement("div");
-        gr.className = "galeria";
-        imgs.slice(0, 300).forEach(function (b) {
-          var im = document.createElement("img"),
-            u = URL.createObjectURL(b);
-          state.links.push(u);
-          im.src = u;
-          im.alt = "";
-          gr.appendChild(im);
-        });
-        corpo.appendChild(gr);
-      }
-      corpo.appendChild(pre(IOS.hex(u8)));
-      if (u8.length > 4096) corpo.appendChild(nota(t("Showing the first 4 KB.")));
+      await showContents(file, nome);
     } catch (x) {
       corpo.appendChild(nota(t("Could not read this file: {error}", { error: (x && x.message) || String(x) })));
       corpo.appendChild(pre(IOS.hex(new Uint8Array(await file.slice(0, 4096).arrayBuffer()))));
