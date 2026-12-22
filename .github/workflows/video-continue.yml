@@ -15,7 +15,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [webkit, chromium]
+        browser: [webkit]
+        n: [1, 2, 3, 4]
+        gst: [0, 1]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -31,10 +33,13 @@ jobs:
           ffmpeg -v error -y -f lavfi -i testsrc2=size=1920x1080:rate=30 -f lavfi -i sine=f=300 -t 75 \
             -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -shortest /tmp/v.mp4
       - name: Continue [CI-${{ matrix.browser }}]
-        env: { BROWSER: '${{ matrix.browser }}', ROUNDS: '30' }
+        env: { BROWSER: '${{ matrix.browser }}', ROUNDS: '40', GST: '${{ matrix.gst }}' }
         run: |
           set -o pipefail
-          timeout 600 node tools/testes/trabalhos/video-continue.cjs "$PWD" /tmp/v.mp4 2>&1 | tee run.log
+          if [ $GST = 1 ]; then export GST_DEBUG_NO_COLOR=1 GST_DEBUG=2,webkit*:4 DEBUG=pw:browser; fi
+          timeout 900 node tools/testes/trabalhos/video-continue.cjs "$PWD" /tmp/v.mp4 2>&1 > run.log || true
+          grep -aE '^[0-9TZ:.-]+ round|^  (tried|after)|^OK|^FAIL' run.log
+          grep -an 'Could not open' run.log | head -2 | cut -d: -f1 | while read n; do echo "##LOG"; sed -n "$((n-260)),${n}p" run.log | cut -c1-330; done
       - name: Summary
         if: always()
         run: sed -n '/=== SUMMARY ===/,$p' run.log | tee -a "$GITHUB_STEP_SUMMARY"

@@ -97,9 +97,28 @@ async function tryAgain({ job, name }) {
       player.preload = "auto";
       player.src = url;
     });
-  const same = await load(document.getElementById("video").src);
-  const file = await window.InkTrabalhos.copia(job, name, "video/mp4");
-  return { same, fresh: await load(URL.createObjectURL(file)), size: file.size };
+  const out = [];
+  const t0 = performance.now();
+  const note = (k, v) => out.push(k + " @" + Math.round(performance.now() - t0) + ": " + v);
+  const main = document.getElementById("video");
+  const fresh = () => window.InkTrabalhos.copia(job, name, "video/mp4");
+  const f = await fresh();
+  let s1 = performance.now();
+  const head = new Uint8Array(await f.slice(0, 64).arrayBuffer());
+  const tail = new Uint8Array(await f.slice(f.size - 200000).arrayBuffer());
+  note("bytes", String.fromCharCode(...head.slice(4, 12)) + " tail " + tail.length + " in " + Math.round(performance.now() - s1) + " ms");
+  note("same", await load(main.src));
+  note("http", await load("/source.mp4"));
+  note("fresh", await load(URL.createObjectURL(await fresh())));
+  s1 = performance.now();
+  const mem = new Blob([await (await fresh()).arrayBuffer()], { type: "video/mp4" });
+  note("memory read", Math.round(performance.now() - s1) + " ms");
+  note("memory", await load(URL.createObjectURL(mem)));
+  for (let i = 0; i < 4; i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    note("fresh", await load(URL.createObjectURL(await fresh())));
+  }
+  return out;
 }
 
 const title = (page) => page.evaluate(() => document.getElementById("p-titulo").textContent);
@@ -127,8 +146,15 @@ async function realRounds(context, address) {
     const errors = await page.evaluate(() => window.__errors);
     const good = /Exporting/.test(result.title);
     if (good) opened++;
-    console.log(`round ${round}: ${result.title}, ${result.ms} ms, player errors ${JSON.stringify(errors)}`);
+    console.log(new Date().toISOString(), `round ${round}: ${result.title}, ${result.ms} ms, player errors ${JSON.stringify(errors)}`);
     if (!good) console.log("  tried again:", JSON.stringify(await page.evaluate(tryAgain, { job: JOB, name: NAME })));
+    if (!good) {
+      await page.reload();
+      await page.waitForFunction(() => /Unfinished/.test(document.getElementById("p-titulo").textContent));
+      await page.click("#p-botoes .principal");
+      await page.waitForTimeout(4000);
+      console.log("  after reload:", await title(page));
+    }
     await page.close();
   }
   return opened;
