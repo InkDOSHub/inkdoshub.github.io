@@ -68,6 +68,7 @@
   }
 
   // ---------- frame driving ----------
+  const limpeza = []; // what to undo at the end: [name, function]
   let erros = [];
   function vigiar(w, tag) {
     try {
@@ -848,29 +849,10 @@
   }
   idiomaDeVolta(); // a run that was cut short
 
-  // ---------- run ----------
-  const limpeza = [];
-  async function rodar() {
-    $("ir").disabled = true;
-    $("copiar").disabled = true;
-    $("salvar").disabled = true;
-    $("caiu").hidden = true;
-    $("total").hidden = true;
-    $("passos").textContent = "";
-    res.length = 0;
-    limpeza.length = 0;
-    $("palco-box").hidden = false;
-    t00 = performance.now();
-    let lock = null;
-    try {
-      lock = await navigator.wakeLock.request("screen");
-    } catch (_) {}
-    ingles();
-    await passo("Setup", "Make the test files", fazerArquivos, 30000);
-    await passo("Setup", "Offline copy up to date", copiaOffline, 30000);
-    await passo("Site", "Every page and file linked from the home page", links, 180000);
-    for (const [n, u] of APPS) await passo("Open", n, () => abreApp(u), 45000);
-    const T = (id, files, set, esp, lim) => passo("InkTools", id, () => ferramenta(id, files, set, esp), lim || 200000);
+  // ---------- the InkTools steps ----------
+  const T = (id, files, set, esp, lim) => passo("InkTools", id, () => ferramenta(id, files, set, esp), lim || 200000);
+
+  async function pdfPageSteps() {
     await T(
       "merge",
       [F.three, F.two],
@@ -900,6 +882,9 @@
       { n: 1, sig: "pdf", check: (o) => /Linearized/.test(o[0].s) || "not made for the web" },
     );
     await T("info", [F.three], {}, { check: (o, log) => /3/.test(log) || "no page count" });
+  }
+
+  async function pictureSteps() {
     await T("img2pdf", [F.png, F.jpg], {}, { n: 1, sig: "pdf" });
     for (const fm of ["jpg", "png", "pdf"])
       await passo(
@@ -909,6 +894,9 @@
         200000,
       );
     await T("resize", [F.jpg], {}, { n: 1, sig: "jpg" });
+  }
+
+  async function pdfLockSteps() {
     await passo(
       "InkTools",
       "lock",
@@ -963,6 +951,10 @@
       { "#o-cmd": "qpdf --check three.pdf" },
       { check: (o, log) => /No syntax or stream encoding errors/.test(log) || "qpdf --check said something else" },
     );
+  }
+
+  let pdfOcr = null; // the OCR test needs a picture-only PDF: the img2pdf output of the text picture
+  async function ocrStep() {
     await passo(
       "InkTools",
       "ocr",
@@ -986,6 +978,17 @@
       },
       480000,
     );
+  }
+
+  async function inkToolsSteps() {
+    await pdfPageSteps();
+    await pictureSteps();
+    await pdfLockSteps();
+    await ocrStep();
+  }
+
+  // ---------- the steps of the other apps ----------
+  async function appSteps() {
     await passo("Security", "Check and clean a PDF", pdfCheck, 60000);
     await passo("Archives", "Make a .zip, then extract it", zip, 150000);
     await passo("Transfer", "Send 1 MB between two windows", transferir, 120000);
@@ -1009,6 +1012,31 @@
     await passo("Text", "Open .txt and save (Ctrl+S)", () => editor("txt", F.txt, salvarCtrlS), 60000);
     await passo("Code", "Editor loads", codigo, 120000);
     await passo("Terminal", "InkShell: start and run a command", terminal, 300000);
+  }
+
+  // ---------- run ----------
+  async function rodar() {
+    $("ir").disabled = true;
+    $("copiar").disabled = true;
+    $("salvar").disabled = true;
+    $("caiu").hidden = true;
+    $("total").hidden = true;
+    $("passos").textContent = "";
+    res.length = 0;
+    limpeza.length = 0;
+    $("palco-box").hidden = false;
+    t00 = performance.now();
+    let lock = null;
+    try {
+      lock = await navigator.wakeLock.request("screen");
+    } catch (_) {}
+    ingles();
+    await passo("Setup", "Make the test files", fazerArquivos, 30000);
+    await passo("Setup", "Offline copy up to date", copiaOffline, 30000);
+    await passo("Site", "Every page and file linked from the home page", links, 180000);
+    for (const [n, u] of APPS) await passo("Open", n, () => abreApp(u), 45000);
+    await inkToolsSteps();
+    await appSteps();
     for (const [g, fn] of limpeza) await passo("Clean up", g, fn, 30000);
     await passo("Clean up", "Recent files in the document apps", limparRecentes, 90000);
     palco.src = "about:blank";
@@ -1016,7 +1044,6 @@
     if (lock) lock.release().catch(() => {});
     fim();
   }
-  let pdfOcr = null; // the OCR test needs a picture-only PDF: the img2pdf output of the text picture
 
   function relatorio() {
     const ok = res.filter((r) => r.ok === true).length,

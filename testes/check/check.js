@@ -154,29 +154,11 @@
       return r.blob;
     });
 
-  async function rodar() {
-    $("ir").disabled = true;
-    $("copiar").disabled = true;
-    $("passos").innerHTML = "";
-    $("saida").value = "";
-    $("caiu").hidden = true;
-    R.length = 0;
-    corrida = { inicio: Date.now(), passo: "", fim: false };
-    salvar(corrida);
-    const nav = navigator,
-      est = nav.storage && nav.storage.estimate ? await nav.storage.estimate().catch(() => ({})) : {};
-    R.push("HUB-CHECK v8 · " + new Date().toISOString().slice(0, 16));
-    R.push("device: " + nav.userAgent);
-    R.push(
-      "cores " +
-        (nav.hardwareConcurrency || "?") +
-        " · isolated " +
-        self.crossOriginIsolated +
-        " · storage free " +
-        (est.quota ? mb(est.quota - (est.usage || 0)) : "?"),
-    );
-    let foto, fotoJpg, som, video;
+  // the media that the first steps make and the other steps use
+  let foto, som, video;
+  const IT = window.InkTools;
 
+  async function photoSteps() {
     await passo("Photo: make a 12 MP JPEG", async () => {
       const c = document.createElement("canvas");
       c.width = 4000;
@@ -192,7 +174,7 @@
         g.fillStyle = "hsl(" + ((i * 37) % 360) + ",70%,50%)";
         g.fillRect((i * 997) % 4000, (i * 613) % 3000, 40, 40);
       }
-      fotoJpg = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.92));
+      const fotoJpg = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.92));
       c.width = c.height = 1;
       foto = new File([fotoJpg], "foto.jpg", { type: "image/jpeg" });
       return mb(foto.size);
@@ -216,6 +198,9 @@
       c.width = c.height = 1;
       return mb(b.size);
     });
+  }
+
+  async function soundSteps() {
     await passo("Make 20 min of sound (AAC, ffmpeg on this device)", async () => {
       som = new File(
         [
@@ -247,6 +232,9 @@
       if (Math.abs(s - 1200) > 2) throw new Error("read " + s.toFixed(1) + " s of 1200");
       return n + " pieces, " + s.toFixed(1) + " s of sound";
     });
+  }
+
+  async function makeVideo() {
     await passo("Make a 10 s 1080p video (H.264, ffmpeg on this device)", async () => {
       video = new File(
         [
@@ -284,6 +272,9 @@
       return mb(video.size);
     });
     fechar("gerar-worker.js?v=3"); // the media are made: its memory back before the exports
+  }
+
+  async function exportVideo() {
     await passo("Edit video: export 10 s to 720p (single-thread, reads the file in place)", async () => {
       pular(video, "video");
       const a = aberturas.length,
@@ -294,10 +285,13 @@
         );
       return [mb(r.blob.size), nota(a)].filter(Boolean).join(" · ");
     });
-    // HUB-CHECK v8: v6 timed the multithread runs with the worker opening, the 2 s pauses and the ffmpeg load inside, so
-    // it was unfair to 1 core. Now both builds run the same export in their own worker (opened once, reused) and only the
-    // ffmpeg time counts; 3 rounds in turn (1 core, 2 threads, 4 threads), median shown. 6 and 8 threads failed (v6).
     fechar("../../apps/video/cortar/cortar-worker.js?v=13"); // reopened for "extract the sound"
+  }
+
+  // HUB-CHECK v8: v6 timed the multithread runs with the worker opening, the 2 s pauses and the ffmpeg load inside, so
+  // it was unfair to 1 core. Now both builds run the same export in their own worker (opened once, reused) and only the
+  // ffmpeg time counts; 3 rounds in turn (1 core, 2 threads, 4 threads), median shown. 6 and 8 threads failed (v6).
+  async function compareThreads() {
     const MTW = "mt-worker.js?v=5",
       ms = { 1: [], 2: [], 4: [] },
       carga = {};
@@ -353,6 +347,9 @@
     });
     fechar(MTW, "st");
     fechar(MTW, "mt");
+  }
+
+  async function extractSound() {
     await passo("Video: extract the sound", async () => {
       pular(video, "video");
       const a = aberturas.length,
@@ -363,9 +360,9 @@
         );
       return [mb(r.blob.size), nota(a)].filter(Boolean).join(" · ");
     });
-    const IT = window.InkTools;
-    // HUB-MEM (owner 19/12: the tab holds ~1.9 GB): each section ends its workers before the next one opens more
-    fecharTodos();
+  }
+
+  async function inkToolsSteps() {
     await passo("InkTools: ImageMagick, photo to 50% + to PDF", async () => {
       if (!IT) throw new Error("inktools.js did not load");
       const r = await IT.run("magick", ["foto.jpg", "-resize", "50%", "meia.jpg"], { files: { "foto.jpg": foto } });
@@ -394,28 +391,31 @@
       return mb(r.files["t.zip"].size);
     });
     if (IT && IT.clear) IT.clear();
-    fecharTodos();
-    // CORES: the same jobs one at a time, then several at the same time. Each job has its own single-thread worker
-    // that reads the file in place and is ended right after (memory back), like the terminal does with its programs.
-    const cortar = (slot) =>
-      chamar(
-        "../../apps/video/cortar/cortar-worker.js?v=13",
-        { arquivo: video, ini: 0, fim: 5, som: true, soSom: false, altura: 720 },
-        (d) => d.tipo !== "progresso",
-        slot,
-      );
-    async function lote(juntos, jobs) {
-      // runs the jobs, at most `juntos` at the same time
-      let i = 0;
-      const fila = async (slot) => {
-        while (i < jobs.length) {
-          const j = jobs[i++];
-          await j(slot);
-        }
-      };
-      await Promise.all(Array.from({ length: juntos }, (_, slot) => fila(slot)));
-    }
-    const nucleos = Math.max(1, Math.min(4, nav.hardwareConcurrency || 1)),
+  }
+
+  // CORES: the same jobs one at a time, then several at the same time. Each job has its own single-thread worker
+  // that reads the file in place and is ended right after (memory back), like the terminal does with its programs.
+  const cortar = (slot) =>
+    chamar(
+      "../../apps/video/cortar/cortar-worker.js?v=13",
+      { arquivo: video, ini: 0, fim: 5, som: true, soSom: false, altura: 720 },
+      (d) => d.tipo !== "progresso",
+      slot,
+    );
+  async function lote(juntos, jobs) {
+    // runs the jobs, at most `juntos` at the same time
+    let i = 0;
+    const fila = async (slot) => {
+      while (i < jobs.length) {
+        const j = jobs[i++];
+        await j(slot);
+      }
+    };
+    await Promise.all(Array.from({ length: juntos }, (_, slot) => fila(slot)));
+  }
+
+  async function compareCores() {
+    const nucleos = Math.max(1, Math.min(4, navigator.hardwareConcurrency || 1)),
       tempos = {};
     // open the 4 export workers first, outside the timing (v6: reopen pauses were inside the times)
     if (video)
@@ -445,6 +445,10 @@
           .join(" · ");
       });
     }
+    await mixedJobs(nucleos);
+  }
+
+  async function mixedJobs(nucleos) {
     const mix = [
       cortar,
       (slot) => chamar("../../apps/gravador/som-worker.js?v=2", { arquivo: som, ini: 0, dur: 600 }, () => true, slot),
@@ -478,6 +482,42 @@
           .join(" · ");
       });
     if (IT && IT.clear) IT.clear();
+  }
+
+  async function rodar() {
+    $("ir").disabled = true;
+    $("copiar").disabled = true;
+    $("passos").innerHTML = "";
+    $("saida").value = "";
+    $("caiu").hidden = true;
+    R.length = 0;
+    corrida = { inicio: Date.now(), passo: "", fim: false };
+    foto = som = video = undefined;
+    salvar(corrida);
+    const nav = navigator,
+      est = nav.storage && nav.storage.estimate ? await nav.storage.estimate().catch(() => ({})) : {};
+    R.push("HUB-CHECK v8 · " + new Date().toISOString().slice(0, 16));
+    R.push("device: " + nav.userAgent);
+    R.push(
+      "cores " +
+        (nav.hardwareConcurrency || "?") +
+        " · isolated " +
+        self.crossOriginIsolated +
+        " · storage free " +
+        (est.quota ? mb(est.quota - (est.usage || 0)) : "?"),
+    );
+
+    await photoSteps();
+    await soundSteps();
+    await makeVideo();
+    await exportVideo();
+    await compareThreads();
+    await extractSound();
+    // HUB-MEM (owner 19/12: the tab holds ~1.9 GB): each section ends its workers before the next one opens more
+    fecharTodos();
+    await inkToolsSteps();
+    fecharTodos();
+    await compareCores();
     fecharTodos();
 
     const total = (Date.now() - corrida.inicio) / 1000;
