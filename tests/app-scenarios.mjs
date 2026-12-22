@@ -104,7 +104,120 @@ async function newArchive({ tab, step }) {
   }
 }
 
+const TOOL_FILES = {
+  pdf: () => [file("three.pdf", safePdf(), "application/pdf"), file("two.pdf", safePdf(), "application/pdf")],
+  img: () => [file("a.png", png(), "image/png"), file("b.png", png(80, 80), "image/png")],
+};
+
+async function pdfAndImageTools({ tab, step }) {
+  const tools = "merge split pages reverse rotate smaller repair webview info nometa perms lock unlock unrestrict cmd";
+  const plan = [
+    ...tools.split(" ").map((id) => [id, "pdf"]),
+    ["img2pdf", "img"],
+    ["convert", "img"],
+    ["resize", "img"],
+  ];
+  for (const [id, kind] of plan) {
+    await tab.evaluate((route) => {
+      location.hash = `#${route}`;
+    }, id);
+    await tab.waitForTimeout(100);
+    await step(`tool ${id}`);
+    if (await tab.locator("#clear").isVisible()) await tab.click("#clear");
+    await tab.setInputFiles("#fi", TOOL_FILES[kind]());
+    if (await tab.locator("#o-pass").isVisible()) await tab.fill("#o-pass", "secret");
+    if (id === "cmd") await tab.fill("#o-cmd", "qpdf --check three.pdf").catch(() => {});
+    await step(`${id}: files chosen`);
+    await tab.click("#go");
+    await tab.waitForSelector("#st.ok, #st.bad", { timeout: 60000 });
+    await tab.waitForTimeout(700); // the bar goes away
+    await step(`${id}: done`);
+  }
+}
+
+async function toolSearch({ tab, step, tour }) {
+  for (const words of ["pdf join", "zzz", "Página", ""]) {
+    await tab.fill("#q", words);
+    await step(`search "${words}"`);
+  }
+  await tour("frame", 45);
+}
+
+async function pdfCheck({ tab, step }) {
+  await tab.setInputFiles("#arq", file("risky.pdf", riskyPdf(), "application/pdf"));
+  await tab.waitForSelector("#res:not([hidden])");
+  await step("risky PDF checked");
+  await tab.click("#limpar");
+  await tab.click("#log-sal");
+  await tab.waitForTimeout(200);
+  await step("report saved");
+  await tab.click("#rem-ok");
+  await tab.waitForSelector("#limpo:not([hidden])");
+  await tab.waitForTimeout(400);
+  await step("dangerous parts removed");
+  const open = tab.locator("#rem-aviso button");
+  if (await open.isVisible()) {
+    await open.click();
+    await tab.waitForSelector("#rem-aviso", { state: "hidden", timeout: 30000 }).catch(() => {});
+    await tab.waitForTimeout(500);
+    await step("compressed parts open");
+  }
+  await tab.setInputFiles("#arq", file("safe.pdf", safePdf(), "application/pdf"));
+  await tab.waitForTimeout(400);
+  await step("safe PDF checked");
+  await tab.setInputFiles("#arq", file("fake.pdf", Buffer.from("not a PDF"), "application/pdf"));
+  await tab.waitForTimeout(400);
+  await step("not a PDF");
+}
+
+async function pdfBatch({ tab, step }) {
+  const packed = zip({
+    "top/a/risky.pdf": riskyPdf(),
+    "top/b/safe.pdf": safePdf(),
+    "top/readme.txt": Buffer.from("x"),
+  });
+  const loose = [file("risky.pdf", riskyPdf()), file("safe.pdf", safePdf()), file("notes.txt", Buffer.from("n"))];
+  for (const [name, files] of [
+    ["files", loose],
+    ["zip", [file("papers.zip", packed)]],
+  ]) {
+    await tab.setInputFiles("#lote-in", files);
+    await tab.click("button.parte");
+    await tab.waitForSelector("#lote-log:not([hidden])", { timeout: 60000 });
+    await step(`${name}: cleaned`);
+    await tab.click("#alterados summary");
+    await tab.click("#alterados > button >> nth=0");
+    await tab.click("#alterados li button >> nth=0");
+    await tab.click("#copia-zip summary");
+    await tab.click("button.parte");
+    await tab.click("#lote-log");
+    await tab.waitForTimeout(500);
+    await step(`${name}: all saved`);
+  }
+}
+
+const withoutSeconds = (page) => page.replace(/· [\d.]+ s\b/g, "· s");
+
 export const SCENARIOS = [
+  { name: "inktools search and tour", page: "apps/inktools/index.html", run: toolSearch },
+  // the PDF programs write a random mark: only the size of what they made is compared
+  {
+    name: "inktools run",
+    page: "apps/inktools/index.html",
+    anyHash: true,
+    clean: withoutSeconds,
+    run: pdfAndImageTools,
+  },
+  { name: "security pdf", page: "apps/seguranca/pdf.html", anyHash: true, run: pdfCheck },
+  {
+    name: "security pdf in Portuguese",
+    page: "apps/seguranca/pdf.html",
+    locale: "pt-BR",
+    anyHash: true,
+    run: pdfCheck,
+  },
+  { name: "security batch", page: "apps/seguranca/pdf.html", anyHash: true, run: pdfBatch },
+  { name: "security tour", page: "apps/seguranca/index.html", run: ({ tour }) => tour("") },
   { name: "zip archive", page: "apps/zip/index.html", run: archives },
   { name: "zip app package", page: "apps/zip/index.html", run: appPackage },
   // 7-Zip writes the time of day in the archive: only the size is compared

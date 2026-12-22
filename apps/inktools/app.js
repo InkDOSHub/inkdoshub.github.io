@@ -4,7 +4,7 @@
    (?embed=1 hides their bar): the Zip app (the Hub's only 7-Zip, with RAR), the PDF check, the folder scans and OCR
    (OCR runs Tesseract here too: BentoPDF was removed on 2026-12-15). Routes live in the hash: "" = home, "#merge" = a tool;
    old "#pdf/<bentopdf id>" links open the matching tool here.
-   Files: tools-list.js (what the tools are), files.js, commands.js (options to commands), results.js, ocr.js, journal.js,
+   Files: tools-data.js (what the tools are), tools-list.js, files.js, commands.js (options to commands), results.js, ocr.js, journal.js,
    run.js, navigation.js; this one starts the page and listens to it. */
 (function () {
   "use strict";
