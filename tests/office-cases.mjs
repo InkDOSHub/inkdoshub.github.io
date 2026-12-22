@@ -78,6 +78,96 @@ export async function readerCases({ app, files, damaged }) {
     return canvas.outerHTML.replace(/ink([gt])\d+/g, (id, kind) => `ink${kind}-${known.indexOf(id)}`);
   }
 
+  // A sheet of the samples with random styles, pictures and shapes, as the PDF the app exports.
+  function dressSheet(sheet) {
+    const color = () => oneOf(["#112233", "c0ffee", "none", null]);
+    const side = () => oneOf([null, { style: oneOf(["thin", "medium", "dashed", "double", "hair"]), color: color() }]);
+    const font = () => ({ name: oneOf(["Calibri", "Arial", ""]), size: oneOf([8, 11, 24, null]), color: color() });
+    for (const cell of sheet.cells.values()) {
+      if (upTo(3) === 0) continue;
+      cell.style = {
+        fill: color(),
+        font: { ...font(), bold: upTo(2) === 1, italic: upTo(2) === 1 },
+        border: { top: side(), left: side(), right: side(), bottom: side() },
+        align: oneOf(["", "general", "left", "center", "right"]),
+        vertical: oneOf(["", "top", "center", "bottom"]),
+        wrap: upTo(3) === 0,
+      };
+      if (upTo(5) === 0) cell.display = cell.v = "a long text in one cell, with more\nthan one line";
+    }
+    const picture = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    const place = (r) => ({ r: r + upTo(4), c: r + upTo(4), x: upTo(20), y: upTo(10) });
+    sheet.drawings = Array.from({ length: upTo(5) }, () => ({
+      kind: oneOf(["image", "shape", "shape", "other"]),
+      from: oneOf([place(0), place(1), null]),
+      to: oneOf([place(5), null]),
+      bytes: Uint8Array.from(atob(picture), (letter) => letter.charCodeAt(0)).slice(upTo(9) === 0 ? 1 : 0),
+      fill: oneOf(["#ffeedd", "transparent", null]),
+      line: oneOf(["#00000000", "#334455", null]),
+      lineWidth: upTo(3),
+      text: oneOf(["Some words in a shape", ""]),
+      fontSize: oneOf([9, 14, null]),
+      bold: upTo(2) === 1,
+    }));
+    return sheet;
+  }
+  const pdfOptions = () => ({
+    paper: oneOf(["a4", "letter"]),
+    orientation: oneOf(["landscape", "portrait", "auto"]),
+    margins: oneOf(["narrow", "normal", "wide"]),
+    perSheet: oneOf([1, 2, 4]),
+    scale: oneOf(["fit", 100, 60, 250]),
+    range: oneOf(["", "1", "1-2"]),
+  });
+
+  // Cells filled, copied and pasted at random with the commands of the app; the cells and the grid that come out.
+  async function changeCells(names) {
+    const { session, editor: controller, openController } = __inkdosSpreadsheetsS1;
+    const name = oneOf(names);
+    session.dirty = false;
+    await openController.handle(new File([bytes[name] || "1,2,x\n2,4,y\n3,,z\n"], name));
+    const sheet = session.activeSheet();
+    const { commands, selection, editor } = controller;
+    const isText = name.endsWith(".csv");
+    const formats = ["0%", "0.00%", "#,##0.00", "$#,##0", "d/m/yyyy", "[h]:mm", "dddd, d mmmm yy h:mm:ss AM/PM", ""];
+    const values = isText ? [1, "7", "text"] : [1, 2.5, -3, 45000.75, "text", "=A1+$B$2", '=SUM(A1:B2)&"A1"', "=B$1"];
+    session.book.date1904 = upTo(4) === 0;
+    const done = [];
+    const spot = () => ({ r: upTo(6), c: upTo(5) });
+    for (let i = upTo(9) + 3; i > 0; i--) {
+      const [from, to] = [spot(), spot()];
+      const source = { r1: from.r, c1: from.c, r2: from.r + upTo(3), c2: from.c + (upTo(3) ? 0 : upTo(3)) };
+      const step = oneOf([
+        () => editor.commitValue(oneOf(values), from.r, from.c),
+        () => {
+          const cell = editor.ensureCell(from.r, from.c);
+          [cell.v, cell.f] = [upTo(90000) / 8, ""];
+          if (!isText)
+            cell.style = { numFmtId: oneOf([0, 9, 10, 14, 20, 22, 7, 164, 165]), numberFormat: oneOf(formats) };
+        },
+        () => commands.execute("edit.fill", source, to, { ctrlKey: upTo(2) === 1 }),
+        () => commands.execute("edit.fill", source, { r: 9, c: source.c1 }, { ctrlKey: upTo(2) === 1 }),
+        () => {
+          selection.select(source.r1, source.c1, sheet, false);
+          selection.select(source.r2, source.c2, sheet, true);
+          const copied = commands.execute("edit.copyPayload");
+          selection.select(to.r, to.c, sheet, false);
+          return commands.execute("edit.pastePayload", copied);
+        },
+        () => {
+          const text = oneOf(["1\t2\n3,5\tx", "=A1\t=B2", "12", "a\r\nb"]);
+          const event = new ClipboardEvent("paste", { clipboardData: new DataTransfer(), cancelable: true });
+          event.clipboardData.setData("text/plain", isText ? "1\tb" : text);
+          selection.select(to.r, to.c, sheet, false);
+          dispatchEvent(event);
+        },
+      ]);
+      done.push(Boolean(await step()));
+    }
+    await new Promise((next) => setTimeout(next, 30));
+    return { name, done, cells: sheet.cells, grid: document.getElementById("gridStage").innerText };
+  }
+
   const cases = {
     async documents() {
       const NS = InkDOS2Documents;
@@ -133,6 +223,24 @@ export async function readerCases({ app, files, damaged }) {
       ];
       const format = () => LocalXLS.formatNumber((upTo(1e6) - 5e5) / oneOf([1, 7, 100]), oneOf(formats), upTo(2) === 1);
       await madeUp("number", damaged * 5, () => null, format);
+
+      const NS = InkDOS2Spreadsheets;
+      const books = [await readXls(bytes["book.xls"].slice())];
+      for (const name of ["book.xlsx", "planilha-50linhas.xlsx"])
+        books.push(await LocalXLSX.parseWorkbook(bytes[name].slice().buffer, name));
+      const asPdf = () => {
+        const sheet = dressSheet(structuredClone(oneOf(oneOf(books).sheets)));
+        return NS.SheetPdfExport.exportPdf(sheet, pdfOptions());
+      };
+      await madeUp("sheet as PDF", damaged, () => null, asPdf);
+      await record("empty sheet as PDF", () => NS.SheetPdfExport.exportPdf(LocalXLSX.createBlank().sheets[0]));
+      const opened = ["book.xlsx", "planilha-50linhas.xlsx", "numbers.csv", "book.xls"];
+      await madeUp(
+        "cells changed",
+        damaged * 5,
+        () => null,
+        () => changeCells(opened),
+      );
     },
     async presentations() {
       const NS = InkDOS2Presentations;
