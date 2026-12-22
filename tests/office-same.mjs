@@ -1,0 +1,290 @@
+// Does the office suite (inkdos/) still do exactly what it did? Gives the same files to the readers and writers of two
+// versions of the code, the one of an older commit and this checkout, and compares the complete results; then uses the
+// pages of the apps the same way in both and compares what they show and what they save. For a change that must not
+// change behaviour.
+//
+//   node tests/office-same.mjs [APP...]   documents, spreadsheets, presentations, epub, pdf, txt (default: all)
+//   BASE=origin/main                      the commit to compare with
+//   NOW=HEAD                              a commit to use in place of the files of this checkout
+//   ONLY=readers | screens                only one of the two halves
+//   DAMAGED=60  ACTIONS=120               how many damaged copies of each sample, how many random actions on a page
+//   SHOW="name of a case"                 writes both texts of that case in the folder OUT
+//   COVERAGE=file.json                    writes which parts of this checkout's code did not run
+//
+// The samples are in tests/office-samples/ (made with openpyxl, python-pptx, python-docx and LibreOffice) and
+// testes/tudo/f/. Damaged copies, formulas, drawings and RTF text are made up here, always the same ones.
+// Needs git and Playwright with Chromium. Only this checkout is served; other sites are not reached.
+import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { basename, extname, join } from "node:path";
+import { gunzipSync } from "node:zlib";
+import { readerCases, waitForApp } from "./office-cases.mjs";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const { env } = process;
+const BASE = env.BASE || "origin/main";
+const DAMAGED = Number(env.DAMAGED ?? 60);
+const ACTIONS = Number(env.ACTIONS ?? 120);
+const SHOW = env.SHOW || "";
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".json": "application/json" };
+const SCRIPT = "text/javascript";
+Object.assign(TYPES, { ".js": SCRIPT, ".mjs": SCRIPT, ".svg": "image/svg+xml", ".png": "image/png" });
+Object.assign(TYPES, { ".wasm": "application/wasm" });
+
+// ---- The two copies of the site, one at a time at the same address ----
+
+function filesOf(commit) {
+  const files = new Map();
+  return (file) => {
+    if (!files.has(file)) {
+      const { status, stdout } = spawnSync("git", ["show", `${commit}:${file}`], { maxBuffer: 1 << 28 });
+      files.set(file, status === 0 ? stdout : null);
+    }
+    return files.get(file);
+  };
+}
+const readOld = filesOf(BASE);
+const readHere = (file) => (!file.includes("..") && existsSync(file) ? readFileSync(file) : null);
+const readNow = env.NOW ? filesOf(env.NOW) : readHere;
+let readFile = readOld;
+const server = createServer((request, response) => {
+  const file = decodeURIComponent(new URL(request.url, "http://localhost").pathname).slice(1);
+  const body = readFile(file);
+  response.writeHead(body ? 200 : 404, {
+    "Content-Type": TYPES[extname(file)] || "application/octet-stream",
+    "Cache-Control": "no-store",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Embedder-Policy": "require-corp",
+  });
+  response.end(body || "not found");
+});
+await new Promise((done) => server.listen(0, "127.0.0.1", done));
+const origin = `http://127.0.0.1:${server.address().port}`;
+
+const samples = {};
+for (const folder of ["tests/office-samples", "testes/tudo/f"]) {
+  for (const name of readdirSync(folder)) {
+    const bytes = readFileSync(join(folder, name));
+    if (name.endsWith(".gz")) samples[basename(name, ".gz")] = gunzipSync(bytes);
+    else samples[name] = bytes;
+  }
+}
+
+// ---- A page of an app, the same every time ----
+
+const probes = readFileSync(new URL("./office-probes.js", import.meta.url), "utf8");
+
+// Runs before the scripts of the page.
+function prepare() {
+  globalThis.savedBlobs = [];
+  const createObjectURL = URL.createObjectURL;
+  URL.createObjectURL = (blob) => {
+    globalThis.savedBlobs.push(blob);
+    return createObjectURL.call(URL, blob);
+  };
+  // saving goes to a download, which is a blob: address
+  delete globalThis.showSaveFilePicker;
+  delete Navigator.prototype.share;
+  delete Navigator.prototype.canShare;
+  // no slow scrolling, which ends at another moment each time
+  for (const name of ["scrollTo", "scrollBy", "scrollIntoView"]) {
+    const scroll = Element.prototype[name];
+    Element.prototype[name] = function (...args) {
+      if (args[0]?.behavior) args[0] = { ...args[0], behavior: "instant" };
+      return scroll.apply(this, args);
+    };
+  }
+  globalThis.confirm = () => true;
+  globalThis.alert = () => {};
+  globalThis.prompt = () => "7";
+  globalThis.open = () => null;
+  globalThis.print = () => {};
+}
+
+async function openApp(browser, app, isNow, coverage) {
+  readFile = isNow ? readNow : readOld;
+  const viewport = { width: 1280, height: 800 };
+  const context = await browser.newContext({ viewport, serviceWorkers: "block", reducedMotion: "reduce" });
+  context.setDefaultTimeout(20000);
+  await context.route(
+    (url) => /^http/.test(url.protocol) && url.origin !== origin,
+    (route) => route.abort(),
+  );
+  const tab = await context.newPage();
+  await tab.clock.setFixedTime(new Date("2026-01-02T10:00:00Z")); // timers go on
+  await tab.addInitScript(prepare);
+  await tab.addInitScript(probes);
+  await tab.addInitScript(() => officeProbes.restart(5));
+  tab.errors = [];
+  const add = (text) => tab.errors.push(text.replaceAll(origin, "").replace(/\?v=\d+|:\d+:\d+|\n[^]*/g, ""));
+  tab.on("pageerror", (error) => add(`${error.name}: ${error.message}`));
+  tab.on("console", (message) => message.type() === "error" && add(message.text()));
+  tab.on("filechooser", () => {});
+  tab.on("dialog", (dialog) => dialog.accept().catch(() => {}));
+  if (coverage) await tab.coverage.startJSCoverage({ resetOnNavigation: false });
+  await tab.goto(`${origin}/inkdos/apps/${app}/index.html`, { waitUntil: "load" });
+  await tab.waitForFunction(waitForApp, app);
+  if (app === "epub") await tab.evaluate(readFileSync("inkdos/apps/documents/vendor/jszip.min.js", "utf8")); // to damage
+  await tab.waitForTimeout(700); // the last parts are loaded by the page itself
+  // nothing may take the tab to another page; the answer "no content" leaves it where it is
+  await tab.route("**/*", (route) => {
+    const request = route.request();
+    if (request.isNavigationRequest() && request.frame() === tab.mainFrame()) return route.fulfill({ status: 204 });
+    return route.fallback();
+  });
+  return tab;
+}
+
+// ---- What a page shows ----
+
+async function lookAt(tab, name) {
+  await tab.evaluate(async (label) => {
+    const { hash, plainBlobs, results } = officeProbes;
+    const look = () => {
+      const fields = [...document.querySelectorAll("input,select,textarea")].map((e) => `${e.value} ${e.checked}`);
+      const drawings = [...document.querySelectorAll("canvas")].map((e) => {
+        try {
+          return `${e.width}x${e.height} ${hash(e.toDataURL())}`;
+        } catch {
+          return "closed canvas";
+        }
+      });
+      const page = document.documentElement.outerHTML.replace(/<(script|link)\b[^>]*>/g, "");
+      return [plainBlobs(page).replace(/\?v=\d+/g, ""), ...fields, ...drawings].join("\n");
+    };
+    // until it stops changing
+    let text = look();
+    for (let same = 0, turn = 0; same < 3 && turn < 40; turn++) {
+      await new Promise((done) => setTimeout(done, 30));
+      const next = look();
+      same = next === text ? same + 1 : 0;
+      text = next;
+    }
+    await officeProbes.record(`${label}: page`, () => text);
+    for (const blob of globalThis.savedBlobs.splice(0)) await officeProbes.record(`${label}: blob`, () => blob);
+    return results.length;
+  }, name);
+}
+
+// Presses every button of the page in turn, then does random things with the mouse and the keyboard.
+async function useScreens(tab, sample) {
+  if (sample) {
+    const file = { name: sample, mimeType: "application/octet-stream", buffer: samples[sample] };
+    await tab.locator("#fileInput,#txtInput").first().setInputFiles(file);
+    await tab.waitForTimeout(1500);
+  }
+  await lookAt(tab, `${sample} open`);
+  const count = await tab.evaluate(() => {
+    globalThis.buttons = [...document.querySelectorAll("button,select,input[type=checkbox],[role=menuitem]")];
+    return globalThis.buttons.length;
+  });
+  for (let index = 0; index < count; index++) {
+    const label = await tab.evaluate((at) => {
+      const e = globalThis.buttons[at];
+      const name = (e.id || e.textContent.trim() || e.title || e.getAttribute("aria-label") || "").slice(0, 40);
+      if (e.disabled || !e.isConnected || /open|new|home|restore|recover|full|print/i.test(name)) return "";
+      officeProbes.restart(at + 1);
+      if (e.tagName === "SELECT") {
+        e.selectedIndex = (e.selectedIndex + 1) % Math.max(1, e.options.length);
+        e.dispatchEvent(new Event("change", { bubbles: true }));
+      } else e.click();
+      return name || "no name";
+    }, index);
+    if (label) await lookAt(tab, `${sample} button ${index} ${label}`);
+  }
+  await tab.evaluate(() => officeProbes.restart(3));
+  let number = 11;
+  const upTo = (limit) => {
+    number = (number * 48271) % 2147483647;
+    return number % limit;
+  };
+  const keys = ["Enter", "Tab", "Escape", "Delete", "Backspace", "Control+z", "Control+y", "Control+b", "Control+a"];
+  keys.push("ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Shift+ArrowDown", "Shift+ArrowRight", "PageDown");
+  keys.push("Control+c", "Control+v", "Control+x", "F2", "Home", "End", "Control+d", "Control+f", "Control+i");
+  for (let step = 0; step < ACTIONS; step++) {
+    const [x, y, kind] = [40 + upTo(1200), 90 + upTo(660), upTo(8)];
+    if (kind < 2) await tab.mouse.click(x, y, { clickCount: kind + 1 });
+    else if (kind === 2) {
+      await tab.mouse.move(x, y);
+      await tab.mouse.down();
+      await tab.mouse.move(40 + upTo(1200), 90 + upTo(660), { steps: 3 });
+      await tab.mouse.up();
+    } else if (kind === 3) await tab.keyboard.type(["abc", "=1+2", "12.5", "Te xt", "=SUM(A1:B3)"][upTo(5)]);
+    else await tab.keyboard.press(keys[upTo(keys.length)]);
+    await lookAt(tab, `${sample} action ${step}`);
+  }
+}
+
+const SCREENS = {
+  documents: ["", "text.docx", "text.doc", "text.rtf", "documento-1pag.docx"],
+  spreadsheets: ["", "book.xlsx", "book.xls", "planilha-50linhas.xlsx"],
+  presentations: ["", "deck.pptx", "deck.ppt", "apresentacao-3slides.pptx"],
+  epub: ["", "livro-3cap.epub"],
+  pdf: ["", "pages.pdf"],
+  txt: ["", "text.rtf"],
+};
+
+// ---- Both versions, compared ----
+
+async function collect(browser, app, isNow, coverage) {
+  const all = [];
+  const finish = async (tab, name) => {
+    all.push(...(await tab.evaluate(() => officeProbes.results)));
+    all.push([`${name}: errors`, tab.errors.sort().join("\n"), tab.errors.join("\n")]);
+    if (coverage) coverage.push(...(await tab.coverage.stopJSCoverage()));
+    await tab.context().close();
+  };
+  if (env.ONLY !== "screens") {
+    const tab = await openApp(browser, app, isNow, coverage);
+    await tab.evaluate((text) => officeProbes.showOnly(text), SHOW);
+    const files = Object.fromEntries(Object.entries(samples).map(([name, bytes]) => [name, bytes.toString("base64")]));
+    await tab.evaluate(readerCases, { app, files, damaged: DAMAGED });
+    await finish(tab, `${app} readers`);
+  }
+  if (env.ONLY !== "readers") {
+    for (const sample of SCREENS[app]) {
+      const tab = await openApp(browser, app, isNow, coverage);
+      await tab.evaluate((text) => officeProbes.showOnly(text), SHOW);
+      await useScreens(tab, sample);
+      await finish(tab, `${app} ${sample || "empty"}`);
+    }
+  }
+  return all;
+}
+
+const wanted = process.argv.slice(2);
+const apps = wanted.length ? wanted : Object.keys(SCREENS);
+const coverage = env.COVERAGE ? [] : null;
+let good = 0;
+let bad = 0;
+const browser = await chromium.launch();
+for (const app of apps) {
+  const before = await collect(browser, app, false);
+  const now = await collect(browser, app, true, coverage);
+  let different = 0;
+  for (let i = 0; i < Math.max(before.length, now.length); i++) {
+    if (before[i]?.[0] === now[i]?.[0] && before[i][1] === now[i][1]) {
+      good++;
+      continue;
+    }
+    bad++;
+    if (++different <= 10)
+      console.log(`DIFFERENT ${app}: ${now[i]?.[0] || before[i]?.[0]}`, before[i]?.[1], now[i]?.[1]);
+    if (SHOW && now[i]?.[0].includes(SHOW)) {
+      writeFileSync(join(env.OUT || ".", "before.txt"), before[i]?.[2] || "");
+      writeFileSync(join(env.OUT || ".", "now.txt"), now[i][2]);
+    }
+  }
+  const failed = before.filter(([, , text]) => text.startsWith("threw")).length;
+  console.log(
+    `${different ? "FAIL" : "OK  "} ${app}: ${before.length} results, ${failed} of them errors, ${different} different`,
+  );
+}
+await browser.close();
+server.close();
+if (coverage) writeFileSync(env.COVERAGE, JSON.stringify(coverage));
+console.log("=== SUMMARY ===");
+console.log(`${bad ? "FAIL" : "OK"} ${good} results the same as ${BASE}, ${bad} different`);
+process.exitCode = bad ? 1 : 0;
