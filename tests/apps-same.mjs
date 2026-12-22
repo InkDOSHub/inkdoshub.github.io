@@ -142,7 +142,7 @@ async function play(browser, server, copy, scenario) {
       }
     };
     await scenario.run({ tab, step, tour }).catch((error) => {
-      steps.push({ name: `stopped: ${error.message.split("\n")[0]}`, seen: "" });
+      steps.push({ name: `stopped: ${error.message.split("\n").slice(0, 12).join(" ")}`, seen: "" });
     });
   } finally {
     await context.close();

@@ -170,31 +170,33 @@ async function pdfCheck({ tab, step }) {
   await step("not a PDF");
 }
 
-async function pdfBatch({ tab, step }) {
-  const packed = zip({
-    "top/a/risky.pdf": riskyPdf(),
-    "top/b/safe.pdf": safePdf(),
-    "top/readme.txt": Buffer.from("x"),
-  });
-  const loose = [file("risky.pdf", riskyPdf()), file("safe.pdf", safePdf()), file("notes.txt", Buffer.from("n"))];
-  for (const [name, files] of [
-    ["files", loose],
-    ["zip", [file("papers.zip", packed)]],
-  ]) {
-    await tab.setInputFiles("#lote-in", files);
+const cleanBatch = (files) =>
+  async function clean({ tab, step }) {
+    await tab.setInputFiles("#lote-in", files());
+    await step("files chosen");
     await tab.click("button.parte");
     await tab.waitForSelector("#lote-log:not([hidden])", { timeout: 60000 });
-    await step(`${name}: cleaned`);
+    await step("cleaned");
     await tab.click("#alterados summary");
     await tab.click("#alterados > button >> nth=0");
     await tab.click("#alterados li button >> nth=0");
-    await tab.click("#copia-zip summary");
-    await tab.click("button.parte");
-    await tab.click("#lote-log");
+    await tab.dispatchEvent("#copia-zip summary", "click"); // a message of the Hub may cover it
+    await tab.dispatchEvent("button.parte", "click");
+    await tab.dispatchEvent("#lote-log", "click");
     await tab.waitForTimeout(500);
-    await step(`${name}: all saved`);
-  }
-}
+    await step("all saved");
+  };
+const looseFiles = () => [
+  file("risky.pdf", riskyPdf()),
+  file("safe.pdf", safePdf()),
+  file("notes.txt", Buffer.from("n")),
+];
+const zippedFiles = () => [
+  file(
+    "papers.zip",
+    zip({ "top/a/risky.pdf": riskyPdf(), "top/b/safe.pdf": safePdf(), "top/readme.txt": Buffer.from("x") }),
+  ),
+];
 
 const withoutSeconds = (page) => page.replace(/· [\d.]+ s\b/g, "· s");
 
@@ -216,7 +218,8 @@ export const SCENARIOS = [
     anyHash: true,
     run: pdfCheck,
   },
-  { name: "security batch", page: "apps/seguranca/pdf.html", anyHash: true, run: pdfBatch },
+  { name: "security batch of files", page: "apps/seguranca/pdf.html", anyHash: true, run: cleanBatch(looseFiles) },
+  { name: "security batch from a zip", page: "apps/seguranca/pdf.html", anyHash: true, run: cleanBatch(zippedFiles) },
   { name: "security tour", page: "apps/seguranca/index.html", run: ({ tour }) => tour("") },
   { name: "zip archive", page: "apps/zip/index.html", run: archives },
   { name: "zip app package", page: "apps/zip/index.html", run: appPackage },
