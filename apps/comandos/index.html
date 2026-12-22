@@ -1,8 +1,9 @@
 <!doctype html>
 <html lang="en">
-<head><script src="../../assets/endereco.js?v=2"></script>
+<head><script src="../../assets/endereco.js?v=3"></script>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/png" sizes="192x192" href="../../assets/icones-app/terminal-192.png?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../assets/icones-app/terminal-180.png?v=1">
@@ -10,26 +11,109 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="../../assets/inkdoshub-icone-32.png?v=8">
 <title>Terminal commands · InkDOS Hub</title>
-<script src="../../assets/tema.js?v=1"></script>
-<script src="../../assets/idioma.js?v=1"></script>
-<link rel="stylesheet" href="../../assets/info.css?v=2">
-<link rel="stylesheet" href="../../assets/barra.css?v=5">
-<script src="../../assets/barra.js?v=5" defer></script>
-<script src="../../assets/icones.js?v=2" defer></script>
+<script src="../../assets/tema.js?v=2"></script>
+<script src="../../assets/idioma.js?v=2"></script>
+<link rel="stylesheet" href="../../assets/info.css?v=3">
+<link rel="stylesheet" href="../../assets/barra.css?v=6">
+<script src="../../assets/barra.js?v=7" defer></script>
+<script src="../../assets/icones.js?v=3" defer></script>
 <style>
-  :root{--tc:#475569}
-  .ink-main{overflow:auto;padding:16px}
-  .box{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
-  .nota{color:var(--muted);font-size:13px;line-height:1.5;margin:0}
-  .campo{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);flex:1;min-width:140px}
-  .campo input,.campo select{font:inherit;font-size:15px;color:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);min-width:0}
-  .chk{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
-  .card{border:1px solid var(--border);border-radius:14px;background:var(--card);padding:14px;display:flex;flex-direction:column;gap:10px}
-  .card h2{font-size:16px;margin:0}
-  .linha{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
-  pre{margin:0;padding:10px;border-radius:8px;background:var(--bg);border:1px solid var(--border);font-size:12px;white-space:pre-wrap;word-break:break-all;user-select:all}
-  .copiar{align-self:flex-start;font:inherit;font-size:14px;font-weight:600;padding:7px 16px;border-radius:8px;border:1px solid var(--tc);background:var(--tc);color:#fff;cursor:pointer}
-  .grupo{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:10px 0 0}
+:root {
+  --tc: #475569;
+}
+.ink-main {
+  overflow: auto;
+  padding: 16px;
+}
+.box {
+  max-width: 820px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.nota {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+}
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+  flex: 1;
+  min-width: 140px;
+}
+.campo input,
+.campo select {
+  font: inherit;
+  font-size: 15px;
+  color: inherit;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  min-width: 0;
+}
+.chk {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.card h2 {
+  font-size: 16px;
+  margin: 0;
+}
+.linha {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+pre {
+  margin: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: all;
+}
+.copiar {
+  align-self: flex-start;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 7px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--tc);
+  background: var(--tc);
+  color: #fff;
+  cursor: pointer;
+}
+.grupo {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 10px 0 0;
+}
 </style>
 </head>
 <body class="ink-app" data-idioma data-simbolo="../../assets/icones-inkdos/terminal.svg">
@@ -44,12 +128,13 @@
     <h2>Folder</h2>
     <p class="nota">Paste into your terminal, or into a-Shell on iPhone/iPad. On a computer, paste the folder's path here. Leave it empty and every command asks for the folder when it runs (a-Shell opens the Apple menu; a terminal lets you drag the folder in).</p>
     <div class="linha">
-      <label class="campo">Folder path (optional)<input id="pasta" type="text" autocapitalize="off" spellcheck="false" placeholder="e.g. /home/me/Documents or C:\Users\me\Documents"></label>
+      <label class="campo">Folder path (optional)<input id="pasta" type="text" autocapitalize="off" spellcheck="false"
+        placeholder="e.g. /home/me/Documents or C:\Users\me\Documents"></label>
       <label class="campo" style="flex:0 0 120px">Python<select id="py"><option>python3</option><option>python</option></select></label>
     </div>
   </div>
   <div id="lista"></div>
 </div></main>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

@@ -2,30 +2,79 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-8atdHHbqguVAzyh+ZoiH9d7nYnfUhOHccD2vQQZk56Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://api.github.com; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'self'; script-src 'self' 'sha256-0/mdTBTJSMjhWSDDJPNBsSype0SNvC8tngLFwxYgxvE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://api.github.com; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Windows downloads · InkDOS Hub</title>
 <style>
-body{font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:680px;margin:0 auto;padding:24px 16px;color:#1d1d1f;background:#fff}
-@media (prefers-color-scheme:dark){body{color:#f2f2f7;background:#1c1c1e}a{color:#64a8ff}}
-h1{font-size:24px}h2{font-size:18px;margin-top:28px}li{margin:6px 0}
+body {
+  font:
+    16px / 1.5 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 24px 16px;
+  color: #1d1d1f;
+  background: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  body {
+    color: #f2f2f7;
+    background: #1c1c1e;
+  }
+  a {
+    color: #64a8ff;
+  }
+}
+h1 {
+  font-size: 24px;
+}
+h2 {
+  font-size: 18px;
+  margin-top: 28px;
+}
+li {
+  margin: 6px 0;
+}
 </style>
 </head>
 <body>
 <p><a href="../">&lt; InkDOS Hub</a></p>
 <h1>Windows downloads</h1>
 <ul>
-<li><a href="https://github.com/InkDOSHub/inkdoshub.github.io/releases/download/webcam-windows/InkDOSHub-Webcam-Windows.zip">InkDOS Hub Webcam (.zip)</a> — use a phone or iPad as a webcam.<br><small>SHA-256: <code data-sha="webcam-windows/InkDOSHub-Webcam-Windows.zip">…</code> (<a href="https://github.com/InkDOSHub/inkdoshub.github.io/releases/download/webcam-windows/InkDOSHub-Webcam-Windows.zip.sha256">.sha256</a>)</small></li>
-<li><a href="https://github.com/InkDOSHub/inkdoshub.github.io/releases/download/transferir-windows/InkDOSHub-Transferir.exe">InkDOS Hub Transfer (.exe)</a> — send files between the PC and a phone.<br><small>SHA-256: <code data-sha="transferir-windows/InkDOSHub-Transferir.exe">…</code> (<a href="https://github.com/InkDOSHub/inkdoshub.github.io/releases/download/transferir-windows/InkDOSHub-Transferir.exe.sha256">.sha256</a>)</small></li>
+<li><a
+  href="https://github.com/InkDOSHub/inkdoshub.github.io/releases/download/webcam-windows/InkDOSHub-Webcam-Windows.zip">InkDOS Hub Webcam (.zip)</a> — use a phone or iPad as a webcam.<br><small>SHA-256: <code
+    data-sha="webcam-windows/InkDOSHub-Webcam-Windows.zip">…</code> (<a
+  href="https://github.com/InkDOSHub/inkdoshub.github.io/releases/download/webcam-windows/InkDOSHub-Webcam-Windows.zip.sha256">.sha256</a>)</small></li>
+<li><a
+  href="https://github.com/InkDOSHub/inkdoshub.github.io/releases/download/transferir-windows/InkDOSHub-Transferir.exe">InkDOS Hub Transfer (.exe)</a> — send files between the PC and a phone.<br><small>SHA-256: <code
+    data-sha="transferir-windows/InkDOSHub-Transferir.exe">…</code> (<a
+  href="https://github.com/InkDOSHub/inkdoshub.github.io/releases/download/transferir-windows/InkDOSHub-Transferir.exe.sha256">.sha256</a>)</small></li>
 </ul>
-<p>Built from the public source code of this project by GitHub Actions (<a href="https://github.com/InkDOSHub/inkdoshub.github.io">repository</a>, MIT license).</p>
+<p>Built from the public source code of this project by GitHub Actions (<a
+  href="https://github.com/InkDOSHub/inkdoshub.github.io">repository</a>, MIT license).</p>
 
 <h2>Verify the download</h2>
 <p>The programs are not code-signed, so Windows SmartScreen may warn on first run ("More info" → "Run anyway"). To check the file is intact, run in PowerShell <code>Get-FileHash .\FILE</code> and compare with the SHA-256 above.</p>
 <script>
-document.querySelectorAll('[data-sha]').forEach(function(c){var t=c.dataset.sha.split('/');
-fetch('https://api.github.com/repos/InkDOSHub/inkdoshub.github.io/releases/tags/'+t[0]).then(function(r){return r.json()}).then(function(j){
-var a=(j.assets||[]).find(function(x){return x.name===t[1]});c.textContent=a&&a.digest?a.digest.replace('sha256:',''):'see .sha256 file'}).catch(function(){c.textContent='see .sha256 file'})});
+document.querySelectorAll("[data-sha]").forEach(function (c) {
+  var t = c.dataset.sha.split("/");
+  fetch("https://api.github.com/repos/InkDOSHub/inkdoshub.github.io/releases/tags/" + t[0])
+    .then(function (r) {
+      return r.json();
+    })
+    .then(function (j) {
+      var a = (j.assets || []).find(function (x) {
+        return x.name === t[1];
+      });
+      c.textContent = a && a.digest ? a.digest.replace("sha256:", "") : "see .sha256 file";
+    })
+    .catch(function () {
+      c.textContent = "see .sha256 file";
+    });
+});
 </script>
 
 <h2 id="privacy">Privacy</h2>

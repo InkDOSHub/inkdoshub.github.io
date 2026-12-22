@@ -1,8 +1,9 @@
 <!doctype html>
 <html lang="en">
-<head><script src="../../assets/endereco.js?v=2"></script>
+<head><script src="../../assets/endereco.js?v=3"></script>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/png" sizes="192x192" href="../../assets/icones-app/musica-192.png?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../assets/icones-app/musica-180.png?v=1">
@@ -10,27 +11,103 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="../../assets/inkdoshub-icone-32.png?v=8">
 <title>Music · InkDOS Hub</title>
-<script src="../../assets/tema.js?v=1"></script>
-<script src="/visualizadores/viewers/download-fallback.js?v=3"></script>
-<script src="../../assets/idioma.js?v=1"></script>
-<script src="../../assets/gerenciador-app.js?v=96"></script>
-<link rel="stylesheet" href="../../assets/barra.css?v=5">
-<script src="../../assets/barra.js?v=5" defer></script>
-<link rel="stylesheet" href="../../assets/midia.css?v=3">
+<script src="../../assets/tema.js?v=2"></script>
+<script src="/visualizadores/viewers/download-fallback.js?v=4"></script>
+<script src="../../assets/idioma.js?v=2"></script>
+<script src="../../assets/gerenciador-app.js?v=97"></script>
+<link rel="stylesheet" href="../../assets/barra.css?v=6">
+<script src="../../assets/barra.js?v=7" defer></script>
+<link rel="stylesheet" href="../../assets/midia.css?v=4">
 <style>
-  .agora{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:20px clamp(16px,4vw,48px);min-height:0}
-  .capa{width:min(220px,36vh);aspect-ratio:1;border-radius:18px;background:color-mix(in srgb,#7655c7 14%,var(--card));border:1px solid var(--border);display:grid;place-items:center;align-self:center;overflow:hidden}
-  .capa svg{width:42%;height:42%;fill:none;stroke:#7655c7;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-  .capa img{width:100%;height:100%;object-fit:cover}
-  .faixa{text-align:center;min-width:0}
-  .faixa strong{display:block;font-size:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .faixa small{display:block;margin-top:4px;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  audio{width:100%;max-width:560px;align-self:center}
-  #eq{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;align-items:end;margin:6px 0 4px}
-  #eq div{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
-  #eq input{writing-mode:vertical-lr;direction:rtl;width:26px;height:120px;accent-color:var(--accent)}
-  .presets{display:flex;gap:6px;flex-wrap:wrap}
-  .ajustes{max-height:46%}
+.agora {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  padding: 20px clamp(16px, 4vw, 48px);
+  min-height: 0;
+}
+.capa {
+  width: min(220px, 36vh);
+  aspect-ratio: 1;
+  border-radius: 18px;
+  background: color-mix(in srgb, #7655c7 14%, var(--card));
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  align-self: center;
+  overflow: hidden;
+}
+.capa svg {
+  width: 42%;
+  height: 42%;
+  fill: none;
+  stroke: #7655c7;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.capa img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.faixa {
+  text-align: center;
+  min-width: 0;
+}
+.faixa strong {
+  display: block;
+  font-size: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.faixa small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+audio {
+  width: 100%;
+  max-width: 560px;
+  align-self: center;
+}
+#eq {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
+  align-items: end;
+  margin: 6px 0 4px;
+}
+#eq div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+#eq input {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 26px;
+  height: 120px;
+  accent-color: var(--accent);
+}
+.presets {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ajustes {
+  max-height: 46%;
+}
 </style>
 </head>
 <body class="ink-app" data-idioma>
@@ -45,11 +122,19 @@
   <button class="ink-btn" id="btranscrever" title="Turn the speech of this track into text (or English), on this device" disabled>Transcribe</button>
 </header>
 <main class="ink-main">
-  <div class="md-vazio"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><h2>No music open</h2><p>Open an audio file to play it here.</p><button class="ink-btn" type="button" data-abrir>Open music</button></div>
+  <div class="md-vazio"><svg viewBox="0 0 24 24">
+  <path d="M9 18V5l11-2v13"/>
+  <circle cx="6" cy="18" r="3"/>
+  <circle cx="17" cy="16" r="3"/>
+  </svg><h2>No music open</h2><p>Open an audio file to play it here.</p><button class="ink-btn" type="button" data-abrir>Open music</button></div>
   <div class="md-wrap">
     <section class="md-stage">
       <div class="agora">
-        <div class="capa" id="capa"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></div>
+        <div class="capa" id="capa"><svg viewBox="0 0 24 24">
+        <path d="M9 18V5l11-2v13"/>
+        <circle cx="6" cy="18" r="3"/>
+        <circle cx="17" cy="16" r="3"/>
+        </svg></div>
         <div class="faixa" data-idioma-nao><strong id="titulo">No music</strong><small id="sub"></small></div>
         <audio id="audio" controls preload="metadata"></audio>
       </div>
@@ -57,9 +142,12 @@
         <h3 title="These settings are saved on this device and apply to all songs.">Equalizer</h3>
         <div class="presets" id="presets" data-idioma-nao></div>
         <div id="eq" data-idioma-nao></div>
-        <div class="md-row"><label for="ganho">Extra volume</label><input type="range" id="ganho" min="-12" max="12" step="1" value="0"><output id="oganho" data-idioma-nao>0 dB</output></div>
-        <div class="md-row"><label for="bal">Balance</label><input type="range" id="bal" min="-1" max="1" step="0.1" value="0"><output id="obal" data-idioma-nao>center</output></div>
-        <div class="md-row"><label for="vel">Speed</label><input type="range" id="vel" min="0.5" max="2" step="0.05" value="1"><output id="ovel" data-idioma-nao>1.00×</output></div>
+        <div class="md-row"><label for="ganho">Extra volume</label><input type="range" id="ganho" min="-12" max="12"
+          step="1" value="0"><output id="oganho" data-idioma-nao>0 dB</output></div>
+        <div class="md-row"><label for="bal">Balance</label><input type="range" id="bal" min="-1" max="1" step="0.1"
+          value="0"><output id="obal" data-idioma-nao>center</output></div>
+        <div class="md-row"><label for="vel">Speed</label><input type="range" id="vel" min="0.5" max="2" step="0.05"
+          value="1"><output id="ovel" data-idioma-nao>1.00×</output></div>
               </section>
     </section>
     <aside class="md-side">
@@ -69,8 +157,8 @@
   </div>
 </main>
 <input id="arquivos" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.flac,.opus" multiple hidden>
-<script src="../../assets/midia.js?v=6"></script>
-<script src="../../assets/icones.js?v=2"></script>
-<script src="app.js?v=8"></script>
+<script src="../../assets/midia.js?v=7"></script>
+<script src="../../assets/icones.js?v=3"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

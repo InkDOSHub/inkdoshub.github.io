@@ -5,7 +5,10 @@
   /* Development: ?dev=1 keeps this browser on GitHub Pages (newest version, for tests); ?dev=0 undoes it. */
   try {
     var m = /[?&]dev=([01])/.exec(location.search);
-    if (m) { if (m[1] === "1") localStorage.setItem("inkdoshub-dev", "1"); else localStorage.removeItem("inkdoshub-dev"); }
+    if (m) {
+      if (m[1] === "1") localStorage.setItem("inkdoshub-dev", "1");
+      else localStorage.removeItem("inkdoshub-dev");
+    }
     if (localStorage.getItem("inkdoshub-dev") === "1") return;
   } catch (e) {}
   if (location.hostname !== "inkdoshub.github.io" || window.inkHubNativo || window.top !== window.self) return;
@@ -14,5 +17,8 @@
 /* DOOR-CACHE (owner 18/12): a browser with no service worker (XeOS) asks the Hub's server, by this cookie, to keep every file
    of the site on the device's disk (worker.js guardar()). Browsers with service workers never set it. */
 (function () {
-  try { if (!("serviceWorker" in navigator) && location.protocol === "https:") document.cookie = "inknosw=1; max-age=31536000; path=/; SameSite=Lax; Secure"; } catch (e) {}
+  try {
+    if (!("serviceWorker" in navigator) && location.protocol === "https:")
+      document.cookie = "inknosw=1; max-age=31536000; path=/; SameSite=Lax; Secure";
+  } catch (e) {}
 })();
