@@ -1,0 +1,23 @@
+name: TIDY
+# The code rules of CONTRIBUTING.md, on the files a pull request changes. Old problems may stay, new ones may not.
+on:
+  pull_request:
+    paths: ['**.js', '**.mjs', '**.cjs', '**.css', '**.html', '**.py', '**.sh', 'biome.json', '.github/workflows/tidy.yml']
+permissions:
+  contents: read
+concurrency:
+  group: tidy-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tidy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env: { BASE: 'origin/${{ github.base_ref }}' }
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: timeout 120 node tools/style.mjs setup
+      - name: Lines, functions, format, linter
+        run: timeout 900 node tools/style.mjs check "$BASE"

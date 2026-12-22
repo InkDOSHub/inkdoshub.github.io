@@ -1,0 +1,31 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "assist": { "enabled": false },
+  "files": {
+    "includes": [
+      "**",
+      "!**/vendor",
+      "!**/node_modules",
+      "!apps/codigo/vscode",
+      "!apps/gravador/whisper",
+      "!apps/inktools/ocr",
+      "!apps/transferir/lib",
+      "!apps/video/cortar/ffmpeg-core",
+      "!apps/video/cortar/ffmpeg-core-mt",
+      "!apps/zip/7z",
+      "!inkdos/apps/pdf/pdfjs/pdfjs-layers.css",
+      "!inkdos/shared/artcraft-icons.js",
+      "!visualizadores/odf/webodf.js",
+      "!visualizadores/pnk",
+      "!windows/transferir"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "lineWidth": 120 },
+  "javascript": { "formatter": { "quoteStyle": "double" } },
+  "linter": {
+    "rules": {
+      "preset": "none",
+      "correctness": { "noUnreachable": "error", "noUnusedVariables": "warn" }
+    }
+  }
+}
