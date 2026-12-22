@@ -236,8 +236,18 @@ const SCREENS = {
 
 // ---- Both versions, compared ----
 
+// All pages share one clipboard: without this, a page would paste what the page before it copied.
+async function resetClipboard(browser) {
+  const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
+  const tab = await context.newPage();
+  await tab.goto(`${origin}/biome.json`);
+  await tab.evaluate(() => navigator.clipboard.writeText("from the clipboard"));
+  await context.close();
+}
+
 // The results of the readers of an app ("readers"), or of its page with one sample open.
 async function collect(browser, app, part, isNow, coverage) {
+  await resetClipboard(browser);
   const tab = await openApp(browser, app, isNow, coverage);
   await tab.evaluate((text) => officeProbes.showOnly(text), SHOW);
   if (part === "readers") {
