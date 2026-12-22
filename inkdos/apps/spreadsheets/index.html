@@ -17,7 +17,9 @@
 <link rel="stylesheet" href="runtime/tokens/base.css">
 <link rel="stylesheet" href="runtime/frame/app-frame.css">
 <!-- tool bar look (ui/editor-toolbar.css) inline: XeOS kept the linked copy from applying -->
-  <link rel="stylesheet" href="ui/toolbar-look.css?v=1"><link rel="stylesheet" href="ui/ribbon-look.css?v=1"><link rel="stylesheet" href="view/grid-surface.css">
+  <link rel="stylesheet" href="ui/toolbar-look.css?v=1">
+  <link rel="stylesheet" href="ui/ribbon-look.css?v=1">
+  <link rel="stylesheet" href="view/grid-surface.css">
   <link rel="stylesheet" href="../../shared/ui-density.css">
   <link id="inkdosLocalizationStyles" rel="stylesheet" href="../../shared/localization/localization.css">
   <link rel="stylesheet" href="ui/zoom-menu.css">
@@ -33,6 +35,7 @@
 <link rel="preload" as="script" href="io/worksheet-package.js">
 <link rel="preload" as="script" href="io/xls-bytes.js?v=1">
 <link rel="preload" as="script" href="io/xls-container.js?v=1">
+<link rel="preload" as="script" href="io/xls-tables.js?v=1">
 <link rel="preload" as="script" href="io/xls-records.js?v=1">
 <link rel="preload" as="script" href="io/xls-number-format.js?v=1">
 <link rel="preload" as="script" href="io/xls-functions.js?v=1">
@@ -443,6 +446,7 @@
 <script src="vendor/jszip.min.js"></script><script src="vendor/pako_inflate.min.js"></script><script
   src="io/package-validator.js"></script><script src="io/worksheet-package.js"></script><script
   src="io/xls-bytes.js?v=1"></script><script src="io/xls-container.js?v=1"></script><script
+  src="io/xls-tables.js?v=1"></script><script
   src="io/xls-records.js?v=1"></script><script src="io/xls-number-format.js?v=1"></script><script
   src="io/xls-functions.js?v=1"></script><script src="io/xls-formula.js?v=1"></script><script
   src="io/xls-drawings.js?v=1"></script><script src="io/xls-sheet.js?v=1"></script><script
@@ -458,7 +462,10 @@
   src="engine/formula/evaluator.js"></script><script src="engine/workbook-editor.js"></script><script
   src="view/grid-surface.js"></script><script src="view/zoom-controller.js"></script><script src="ui/zoom-controls.js"></script><script
   src="ui/session-dialog.js"></script><script src="ui/worksheet-tabs.js"></script><script src="ui/formula-bar.js"></script><script
-  src="ui/chrome-controller.js"></script><script src="ui/cell-copies.js?v=1"></script><script src="ui/number-text.js?v=1"></script><script src="ui/fill-series.js?v=1"></script><script src="ui/cell-clipboard.js?v=1"></script><script src="ui/sheet-printing.js?v=1"></script><script src="ui/editor-controller.js?v=1"></script><script
+    src="ui/chrome-controller.js"></script><script src="ui/cell-copies.js?v=1"></script><script
+    src="ui/number-text.js?v=1"></script><script src="ui/fill-series.js?v=1"></script><script
+    src="ui/cell-clipboard.js?v=1"></script><script src="ui/sheet-printing.js?v=1"></script><script
+    src="ui/editor-controller.js?v=1"></script><script
   src="io/external-viewer.js?v=3"></script><script src="io/file-open-controller.js"></script><script
   src="io/file-delivery.js"></script><script src="io/save-controller.js"></script><script src="io/pdf-export.js?v=1"></script><script
   src="ui/file-menu-controller.js"></script><script src="help/help.js"></script><script src="app.js"></script>

@@ -1,9 +1,7 @@
 // The number that stands for each worksheet function in the formulas of an old Excel file, with its number of arguments.
-(function (global) {
-  "use strict";
-  const NS = (global.InkDOS2Spreadsheets = global.InkDOS2Spreadsheets || {});
-
-  const FORMULA_FUNCTIONS = {
+window.InkDOS2Spreadsheets = window.InkDOS2Spreadsheets || {};
+window.InkDOS2Spreadsheets.XlsFunctions = Object.freeze({
+  FORMULA_FUNCTIONS: {
     0: ["COUNT", 0],
     1: ["IF", 2],
     2: ["ISNA", 1],
@@ -288,7 +286,5 @@
     38: ["NOT", 1],
     39: ["MOD", 2],
     183: ["PRODUCT", 1],
-  };
-
-  NS.XlsFunctions = Object.freeze({ FORMULA_FUNCTIONS });
-})(window);
+  },
+});

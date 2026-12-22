@@ -5,6 +5,19 @@
   const { decodeRef, escapeXml, pxHeight, pxWidth, SHEET_NS, REL, PKG_REL } = NS.XlsxXml;
   const { legacyStylesXml } = NS.XlsxStyles;
   const { usedRange } = NS.XlsxSheetChanges;
+  const { commentPartXml } = NS.XlsxComments;
+  const PICTURE_TYPES = new Map([
+    ["jpg", "image/jpeg"],
+    ["jpeg", "image/jpeg"],
+    ["gif", "image/gif"],
+    ["bmp", "image/bmp"],
+  ]);
+
+  const relationship = (id, type, target) =>
+    `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" ` +
+    `Target="${target}"/>`;
+  const partType = (path, type) =>
+    `<Override PartName="/${path}" ContentType="application/vnd.openxmlformats-officedocument.${type}+xml"/>`;
 
   function serializeSheet(sheet, drawingRid = "") {
     const rows = new Map();
@@ -45,10 +58,13 @@
       ? `<mergeCells count="${sheet.merges.length}">${sheet.merges.map((x) => `<mergeCell ref="${x}"/>`).join("")}</mergeCells>`
       : "";
     let hyperlinkRid = 0;
+    const hyperlink = ([ref, { hyperlink: link }]) => {
+      const place = link.external ? `r:id="rIdHyperlink${++hyperlinkRid}"` : `location="${escapeXml(link.target)}"`;
+      return `<hyperlink ref="${ref}" ${place}${link.tooltip ? ` tooltip="${escapeXml(link.tooltip)}"` : ""}/>`;
+    };
     const hyperlinkEntries = [...sheet.cells].filter(([, cell]) => cell?.hyperlink?.target),
       hyperlinkXml = hyperlinkEntries.length
-        ? `<hyperlinks>${hyperlinkEntries.map(([ref, cell]) => (cell.hyperlink.external ? `<hyperlink ref="${ref}" r:id="rIdHyperlink${++hyperlinkRid}"${cell.hyperlink.tooltip ? ` tooltip="${escapeXml(cell.hyperlink.tooltip)}"` : ""}/>` : `<hyperlink ref="${ref}" location="${escapeXml(cell.hyperlink.target)}"${cell.hyperlink.tooltip ? ` tooltip="${escapeXml(cell.hyperlink.tooltip)}"` : ""}/>`)).join("")}` +
-          "</hyperlinks>"
+        ? `<hyperlinks>${hyperlinkEntries.map(hyperlink).join("")}</hyperlinks>`
         : "";
     const pane = sheet.freezePane
       ? `<sheetViews><sheetView workbookViewId="0"><pane xSplit="${sheet.freezePane.xSplit || 0}" ySplit="${sheet.freezePane.ySplit || 0}" ` +
@@ -175,7 +191,7 @@
         `xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${REL}">${objects.join("")}</xdr:wsDr>`,
       relsXml = rels.length
         ? `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PKG_REL}">` +
-          `${rels.map((x) => `<Relationship Id="${x.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${x.type || "image"}" Target="${x.target}"/>`).join("")}` +
+          `${rels.map((x) => relationship(x.id, x.type || "image", x.target)).join("")}` +
           "</Relationships>"
         : "";
     return {
@@ -188,6 +204,62 @@
       relsPath: `xl/drawings/_rels/drawing${index + 1}.xml.rels`,
     };
   }
+  function contentTypesXml(sheetEntries, drawings) {
+    const imageExts = new Set(drawings.flatMap((d) => (d ? d.media.map((m) => m.extension) : [])));
+    const imageDefaults = [...imageExts]
+      .map((ext) => `<Default Extension="${ext}" ContentType="${PICTURE_TYPES.get(ext) || "image/png"}"/>`)
+      .join("");
+    return (
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+      `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+      `<Default Extension="xml" ContentType="application/xml"/>${imageDefaults}<Override PartName="/xl/workbook.xml" ` +
+      `ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
+      partType("xl/styles.xml", "spreadsheetml.styles") +
+      sheetEntries.map((x) => partType(x.path, "spreadsheetml.worksheet")).join("") +
+      drawings
+        .filter(Boolean)
+        .map((d) =>
+          [partType(d.path, "drawing"), ...(d.charts || []).map((c) => partType(c.path, "drawingml.chart"))].join(""),
+        )
+        .join("") +
+      sheetEntries
+        .filter((x) => [...x.s.cells].some(([, c]) => c?.comment?.text))
+        .map((x) => partType(`xl/comments${x.i + 1}.xml`, "spreadsheetml.comments"))
+        .join("") +
+      "</Types>"
+    );
+  }
+  // Writes sheet x with its drawing d, its comments and the list of what it refers to.
+  function addSheet(zip, x, d) {
+    x.s.path = x.path;
+    zip.file(x.path, serializeSheet(x.s, d ? "rIdDrawing1" : ""));
+    const rels = [];
+    if (d) {
+      zip.file(d.path, d.xml);
+      if (d.relsXml) zip.file(d.relsPath, d.relsXml);
+      for (const m of d.media) zip.file(m.path, m.bytes);
+      for (const c of d.charts || []) zip.file(c.path, c.xml);
+      rels.push(relationship("rIdDrawing1", "drawing", `../drawings/drawing${x.i + 1}.xml`));
+    }
+    let hn = 1;
+    for (const [, cell] of x.s.cells)
+      if (cell?.hyperlink?.target && cell.hyperlink.external) {
+        rels.push(
+          `<Relationship Id="rIdHyperlink${hn++}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" ` +
+            `Target="${escapeXml(cell.hyperlink.target)}" TargetMode="External"/>`,
+        );
+      }
+    const comments = [...x.s.cells].filter(([, cell]) => cell?.comment?.text);
+    if (comments.length) {
+      zip.file(`xl/comments${x.i + 1}.xml`, commentPartXml(comments));
+      rels.push(relationship("rIdComments1", "comments", `../comments${x.i + 1}.xml`));
+    }
+    if (rels.length)
+      zip.file(
+        `xl/worksheets/_rels/sheet${x.i + 1}.xml.rels`,
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PKG_REL}">${rels.join("")}</Relationships>`,
+      );
+  }
   async function buildNewPackage(book) {
     const zip = new JSZip(),
       esc = escapeXml,
@@ -199,89 +271,37 @@
       drawings.push(d);
       if (d) mediaNo = d.nextMedia;
     }
-    const imageExts = new Set(drawings.flatMap((d) => (d ? d.media.map((m) => m.extension) : [])));
-    const imageDefaults = [...imageExts]
-      .map(
-        (ext) =>
-          `<Default Extension="${ext}" ContentType="${ext === "jpg" || ext === "jpeg" ? "image/jpeg" : ext === "gif" ? "image/gif" : ext === "bmp" ? "image/bmp" : "image/png"}"/>`,
-      )
-      .join("");
-    zip.file(
-      "[Content_Types].xml",
-      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
-        `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
-        `<Default Extension="xml" ContentType="application/xml"/>${imageDefaults}<Override PartName="/xl/workbook.xml" ` +
-        `ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
-        `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheetEntries.map((x) => `<Override PartName="/${x.path}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}` +
-        `${drawings.map((d) => (d ? `<Override PartName="/${d.path}" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>${(d.charts || []).map((c) => `<Override PartName="/${c.path}" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`).join("")}` : "")).join("")}` +
-        `${sheetEntries.map((x) => ([...x.s.cells].some(([, c]) => c?.comment?.text) ? `<Override PartName="/xl/comments${x.i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"/>` : "")).join("")}</Types>`,
-    );
+    zip.file("[Content_Types].xml", contentTypesXml(sheetEntries, drawings));
     zip
       .folder("_rels")
       .file(
         ".rels",
         `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PKG_REL}">` +
-          `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+          `${relationship("rId1", "officeDocument", "xl/workbook.xml")}</Relationships>`,
       );
+    const sheetXml = ({ s, i, rid }) => {
+      const state = s.state && s.state !== "visible" ? ` state="${esc(s.state)}"` : "";
+      return `<sheet name="${esc(s.name || `Sheet${i + 1}`)}" sheetId="${i + 1}"${state} r:id="${rid}"/>`;
+    };
     zip
       .folder("xl")
       .file(
         "workbook.xml",
         `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${SHEET_NS}" xmlns:r="${REL}"><bookViews>` +
-          `<workbookView activeTab="${book.active || 0}"/></bookViews><sheets>${sheetEntries.map((x) => `<sheet name="${esc(x.s.name || `Sheet${x.i + 1}`)}" sheetId="${x.i + 1}"${x.s.state && x.s.state !== "visible" ? ` state="${esc(x.s.state)}"` : ""} r:id="${x.rid}"/>`).join("")}</sheets><calcPr calcMode="auto" fullCalcOnLoad="1" forceFullCalc="1"/></workbook>`,
+          `<workbookView activeTab="${book.active || 0}"/></bookViews><sheets>${sheetEntries.map(sheetXml).join("")}</sheets>` +
+          `<calcPr calcMode="auto" fullCalcOnLoad="1" forceFullCalc="1"/></workbook>`,
       );
     zip
       .folder("xl")
       .folder("_rels")
       .file(
         "workbook.xml.rels",
-        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PKG_REL}">${sheetEntries.map((x) => `<Relationship Id="${x.rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${x.i + 1}.xml"/>`).join("")}` +
-          `<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PKG_REL}">` +
+          `${sheetEntries.map((x) => relationship(x.rid, "worksheet", `worksheets/sheet${x.i + 1}.xml`)).join("")}` +
+          `${relationship("rIdStyles", "styles", "styles.xml")}</Relationships>`,
       );
     zip.folder("xl").file("styles.xml", legacyStylesXml(book));
-    for (const x of sheetEntries) {
-      const d = drawings[x.i],
-        drawingRid = d ? "rIdDrawing1" : "";
-      x.s.path = x.path;
-      zip.file(x.path, serializeSheet(x.s, drawingRid));
-      const rels = [];
-      if (d) {
-        zip.file(d.path, d.xml);
-        if (d.relsXml) zip.file(d.relsPath, d.relsXml);
-        for (const m of d.media) zip.file(m.path, m.bytes);
-        for (const c of d.charts || []) zip.file(c.path, c.xml);
-        rels.push(
-          `<Relationship Id="rIdDrawing1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${x.i + 1}.xml"/>`,
-        );
-      }
-      let hn = 1;
-      for (const [, cell] of x.s.cells)
-        if (cell?.hyperlink?.target && cell.hyperlink.external) {
-          rels.push(
-            `<Relationship Id="rIdHyperlink${hn++}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" ` +
-              `Target="${escapeXml(cell.hyperlink.target)}" TargetMode="External"/>`,
-          );
-        }
-      const comments = [...x.s.cells].filter(([, cell]) => cell?.comment?.text);
-      if (comments.length) {
-        const authors = [...new Set(comments.map(([, c]) => c.comment.author || "InkDOS"))],
-          commentPath = `xl/comments${x.i + 1}.xml`;
-        zip.file(
-          commentPath,
-          `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><comments xmlns="${SHEET_NS}"><authors>` +
-            `${authors.map((a) => `<author>${escapeXml(a)}</author>`).join("")}</authors><commentList>` +
-            `${comments.map(([ref, c]) => `<comment ref="${ref}" authorId="${authors.indexOf(c.comment.author || "InkDOS")}"><text><t xml:space="preserve">${escapeXml(c.comment.text)}</t></text></comment>`).join("")}</commentList></comments>`,
-        );
-        rels.push(
-          `<Relationship Id="rIdComments1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="../comments${x.i + 1}.xml"/>`,
-        );
-      }
-      if (rels.length)
-        zip.file(
-          `xl/worksheets/_rels/sheet${x.i + 1}.xml.rels`,
-          `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PKG_REL}">${rels.join("")}</Relationships>`,
-        );
-    }
+    for (const x of sheetEntries) addSheet(zip, x, drawings[x.i]);
     return zip.generateAsync({
       type: "blob",
       mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

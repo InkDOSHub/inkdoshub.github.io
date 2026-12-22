@@ -75,18 +75,34 @@
             : `${core}.`;
   }
   // Missing faces fall back by design class: serif and monospace families keep their class instead of turning into Arial.
-  const SERIF_FACES =
-      /^(constantia|georgia|times|garamond|book antiqua|palatino|century schoolbook|bookman|baskerville|bodoni|rockwell|perpetua|goudy|caladea|liberation serif|dejavu serif|noto serif|sylfaen|high tower|centaur|californian|bell mt|calisto|lucida bright|cambria|bell|minion|charter|didot|hoefler)/i,
-    WIDE_SERIF_FACES = /^(georgia|bookman|century schoolbook|rockwell|lucida bright|charter)/i,
-    MONO_FACES =
-      /^(courier|ms mincho|ms gothic|consolas|lucida console|lucida sans typewriter|monaco|menlo|andale mono|source code|liberation mono|dejavu sans mono)/i;
+  // The names a font of this class may start with.
+  const SERIF_FACES = new RegExp(
+    "^(" +
+      "constantia|georgia|times|garamond|book antiqua|palatino|century schoolbook|bookman|baskerville|" +
+      "bodoni|rockwell|perpetua|goudy|caladea|liberation serif|dejavu serif|noto serif|sylfaen|" +
+      "high tower|centaur|californian|bell mt|calisto|lucida bright|cambria|bell|minion|charter|didot|" +
+      "hoefler" +
+      ")",
+    "i",
+  );
+  const WIDE_SERIF_FACES = /^(georgia|bookman|century schoolbook|rockwell|lucida bright|charter)/i;
+  const MONO_FACES = new RegExp(
+    "^(" +
+      "courier|ms mincho|ms gothic|consolas|lucida console|lucida sans typewriter|monaco|menlo|" +
+      "andale mono|source code|liberation mono|dejavu sans mono" +
+      ")",
+    "i",
+  );
+  function classStack(name) {
+    if (MONO_FACES.test(name)) return '"Courier New", monospace';
+    if (WIDE_SERIF_FACES.test(name)) return 'Georgia, "InkDOS Serif", serif';
+    if (SERIF_FACES.test(name)) return '"Times New Roman", "Liberation Serif", "InkDOS Serif", serif';
+    return "Arial, sans-serif";
+  }
   function fontStack(name) {
     const n = String(name || "").trim(),
       alias = FONT_ALIASES.find(([re]) => re.test(n));
-    return (
-      `${JSON.stringify(n)}, ${alias ? alias[1] + ", " : ""}` +
-      `${MONO_FACES.test(n) ? '"Courier New", monospace' : WIDE_SERIF_FACES.test(n) ? 'Georgia, "InkDOS Serif", serif' : SERIF_FACES.test(n) ? '"Times New Roman", "Liberation Serif", "InkDOS Serif", serif' : "Arial, sans-serif"}`
-    );
+    return `${JSON.stringify(n)}, ${alias ? alias[1] + ", " : ""}` + classStack(n);
   }
   const isLegacyPpt = (o) => String(o.richSource || "").startsWith("ppt-legacy");
   // The number of a numbered paragraph, or null. counters: one per level, for the text so far.

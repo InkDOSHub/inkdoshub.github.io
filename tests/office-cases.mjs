@@ -270,7 +270,14 @@ export async function readerCases({ app, files, damaged }) {
       // slides drawn, with the objects of the samples changed at random
       const decks = [await readPptx(bytes["deck.pptx"].slice()), await readPpt(bytes["deck.ppt"].slice())];
       const shapes =
-        "ellipse roundRect cloudCallout leftArrowCallout rightArrowCallout downArrowCallout upArrowCallout snipRoundRect flowChartMagneticDisk curvedLeftArrow triangle rtTriangle diamond flowChartDecision parallelogram flowChartInputOutput trapezoid pentagon hexagon octagon plus star4 star5 star6 rightArrow leftArrow upArrow downArrow leftRightArrow upDownArrow chevron homePlate flowChartProcess flowChartTerminator flowChartAlternateProcess can donut heart smileyFace wedgeRectCallout wedgeRoundRectCallout wedgeEllipseCallout cloud sun moon leftBracket rightBracket frame bevel plaque snip1Rect line line line cube lightningBolt leftBrace rightBrace rect unknown";
+        "ellipse roundRect cloudCallout leftArrowCallout rightArrowCallout downArrowCallout " +
+        "upArrowCallout snipRoundRect flowChartMagneticDisk curvedLeftArrow triangle rtTriangle diamond " +
+        "flowChartDecision parallelogram flowChartInputOutput trapezoid pentagon hexagon octagon plus " +
+        "star4 star5 star6 rightArrow leftArrow upArrow downArrow leftRightArrow upDownArrow chevron " +
+        "homePlate flowChartProcess flowChartTerminator flowChartAlternateProcess can donut heart " +
+        "smileyFace wedgeRectCallout wedgeRoundRectCallout wedgeEllipseCallout cloud sun moon " +
+        "leftBracket rightBracket frame bevel plaque snip1Rect line line line cube lightningBolt " +
+        "leftBrace rightBrace rect unknown";
       await madeUp(
         "drawing",
         damaged * 20,

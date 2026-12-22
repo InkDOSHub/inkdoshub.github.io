@@ -272,14 +272,16 @@
         al.push(`textRotation="${Math.max(0, Math.min(180, st.rotation < 0 ? 180 + st.rotation : st.rotation))}"`);
       return (
         `<xf numFmtId="${Number(st.numFmtId || 0)}" fontId="${i}" fillId="${i + 2}" borderId="${i}" xfId="0" applyFont="1" applyFill="1" ` +
-        `applyBorder="1"${st.numFmtId ? ' applyNumberFormat="1"' : ""}${al.length ? ' applyAlignment="1"' : ""}>${al.length ? `<alignment ${al.join(" ")}/>` : ""}</xf>`
+        `applyBorder="1"${st.numFmtId ? ' applyNumberFormat="1"' : ""}${al.length ? ' applyAlignment="1"' : ""}>` +
+        `${al.length ? `<alignment ${al.join(" ")}/>` : ""}</xf>`
       );
     });
     return (
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${SHEET_NS}">${numFmts}<fonts count="${fonts.length}">` +
       `${fonts.join("")}</fonts><fills count="${fills.length}">${fills.join("")}</fills><borders count="${borders.length}">` +
       `${borders.join("")}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>` +
-      `<cellXfs count="${xfs.length}">${xfs.join("")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`
+      `<cellXfs count="${xfs.length}">${xfs.join("")}</cellXfs><cellStyles count="1">` +
+      `<cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`
     );
   }
 

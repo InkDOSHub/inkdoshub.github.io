@@ -5,17 +5,24 @@
   const { SHEET_NS, escapeXml, decodeRef, xml, localAll, serializeXml, relsPathFor, PKG_REL, normalizePath } =
     NS.XlsxXml;
 
+  function commentXml([ref, cell], authors) {
+    const author = authors.indexOf(cell.comment.author || "InkDOS");
+    return (
+      `<comment ref="${ref}" authorId="${author}"><text>` +
+      `<t xml:space="preserve">${escapeXml(cell.comment.text)}</t></text></comment>`
+    );
+  }
   function commentPartXml(comments) {
     const authors = [...new Set(comments.map(([, c]) => c.comment.author || "InkDOS"))];
     return (
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><comments xmlns="${SHEET_NS}"><authors>` +
       `${authors.map((a) => `<author>${escapeXml(a)}</author>`).join("")}</authors><commentList>` +
-      `${comments.map(([ref, c]) => `<comment ref="${ref}" authorId="${authors.indexOf(c.comment.author || "InkDOS")}"><text><t xml:space="preserve">${escapeXml(c.comment.text)}</t></text></comment>`).join("")}` +
+      comments.map((entry) => commentXml(entry, authors)).join("") +
       "</commentList></comments>"
     );
   }
   function commentVmlXml(comments) {
-    return `<?xml version="1.0" encoding="UTF-8"?><xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="1"/></o:shapelayout><v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe"><v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect"/></v:shapetype>${comments
+    const shapes = comments
       .map(([ref], i) => {
         const p = decodeRef(ref);
         return (
@@ -27,7 +34,15 @@
           "</x:ClientData></v:shape>"
         );
       })
-      .join("")}</xml>`;
+      .join("");
+    return (
+      '<?xml version="1.0" encoding="UTF-8"?><xml xmlns:v="urn:schemas-microsoft-com:vml" ' +
+      'xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">' +
+      '<o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="1"/></o:shapelayout>' +
+      '<v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe">' +
+      '<v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect"/></v:shapetype>' +
+      `${shapes}</xml>`
+    );
   }
   async function ensureCommentContentType(zip, commentPath, present) {
     const path = "[Content_Types].xml",
@@ -108,5 +123,5 @@
     return vmlRel.getAttribute("Id") || "";
   }
 
-  NS.XlsxComments = Object.freeze({ syncCommentParts });
+  NS.XlsxComments = Object.freeze({ commentPartXml, syncCommentParts });
 })(window);

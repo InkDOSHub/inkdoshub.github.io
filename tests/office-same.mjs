@@ -153,8 +153,14 @@ async function lookAt(tab, name) {
           return "closed canvas";
         }
       });
-      const page = document.documentElement.outerHTML.replace(/<(script|link)\b[^>]*>/g, "");
-      return [plainBlobs(page).replace(/\?v=\d+/g, ""), ...fields, ...drawings].join("\n");
+      // which files the code and the styles are in may change; the rules, in their order, may not
+      const page = document.documentElement.outerHTML
+        .replace(/\s*(<(style|script)\b[^>]*>[^]*?<\/\2>|<link\b[^>]*>)\s*/g, "")
+        .replace(/ 'sha256-[^']*'/g, "");
+      const rules = [...document.styleSheets].flatMap((sheet) =>
+        [...sheet.cssRules].map((rule) => rule.cssText.replace(/,\s+/g, ",")),
+      );
+      return [plainBlobs(page).replace(/\?v=\d+/g, ""), ...rules, ...fields, ...drawings].join("\n");
     };
     // until it stops changing
     let text = look();

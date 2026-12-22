@@ -1,4 +1,6 @@
 // Reads the records of an EMF drawing (32-bit Windows).
+// RECORDS says what each type of record does. reader: see emfReader; o: where the data of the record starts; s: the
+// state of the drawing surface; p: where the record starts.
 (function (global) {
   "use strict";
   const NS = (global.InkDOS2Presentations = global.InkDOS2Presentations || {});
@@ -26,8 +28,6 @@
       }
   }
   const END_OF_FILE = 14;
-  // What each type of record does. reader: see emfReader; o: where the data of the record starts; s: the state of the drawing
-  // surface; p: where the record starts.
   const RECORDS = {
     // SetWindowExtEx
     9: ({ i32 }, o, s) => {
@@ -80,13 +80,9 @@
       else if (mode === 4) s.xf = m;
     },
     // SaveDC
-    33: ({ cv }) => {
-      cv.save();
-    },
+    33: ({ cv }) => cv.save(),
     // RestoreDC
-    34: ({ cv }) => {
-      cv.restore();
-    },
+    34: ({ cv }) => cv.restore(),
     // SetPolyFillMode
     19: ({ u32 }, o, s) => {
       s.fillRule = u32(o) === 2 ? "nonzero" : "evenodd";

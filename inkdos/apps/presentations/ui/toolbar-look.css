@@ -137,67 +137,279 @@
 }
 #editbar #pptP1Shape,
 #editbar .inkdos-picker[data-for="pptP1Shape"] {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20x%3D%2211%22%20y%3D%222.5%22%20width%3D%2210.5%22%20height%3D%2210.5%22%20rx%3D%221%22%20style%3D%22fill%3A%2330a370%3Bfill-opacity%3A0.25%3Bstroke%3A%232ea36f%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2014.84%2C11.69%2015.05%2C11.43%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2015.05%2C11.43%2015.25%2C11.34%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2015.25%2C11.34%2015.45%2C11.43%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2015.45%2C11.43%2015.66%2C11.69%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2015.66%2C11.69%2021.09%2C20.81%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2021.09%2C20.81%2021.22%2C21.11%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2021.22%2C21.11%2021.2%2C21.33%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2021.2%2C21.33%2021.02%2C21.46%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2021.02%2C21.46%2020.7%2C21.5%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2020.7%2C21.5%209.8%2C21.5%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%209.8%2C21.5%209.48%2C21.46%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%209.48%2C21.46%209.3%2C21.33%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.3%2C21.33%209.28%2C21.11%209.41%2C20.81%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%2214.84%2C11.69%2015.05%2C11.43%2015.25%2C11.34%2015.45%2C11.43%2015.66%2C11.69%2021.09%2C20.81%2021.22%2C21.11%2021.2%2C21.33%2021.02%2C21.46%2020.7%2C21.5%209.8%2C21.5%209.48%2C21.46%209.3%2C21.33%209.28%2C21.11%209.41%2C20.81%22%20style%3D%22fill%3Anone%3Bstroke%3A%23f26b1d%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Ccircle%20cx%3D%228%22%20cy%3D%229%22%20r%3D%225.5%22%20style%3D%22fill%3A%233070d7%3Bfill-opacity%3A0.25%3Bstroke%3A%232e6fd8%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,\
+%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E\
+%3Crect%20x%3D%2211%22%20y%3D%222.5%22%20width%3D%2210.5%22%20height%3D%2210.5%22%20rx%3D%221%22%20style%3D%22fill%3A\
+%2330a370%3Bfill-opacity%3A0.25%3Bstroke%3A%232ea36f%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin\
+%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2014.84%2C11.69%2015.05%2C11.43%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity\
+%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2015.05%2C11.43%2015.25%2C11.34%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity\
+%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2015.25%2C11.34%2015.45%2C11.43%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity\
+%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2015.45%2C11.43%2015.66%2C11.69%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity\
+%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2015.66%2C11.69%2021.09%2C20.81%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity\
+%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2021.09%2C20.81%2021.22%2C21.11%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity\
+%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2021.22%2C21.11%2021.2%2C21.33%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity\
+%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2021.2%2C21.33%2021.02%2C21.46%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity\
+%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2021.02%2C21.46%2020.7%2C21.5%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A\
+0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2020.7%2C21.5%209.8%2C21.5%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.2\
+5%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%209.8%2C21.5%209.48%2C21.46%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.\
+25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%209.48%2C21.46%209.3%2C21.33%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0\
+.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.3%2C21.33%209.28%2C21.11%209.41%2C20.81%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0\
+.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%2214.84%2C11.69%2015.05%2C11.43%2015.25%2C11.34%2015.45%2C11.43%2015.66%2C11.69%2021.09%2C20.81\
+%2021.22%2C21.11%2021.2%2C21.33%2021.02%2C21.46%2020.7%2C21.5%209.8%2C21.5%209.48%2C21.46%209.3%2C21.33%209.28%2C21.11\
+%209.41%2C20.81%22%20style%3D%22fill%3Anone%3Bstroke%3A%23f26b1d%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstro\
+ke-linejoin%3Around%22%2F%3E\
+%3Ccircle%20cx%3D%228%22%20cy%3D%229%22%20r%3D%225.5%22%20style%3D%22fill%3A%233070d7%3Bfill-opacity%3A0.25%3Bstroke\
+%3A%232e6fd8%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
 }
 #editbar #pptP1Layout,
 #editbar .inkdos-picker[data-for="pptP1Layout"] {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20x%3D%222%22%20y%3D%223.5%22%20width%3D%2220%22%20height%3D%2217%22%20rx%3D%222%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%226.5%22%20width%3D%2214%22%20height%3D%222.5%22%20rx%3D%221%22%20style%3D%22fill%3A%232e6fd8%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%2211.5%22%20width%3D%226%22%20height%3D%226%22%20rx%3D%221%22%20style%3D%22fill%3A%2330a370%3Bfill-opacity%3A0.25%3Bstroke%3A%232ea36f%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Crect%20x%3D%2213%22%20y%3D%2211.5%22%20width%3D%226%22%20height%3D%226%22%20rx%3D%221%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3A%23f26b1d%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,\
+%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E\
+%3Crect%20x%3D%222%22%20y%3D%223.5%22%20width%3D%2220%22%20height%3D%2217%22%20rx%3D%222%22%20style%3D%22fill%3Anone\
+%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Crect%20x%3D%225%22%20y%3D%226.5%22%20width%3D%2214%22%20height%3D%222.5%22%20rx%3D%221%22%20style%3D%22fill%3A%232e\
+6fd8%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Crect%20x%3D%225%22%20y%3D%2211.5%22%20width%3D%226%22%20height%3D%226%22%20rx%3D%221%22%20style%3D%22fill%3A%2330a3\
+70%3Bfill-opacity%3A0.25%3Bstroke%3A%232ea36f%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around\
+%22%2F%3E\
+%3Crect%20x%3D%2213%22%20y%3D%2211.5%22%20width%3D%226%22%20height%3D%226%22%20rx%3D%221%22%20style%3D%22fill%3A%23f36\
+c1c%3Bfill-opacity%3A0.25%3Bstroke%3A%23f26b1d%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Aroun\
+d%22%2F%3E%3C%2Fsvg%3E");
 }
 #editbar #pptP2Transition,
 #editbar .inkdos-picker[data-for="pptP2Transition"] {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20x%3D%222.5%22%20y%3D%228.5%22%20width%3D%2213%22%20height%3D%2213%22%20rx%3D%222%22%20style%3D%22fill%3A%233070d7%3Bfill-opacity%3A0.25%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%2219.25%2C3.81%2019.46%2C3.67%2019.72%2C3.62%2019.97%2C3.67%2020.19%2C3.81%2020.33%2C4.03%2020.38%2C4.28%2020.33%2C4.54%2020.19%2C4.75%209.47%2C15.47%209.26%2C15.62%209%2C15.67%208.74%2C15.62%208.53%2C15.47%208.38%2C15.26%208.33%2C15%208.38%2C14.74%208.53%2C14.53%22%20style%3D%22fill%3A%232e6fd8%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%2221.5%2C2.5%2020.53%2C6.62%2017.38%2C3.47%22%20style%3D%22fill%3A%232e6fd8%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,\
+%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E\
+%3Crect%20x%3D%222.5%22%20y%3D%228.5%22%20width%3D%2213%22%20height%3D%2213%22%20rx%3D%222%22%20style%3D%22fill%3A%233\
+070d7%3Bfill-opacity%3A0.25%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Aro\
+und%22%2F%3E\
+%3Cpolygon%20points%3D%2219.25%2C3.81%2019.46%2C3.67%2019.72%2C3.62%2019.97%2C3.67%2020.19%2C3.81%2020.33%2C4.03%2020.\
+38%2C4.28%2020.33%2C4.54%2020.19%2C4.75%209.47%2C15.47%209.26%2C15.62%209%2C15.67%208.74%2C15.62%208.53%2C15.47%208.38\
+%2C15.26%208.33%2C15%208.38%2C14.74%208.53%2C14.53%22%20style%3D%22fill%3A%232e6fd8%3Bstroke%3Anone%3Bstroke-linecap\
+%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%2221.5%2C2.5%2020.53%2C6.62%2017.38%2C3.47%22%20style%3D%22fill%3A%232e6fd8%3Bstroke%3Anone%3Bs\
+troke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
 }
 #editbar #fontFamily,
 #editbar .inkdos-picker[data-for="fontFamily"] {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%228%22%20y%3D%2211%22%20style%3D%22font-size%3A20px%3Btext-anchor%3Amiddle%3Bdominant-baseline%3Acentral%3Bfill%3A%231b1f27%3Bstroke%3Anone%3Bfont-family%3Asystem-ui%2C-apple-system%2C%27Segoe%20UI%27%2Csans-serif%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%3EA%3C%2Ftext%3E%3Ctext%20x%3D%2217%22%20y%3D%2210%22%20style%3D%22font-size%3A18px%3Btext-anchor%3Amiddle%3Bdominant-baseline%3Acentral%3Bfill%3A%232e6fd8%3Bstroke%3Anone%3Bfont-family%3Asystem-ui%2C-apple-system%2C%27Segoe%20UI%27%2Csans-serif%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%3Eg%3C%2Ftext%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,\
+%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E\
+%3Ctext%20x%3D%228%22%20y%3D%2211%22%20style%3D%22font-size%3A20px%3Btext-anchor%3Amiddle%3Bdominant-baseline%3Acentra\
+l%3Bfill%3A%231b1f27%3Bstroke%3Anone%3Bfont-family%3Asystem-ui%2C-apple-system%2C%27Segoe%20UI%27%2Csans-serif%3Bstrok\
+e-linecap%3Around%3Bstroke-linejoin%3Around%22%3EA%3C%2Ftext%3E\
+%3Ctext%20x%3D%2217%22%20y%3D%2210%22%20style%3D%22font-size%3A18px%3Btext-anchor%3Amiddle%3Bdominant-baseline%3Acentr\
+al%3Bfill%3A%232e6fd8%3Bstroke%3Anone%3Bfont-family%3Asystem-ui%2C-apple-system%2C%27Segoe%20UI%27%2Csans-serif%3Bstro\
+ke-linecap%3Around%3Bstroke-linejoin%3Around%22%3Eg%3C%2Ftext%3E%3C%2Fsvg%3E");
 }
 #editbar #alignSelect,
 #editbar .inkdos-picker[data-for="alignSelect"] {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpolygon%20points%3D%2221%2C3.83%2021.26%2C3.88%2021.47%2C4.03%2021.62%2C4.24%2021.67%2C4.5%2021.62%2C4.76%2021.47%2C4.97%2021.26%2C5.12%2021%2C5.17%203%2C5.17%202.74%2C5.12%202.53%2C4.97%202.38%2C4.76%202.33%2C4.5%202.38%2C4.24%202.53%2C4.03%202.74%2C3.88%203%2C3.83%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%2215%2C8.83%2015.26%2C8.88%2015.47%2C9.03%2015.62%2C9.24%2015.67%2C9.5%2015.62%2C9.76%2015.47%2C9.97%2015.26%2C10.12%2015%2C10.17%203%2C10.17%202.74%2C10.12%202.53%2C9.97%202.38%2C9.76%202.33%2C9.5%202.38%2C9.24%202.53%2C9.03%202.74%2C8.88%203%2C8.83%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%2221%2C13.83%2021.26%2C13.88%2021.47%2C14.03%2021.62%2C14.24%2021.67%2C14.5%2021.62%2C14.76%2021.47%2C14.97%2021.26%2C15.12%2021%2C15.17%203%2C15.17%202.74%2C15.12%202.53%2C14.97%202.38%2C14.76%202.33%2C14.5%202.38%2C14.24%202.53%2C14.03%202.74%2C13.88%203%2C13.83%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%2213%2C18.83%2013.26%2C18.88%2013.47%2C19.03%2013.62%2C19.24%2013.67%2C19.5%2013.62%2C19.76%2013.47%2C19.97%2013.26%2C20.12%2013%2C20.17%203%2C20.17%202.74%2C20.12%202.53%2C19.97%202.38%2C19.76%202.33%2C19.5%202.38%2C19.24%202.53%2C19.03%202.74%2C18.88%203%2C18.83%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,\
+%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E\
+%3Cpolygon%20points%3D%2221%2C3.83%2021.26%2C3.88%2021.47%2C4.03%2021.62%2C4.24%2021.67%2C4.5%2021.62%2C4.76%2021.47\
+%2C4.97%2021.26%2C5.12%2021%2C5.17%203%2C5.17%202.74%2C5.12%202.53%2C4.97%202.38%2C4.76%202.33%2C4.5%202.38%2C4.24%202\
+.53%2C4.03%202.74%2C3.88%203%2C3.83%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke\
+-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%2215%2C8.83%2015.26%2C8.88%2015.47%2C9.03%2015.62%2C9.24%2015.67%2C9.5%2015.62%2C9.76%2015.47\
+%2C9.97%2015.26%2C10.12%2015%2C10.17%203%2C10.17%202.74%2C10.12%202.53%2C9.97%202.38%2C9.76%202.33%2C9.5%202.38%2C9.24\
+%202.53%2C9.03%202.74%2C8.88%203%2C8.83%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bst\
+roke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%2221%2C13.83%2021.26%2C13.88%2021.47%2C14.03%2021.62%2C14.24%2021.67%2C14.5%2021.62%2C14.76%202\
+1.47%2C14.97%2021.26%2C15.12%2021%2C15.17%203%2C15.17%202.74%2C15.12%202.53%2C14.97%202.38%2C14.76%202.33%2C14.5%202.3\
+8%2C14.24%202.53%2C14.03%202.74%2C13.88%203%2C13.83%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap\
+%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%2213%2C18.83%2013.26%2C18.88%2013.47%2C19.03%2013.62%2C19.24%2013.67%2C19.5%2013.62%2C19.76%201\
+3.47%2C19.97%2013.26%2C20.12%2013%2C20.17%203%2C20.17%202.74%2C20.12%202.53%2C19.97%202.38%2C19.76%202.33%2C19.5%202.3\
+8%2C19.24%202.53%2C19.03%202.74%2C18.88%203%2C18.83%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap\
+%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
 }
 #editbar #pptP1BorderWidth,
 #editbar .inkdos-picker[data-for="pptP1BorderWidth"] {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20x%3D%223.6%22%20y%3D%225.4%22%20width%3D%2216.8%22%20height%3D%221.2%22%20rx%3D%221%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Crect%20x%3D%223.6%22%20y%3D%2210.8%22%20width%3D%2216.8%22%20height%3D%222.4%22%20rx%3D%221%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Crect%20x%3D%223.6%22%20y%3D%2216.8%22%20width%3D%2216.8%22%20height%3D%223.6%22%20rx%3D%221%22%20style%3D%22fill%3A%233b5bdb%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,\
+%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E\
+%3Crect%20x%3D%223.6%22%20y%3D%225.4%22%20width%3D%2216.8%22%20height%3D%221.2%22%20rx%3D%221%22%20style%3D%22fill%3A\
+%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Crect%20x%3D%223.6%22%20y%3D%2210.8%22%20width%3D%2216.8%22%20height%3D%222.4%22%20rx%3D%221%22%20style%3D%22fill%3A\
+%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Crect%20x%3D%223.6%22%20y%3D%2216.8%22%20width%3D%2216.8%22%20height%3D%223.6%22%20rx%3D%221%22%20style%3D%22fill%3A\
+%233b5bdb%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
 }
 #editbar #pptP1BorderStyle,
 #editbar .inkdos-picker[data-for="pptP1BorderStyle"] {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpolygon%20points%3D%224.5%2C15.5%205.77%2C10.83%209.17%2C14.23%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%224.5%2C15.5%205.03%2C13.54%206.46%2C14.97%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%225.77%2C10.83%2014.82%2C1.78%2018.22%2C5.18%209.17%2C14.23%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Crect%20x%3D%222.5%22%20y%3D%2219.5%22%20width%3D%2219%22%20height%3D%223%22%20rx%3D%221%22%20style%3D%22fill%3A%23f26b1d%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,\
+%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E\
+%3Cpolygon%20points%3D%224.5%2C15.5%205.77%2C10.83%209.17%2C14.23%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bs\
+troke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%224.5%2C15.5%205.03%2C13.54%206.46%2C14.97%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bs\
+troke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%225.77%2C10.83%2014.82%2C1.78%2018.22%2C5.18%209.17%2C14.23%22%20style%3D%22fill%3Anone%3Bstrok\
+e%3A%231b1f27%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Crect%20x%3D%222.5%22%20y%3D%2219.5%22%20width%3D%2219%22%20height%3D%223%22%20rx%3D%221%22%20style%3D%22fill%3A%23f\
+26b1d%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
 }
 #editbar #pptP1Arrange,
 #editbar .inkdos-picker[data-for="pptP1Arrange"] {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20x%3D%222.5%22%20y%3D%222.5%22%20width%3D%229%22%20height%3D%229%22%20rx%3D%221%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Crect%20x%3D%227.5%22%20y%3D%227.5%22%20width%3D%229%22%20height%3D%229%22%20rx%3D%221%22%20style%3D%22fill%3A%233070d7%3Bfill-opacity%3A0.25%3Bstroke%3A%232e6fd8%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Crect%20x%3D%2212.5%22%20y%3D%2212.5%22%20width%3D%229%22%20height%3D%229%22%20rx%3D%221%22%20style%3D%22fill%3A%232e6fd8%3Bstroke%3A%232e6fd8%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,\
+%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E\
+%3Crect%20x%3D%222.5%22%20y%3D%222.5%22%20width%3D%229%22%20height%3D%229%22%20rx%3D%221%22%20style%3D%22fill%3Anone\
+%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Crect%20x%3D%227.5%22%20y%3D%227.5%22%20width%3D%229%22%20height%3D%229%22%20rx%3D%221%22%20style%3D%22fill%3A%23307\
+0d7%3Bfill-opacity%3A0.25%3Bstroke%3A%232e6fd8%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Aroun\
+d%22%2F%3E\
+%3Crect%20x%3D%2212.5%22%20y%3D%2212.5%22%20width%3D%229%22%20height%3D%229%22%20rx%3D%221%22%20style%3D%22fill%3A%232\
+e6fd8%3Bstroke%3A%232e6fd8%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg\
+%3E");
 }
 :root[data-appearance-resolved="dark"] #editbar #pptP1Shape,
 :root[data-appearance-resolved="dark"] #editbar .inkdos-picker[data-for="pptP1Shape"] {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20x%3D%2211%22%20y%3D%222.5%22%20width%3D%2210.5%22%20height%3D%2210.5%22%20rx%3D%221%22%20style%3D%22fill%3A%2330a370%3Bfill-opacity%3A0.25%3Bstroke%3A%232ea36f%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2014.84%2C11.69%2015.05%2C11.43%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2015.05%2C11.43%2015.25%2C11.34%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2015.25%2C11.34%2015.45%2C11.43%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2015.45%2C11.43%2015.66%2C11.69%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2015.66%2C11.69%2021.09%2C20.81%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2021.09%2C20.81%2021.22%2C21.11%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2021.22%2C21.11%2021.2%2C21.33%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2021.2%2C21.33%2021.02%2C21.46%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2021.02%2C21.46%2020.7%2C21.5%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%2020.7%2C21.5%209.8%2C21.5%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%209.8%2C21.5%209.48%2C21.46%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.41%2C20.81%209.48%2C21.46%209.3%2C21.33%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%229.3%2C21.33%209.28%2C21.11%209.41%2C20.81%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%2214.84%2C11.69%2015.05%2C11.43%2015.25%2C11.34%2015.45%2C11.43%2015.66%2C11.69%2021.09%2C20.81%2021.22%2C21.11%2021.2%2C21.33%2021.02%2C21.46%2020.7%2C21.5%209.8%2C21.5%209.48%2C21.46%209.3%2C21.33%209.28%2C21.11%209.41%2C20.81%22%20style%3D%22fill%3Anone%3Bstroke%3A%23f26b1d%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Ccircle%20cx%3D%228%22%20cy%3D%229%22%20r%3D%225.5%22%20style%3D%22fill%3A%233070d7%3Bfill-opacity%3A0.25%3Bstroke%3A%232e6fd8%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,\
+%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E\
+%3Crect%20x%3D%2211%22%20y%3D%222.5%22%20width%3D%2210.5%22%20height%3D%2210.5%22%20rx%3D%221%22%20style%3D%22fill%3A\
+%2330a370%3Bfill-opacity%3A0.25%3Bstroke%3A%232ea36f%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin\
+%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2014.84%2C11.69%2015.05%2C11.43%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity\
+%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2015.05%2C11.43%2015.25%2C11.34%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity\
+%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2015.25%2C11.34%2015.45%2C11.43%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity\
+%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2015.45%2C11.43%2015.66%2C11.69%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity\
+%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2015.66%2C11.69%2021.09%2C20.81%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity\
+%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2021.09%2C20.81%2021.22%2C21.11%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity\
+%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2021.22%2C21.11%2021.2%2C21.33%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity\
+%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2021.2%2C21.33%2021.02%2C21.46%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity\
+%3A0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2021.02%2C21.46%2020.7%2C21.5%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A\
+0.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%2020.7%2C21.5%209.8%2C21.5%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.2\
+5%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%209.8%2C21.5%209.48%2C21.46%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.\
+25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.41%2C20.81%209.48%2C21.46%209.3%2C21.33%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0\
+.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%229.3%2C21.33%209.28%2C21.11%209.41%2C20.81%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0\
+.25%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%2214.84%2C11.69%2015.05%2C11.43%2015.25%2C11.34%2015.45%2C11.43%2015.66%2C11.69%2021.09%2C20.81\
+%2021.22%2C21.11%2021.2%2C21.33%2021.02%2C21.46%2020.7%2C21.5%209.8%2C21.5%209.48%2C21.46%209.3%2C21.33%209.28%2C21.11\
+%209.41%2C20.81%22%20style%3D%22fill%3Anone%3Bstroke%3A%23f26b1d%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstro\
+ke-linejoin%3Around%22%2F%3E\
+%3Ccircle%20cx%3D%228%22%20cy%3D%229%22%20r%3D%225.5%22%20style%3D%22fill%3A%233070d7%3Bfill-opacity%3A0.25%3Bstroke\
+%3A%232e6fd8%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
 }
 :root[data-appearance-resolved="dark"] #editbar #pptP1Layout,
 :root[data-appearance-resolved="dark"] #editbar .inkdos-picker[data-for="pptP1Layout"] {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20x%3D%222%22%20y%3D%223.5%22%20width%3D%2220%22%20height%3D%2217%22%20rx%3D%222%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%226.5%22%20width%3D%2214%22%20height%3D%222.5%22%20rx%3D%221%22%20style%3D%22fill%3A%232e6fd8%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%2211.5%22%20width%3D%226%22%20height%3D%226%22%20rx%3D%221%22%20style%3D%22fill%3A%2330a370%3Bfill-opacity%3A0.25%3Bstroke%3A%232ea36f%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Crect%20x%3D%2213%22%20y%3D%2211.5%22%20width%3D%226%22%20height%3D%226%22%20rx%3D%221%22%20style%3D%22fill%3A%23f36c1c%3Bfill-opacity%3A0.25%3Bstroke%3A%23f26b1d%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,\
+%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E\
+%3Crect%20x%3D%222%22%20y%3D%223.5%22%20width%3D%2220%22%20height%3D%2217%22%20rx%3D%222%22%20style%3D%22fill%3Anone\
+%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Crect%20x%3D%225%22%20y%3D%226.5%22%20width%3D%2214%22%20height%3D%222.5%22%20rx%3D%221%22%20style%3D%22fill%3A%232e\
+6fd8%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Crect%20x%3D%225%22%20y%3D%2211.5%22%20width%3D%226%22%20height%3D%226%22%20rx%3D%221%22%20style%3D%22fill%3A%2330a3\
+70%3Bfill-opacity%3A0.25%3Bstroke%3A%232ea36f%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around\
+%22%2F%3E\
+%3Crect%20x%3D%2213%22%20y%3D%2211.5%22%20width%3D%226%22%20height%3D%226%22%20rx%3D%221%22%20style%3D%22fill%3A%23f36\
+c1c%3Bfill-opacity%3A0.25%3Bstroke%3A%23f26b1d%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Aroun\
+d%22%2F%3E%3C%2Fsvg%3E");
 }
 :root[data-appearance-resolved="dark"] #editbar #pptP2Transition,
 :root[data-appearance-resolved="dark"] #editbar .inkdos-picker[data-for="pptP2Transition"] {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20x%3D%222.5%22%20y%3D%228.5%22%20width%3D%2213%22%20height%3D%2213%22%20rx%3D%222%22%20style%3D%22fill%3A%233070d7%3Bfill-opacity%3A0.25%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%2219.25%2C3.81%2019.46%2C3.67%2019.72%2C3.62%2019.97%2C3.67%2020.19%2C3.81%2020.33%2C4.03%2020.38%2C4.28%2020.33%2C4.54%2020.19%2C4.75%209.47%2C15.47%209.26%2C15.62%209%2C15.67%208.74%2C15.62%208.53%2C15.47%208.38%2C15.26%208.33%2C15%208.38%2C14.74%208.53%2C14.53%22%20style%3D%22fill%3A%232e6fd8%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%2221.5%2C2.5%2020.53%2C6.62%2017.38%2C3.47%22%20style%3D%22fill%3A%232e6fd8%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,\
+%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E\
+%3Crect%20x%3D%222.5%22%20y%3D%228.5%22%20width%3D%2213%22%20height%3D%2213%22%20rx%3D%222%22%20style%3D%22fill%3A%233\
+070d7%3Bfill-opacity%3A0.25%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Aro\
+und%22%2F%3E\
+%3Cpolygon%20points%3D%2219.25%2C3.81%2019.46%2C3.67%2019.72%2C3.62%2019.97%2C3.67%2020.19%2C3.81%2020.33%2C4.03%2020.\
+38%2C4.28%2020.33%2C4.54%2020.19%2C4.75%209.47%2C15.47%209.26%2C15.62%209%2C15.67%208.74%2C15.62%208.53%2C15.47%208.38\
+%2C15.26%208.33%2C15%208.38%2C14.74%208.53%2C14.53%22%20style%3D%22fill%3A%232e6fd8%3Bstroke%3Anone%3Bstroke-linecap\
+%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%2221.5%2C2.5%2020.53%2C6.62%2017.38%2C3.47%22%20style%3D%22fill%3A%232e6fd8%3Bstroke%3Anone%3Bs\
+troke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
 }
 :root[data-appearance-resolved="dark"] #editbar #fontFamily,
 :root[data-appearance-resolved="dark"] #editbar .inkdos-picker[data-for="fontFamily"] {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%228%22%20y%3D%2211%22%20style%3D%22font-size%3A20px%3Btext-anchor%3Amiddle%3Bdominant-baseline%3Acentral%3Bfill%3A%231b1f27%3Bstroke%3Anone%3Bfont-family%3Asystem-ui%2C-apple-system%2C%27Segoe%20UI%27%2Csans-serif%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%3EA%3C%2Ftext%3E%3Ctext%20x%3D%2217%22%20y%3D%2210%22%20style%3D%22font-size%3A18px%3Btext-anchor%3Amiddle%3Bdominant-baseline%3Acentral%3Bfill%3A%232e6fd8%3Bstroke%3Anone%3Bfont-family%3Asystem-ui%2C-apple-system%2C%27Segoe%20UI%27%2Csans-serif%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%3Eg%3C%2Ftext%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,\
+%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E\
+%3Ctext%20x%3D%228%22%20y%3D%2211%22%20style%3D%22font-size%3A20px%3Btext-anchor%3Amiddle%3Bdominant-baseline%3Acentra\
+l%3Bfill%3A%231b1f27%3Bstroke%3Anone%3Bfont-family%3Asystem-ui%2C-apple-system%2C%27Segoe%20UI%27%2Csans-serif%3Bstrok\
+e-linecap%3Around%3Bstroke-linejoin%3Around%22%3EA%3C%2Ftext%3E\
+%3Ctext%20x%3D%2217%22%20y%3D%2210%22%20style%3D%22font-size%3A18px%3Btext-anchor%3Amiddle%3Bdominant-baseline%3Acentr\
+al%3Bfill%3A%232e6fd8%3Bstroke%3Anone%3Bfont-family%3Asystem-ui%2C-apple-system%2C%27Segoe%20UI%27%2Csans-serif%3Bstro\
+ke-linecap%3Around%3Bstroke-linejoin%3Around%22%3Eg%3C%2Ftext%3E%3C%2Fsvg%3E");
 }
 :root[data-appearance-resolved="dark"] #editbar #alignSelect,
 :root[data-appearance-resolved="dark"] #editbar .inkdos-picker[data-for="alignSelect"] {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpolygon%20points%3D%2221%2C3.83%2021.26%2C3.88%2021.47%2C4.03%2021.62%2C4.24%2021.67%2C4.5%2021.62%2C4.76%2021.47%2C4.97%2021.26%2C5.12%2021%2C5.17%203%2C5.17%202.74%2C5.12%202.53%2C4.97%202.38%2C4.76%202.33%2C4.5%202.38%2C4.24%202.53%2C4.03%202.74%2C3.88%203%2C3.83%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%2215%2C8.83%2015.26%2C8.88%2015.47%2C9.03%2015.62%2C9.24%2015.67%2C9.5%2015.62%2C9.76%2015.47%2C9.97%2015.26%2C10.12%2015%2C10.17%203%2C10.17%202.74%2C10.12%202.53%2C9.97%202.38%2C9.76%202.33%2C9.5%202.38%2C9.24%202.53%2C9.03%202.74%2C8.88%203%2C8.83%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%2221%2C13.83%2021.26%2C13.88%2021.47%2C14.03%2021.62%2C14.24%2021.67%2C14.5%2021.62%2C14.76%2021.47%2C14.97%2021.26%2C15.12%2021%2C15.17%203%2C15.17%202.74%2C15.12%202.53%2C14.97%202.38%2C14.76%202.33%2C14.5%202.38%2C14.24%202.53%2C14.03%202.74%2C13.88%203%2C13.83%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%2213%2C18.83%2013.26%2C18.88%2013.47%2C19.03%2013.62%2C19.24%2013.67%2C19.5%2013.62%2C19.76%2013.47%2C19.97%2013.26%2C20.12%2013%2C20.17%203%2C20.17%202.74%2C20.12%202.53%2C19.97%202.38%2C19.76%202.33%2C19.5%202.38%2C19.24%202.53%2C19.03%202.74%2C18.88%203%2C18.83%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,\
+%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E\
+%3Cpolygon%20points%3D%2221%2C3.83%2021.26%2C3.88%2021.47%2C4.03%2021.62%2C4.24%2021.67%2C4.5%2021.62%2C4.76%2021.47\
+%2C4.97%2021.26%2C5.12%2021%2C5.17%203%2C5.17%202.74%2C5.12%202.53%2C4.97%202.38%2C4.76%202.33%2C4.5%202.38%2C4.24%202\
+.53%2C4.03%202.74%2C3.88%203%2C3.83%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke\
+-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%2215%2C8.83%2015.26%2C8.88%2015.47%2C9.03%2015.62%2C9.24%2015.67%2C9.5%2015.62%2C9.76%2015.47\
+%2C9.97%2015.26%2C10.12%2015%2C10.17%203%2C10.17%202.74%2C10.12%202.53%2C9.97%202.38%2C9.76%202.33%2C9.5%202.38%2C9.24\
+%202.53%2C9.03%202.74%2C8.88%203%2C8.83%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bst\
+roke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%2221%2C13.83%2021.26%2C13.88%2021.47%2C14.03%2021.62%2C14.24%2021.67%2C14.5%2021.62%2C14.76%202\
+1.47%2C14.97%2021.26%2C15.12%2021%2C15.17%203%2C15.17%202.74%2C15.12%202.53%2C14.97%202.38%2C14.76%202.33%2C14.5%202.3\
+8%2C14.24%202.53%2C14.03%202.74%2C13.88%203%2C13.83%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap\
+%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%2213%2C18.83%2013.26%2C18.88%2013.47%2C19.03%2013.62%2C19.24%2013.67%2C19.5%2013.62%2C19.76%201\
+3.47%2C19.97%2013.26%2C20.12%2013%2C20.17%203%2C20.17%202.74%2C20.12%202.53%2C19.97%202.38%2C19.76%202.33%2C19.5%202.3\
+8%2C19.24%202.53%2C19.03%202.74%2C18.88%203%2C18.83%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap\
+%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
 }
 :root[data-appearance-resolved="dark"] #editbar #pptP1BorderWidth,
 :root[data-appearance-resolved="dark"] #editbar .inkdos-picker[data-for="pptP1BorderWidth"] {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20x%3D%223.6%22%20y%3D%225.4%22%20width%3D%2216.8%22%20height%3D%221.2%22%20rx%3D%221%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Crect%20x%3D%223.6%22%20y%3D%2210.8%22%20width%3D%2216.8%22%20height%3D%222.4%22%20rx%3D%221%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Crect%20x%3D%223.6%22%20y%3D%2216.8%22%20width%3D%2216.8%22%20height%3D%223.6%22%20rx%3D%221%22%20style%3D%22fill%3A%233b5bdb%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,\
+%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E\
+%3Crect%20x%3D%223.6%22%20y%3D%225.4%22%20width%3D%2216.8%22%20height%3D%221.2%22%20rx%3D%221%22%20style%3D%22fill%3A\
+%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Crect%20x%3D%223.6%22%20y%3D%2210.8%22%20width%3D%2216.8%22%20height%3D%222.4%22%20rx%3D%221%22%20style%3D%22fill%3A\
+%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Crect%20x%3D%223.6%22%20y%3D%2216.8%22%20width%3D%2216.8%22%20height%3D%223.6%22%20rx%3D%221%22%20style%3D%22fill%3A\
+%233b5bdb%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
 }
 :root[data-appearance-resolved="dark"] #editbar #pptP1BorderStyle,
 :root[data-appearance-resolved="dark"] #editbar .inkdos-picker[data-for="pptP1BorderStyle"] {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpolygon%20points%3D%224.5%2C15.5%205.77%2C10.83%209.17%2C14.23%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%224.5%2C15.5%205.03%2C13.54%206.46%2C14.97%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolygon%20points%3D%225.77%2C10.83%2014.82%2C1.78%2018.22%2C5.18%209.17%2C14.23%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Crect%20x%3D%222.5%22%20y%3D%2219.5%22%20width%3D%2219%22%20height%3D%223%22%20rx%3D%221%22%20style%3D%22fill%3A%23f26b1d%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,\
+%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E\
+%3Cpolygon%20points%3D%224.5%2C15.5%205.77%2C10.83%209.17%2C14.23%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bs\
+troke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%224.5%2C15.5%205.03%2C13.54%206.46%2C14.97%22%20style%3D%22fill%3A%231b1f27%3Bstroke%3Anone%3Bs\
+troke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Cpolygon%20points%3D%225.77%2C10.83%2014.82%2C1.78%2018.22%2C5.18%209.17%2C14.23%22%20style%3D%22fill%3Anone%3Bstrok\
+e%3A%231b1f27%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Crect%20x%3D%222.5%22%20y%3D%2219.5%22%20width%3D%2219%22%20height%3D%223%22%20rx%3D%221%22%20style%3D%22fill%3A%23f\
+26b1d%3Bstroke%3Anone%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
 }
 :root[data-appearance-resolved="dark"] #editbar #pptP1Arrange,
 :root[data-appearance-resolved="dark"] #editbar .inkdos-picker[data-for="pptP1Arrange"] {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20x%3D%222.5%22%20y%3D%222.5%22%20width%3D%229%22%20height%3D%229%22%20rx%3D%221%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Crect%20x%3D%227.5%22%20y%3D%227.5%22%20width%3D%229%22%20height%3D%229%22%20rx%3D%221%22%20style%3D%22fill%3A%233070d7%3Bfill-opacity%3A0.25%3Bstroke%3A%232e6fd8%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Crect%20x%3D%2212.5%22%20y%3D%2212.5%22%20width%3D%229%22%20height%3D%229%22%20rx%3D%221%22%20style%3D%22fill%3A%232e6fd8%3Bstroke%3A%232e6fd8%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,\
+%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E\
+%3Crect%20x%3D%222.5%22%20y%3D%222.5%22%20width%3D%229%22%20height%3D%229%22%20rx%3D%221%22%20style%3D%22fill%3Anone\
+%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E\
+%3Crect%20x%3D%227.5%22%20y%3D%227.5%22%20width%3D%229%22%20height%3D%229%22%20rx%3D%221%22%20style%3D%22fill%3A%23307\
+0d7%3Bfill-opacity%3A0.25%3Bstroke%3A%232e6fd8%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Aroun\
+d%22%2F%3E\
+%3Crect%20x%3D%2212.5%22%20y%3D%2212.5%22%20width%3D%229%22%20height%3D%229%22%20rx%3D%221%22%20style%3D%22fill%3A%232\
+e6fd8%3Bstroke%3A%232e6fd8%3Bstroke-width%3A1.33%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg\
+%3E");
 }
 #editbar #fontSize {
   -webkit-appearance: none;
