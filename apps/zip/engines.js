@@ -41,7 +41,7 @@ const ZipEngines = (function () {
      zip here; resumable entry by entry, a stored file every 64 MB). 7z, tar.* and password zips stay on 7-Zip. */
   function escritor(dados) {
     return new Promise(function (ok) {
-      var w = new Worker("zip-escritor.js?v=3");
+      var w = new Worker("zip-escritor.js?v=4");
       w.onmessage = function (e) {
         if (e.data.copia)
           return trabalhando(

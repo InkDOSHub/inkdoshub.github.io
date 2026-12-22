@@ -6,7 +6,7 @@ name: JOBS-JOURNAL work survives a closed tab (real sizes)
 on:
   pull_request:
     paths: ['.github/workflows/trabalhos.yml', 'tools/testes/trabalhos/**', 'assets/trabalhos.js', 'assets/disco-worker.js',
-            'apps/video/cortar/**', 'apps/zip/**', 'apps/gravador/transcrever.js', 'apps/inktools/**', 'apps/foto/editor.js']
+            'apps/video/cortar/**', 'apps/zip/**', 'apps/gravador/transcrever.js', 'apps/inktools/**', 'apps/foto/**']
   workflow_dispatch:
 permissions:
   contents: read

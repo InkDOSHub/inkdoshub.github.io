@@ -41,6 +41,12 @@ python3 -m http.server 8000   # open http://127.0.0.1:8000/
 | `tests/`, `tools/testes/` | tests that run on a computer or in CI |
 | `tools/` | scripts for whoever works on the code; nothing here is served to the apps |
 
+How a page of the Hub is made: plain scripts, no build step and no modules. The page loads its files in order; each file
+is one subject and gives its functions to the next ones in one name (`const ZipList = (function () { ... })()`). What the
+files of a page share and change is in one `state` object. The file with the name of the page or `app.js` comes last: it
+joins the parts and answers the buttons. The list of files is at the end of the page's HTML, and each file says at its
+top what it does. Example: `apps/zip/`.
+
 Code of other projects is never edited here. The list is the `!` lines of `biome.json`.
 
 ## Code rules
@@ -61,6 +67,8 @@ node tools/style.mjs format FILE...    # formats .js, .mjs, .css and .html
 node tools/style.mjs check             # what the workflow runs
 node tools/style.mjs same              # for a pull request that only formats: proves the code is the same
 node tests/pages-same.mjs              # opens every page before and after the change and compares them (needs Playwright)
+node tests/apps-same.mjs [NAME]        # uses the apps (zip, InkTools, PDF security, video, photo, home) before and after
+                                       # the change and compares every step; the scenarios are in app-scenarios.mjs
 ```
 
 ## Pull requests
