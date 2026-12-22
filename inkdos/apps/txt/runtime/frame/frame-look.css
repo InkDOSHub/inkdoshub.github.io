@@ -1,0 +1,357 @@
+/* Look of the frame: density, theme menu and toolbar. Overrides app-frame.css. */
+/* Desktop density contract D1 — local copy for TXT only. Touch/mobile geometry remains unchanged. */
+@media (min-width: 900px) and (pointer: fine) {
+  .framebar {
+    min-height: 46px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  .frame-left {
+    gap: 7px;
+  }
+  :is(.menu-btn, .frame-btn) {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    border-radius: 9px;
+  }
+  :is(.menu-btn, .frame-btn) svg {
+    width: 18px;
+    height: 18px;
+  }
+  .app-icon {
+    width: 26px;
+    height: 26px;
+  }
+  .app-mark {
+    font-size: 13px;
+  }
+  .file-pill {
+    border-radius: 9px;
+    font-size: 14px;
+  }
+  .toolstrip {
+    height: 42px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    gap: 5px;
+  }
+  .tool-btn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    flex-basis: 34px;
+    border-radius: 9px;
+  }
+  .tool-btn svg {
+    width: 17px;
+    height: 17px;
+  }
+  .tool-btn.text-glyph {
+    font-size: 15px;
+  }
+  .tool-sep {
+    height: 24px;
+  }
+  .statusbar {
+    min-height: 30px;
+    font-size: 11px;
+  }
+  .status-item {
+    height: 30px;
+    padding: 0 10px;
+  }
+  .drawer {
+    top: calc(var(--frame-safe-t) + 48px);
+    width: min(310px, calc(100vw - var(--frame-safe-l) - var(--frame-safe-r)));
+    border-radius: 14px;
+    padding: 10px;
+  }
+  .drawer-title .app-icon {
+    width: 26px;
+    height: 26px;
+  }
+  .close-btn {
+    width: 32px;
+    height: 32px;
+  }
+  .menu-item {
+    height: 42px;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+}
+
+/* App-local appearance selector. The controller is duplicated per app by design. */
+.menu-section {
+  margin-top: 9px;
+  padding-top: 10px;
+  border-top: 1px solid var(--frame-line);
+}
+.menu-section-label {
+  padding: 0 4px 7px;
+  color: var(--frame-muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.appearance-switch {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 9px;
+  background: var(--frame-surface-soft);
+}
+.appearance-choice {
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--frame-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.appearance-choice.active {
+  background: var(--frame-surface);
+  border-color: transparent;
+  color: var(--frame-text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+.appearance-choice:focus-visible {
+  outline: 2px solid var(--frame-accent-focus);
+  outline-offset: 1px;
+}
+@media (min-width: 900px) and (pointer: fine) {
+  .appearance-choice {
+    height: 30px;
+    font-size: 11px;
+  }
+}
+
+/* D3 visual normalization — generic frame geometry, aligned to the frozen Documents shell. */
+.framebar {
+  min-height: calc(54px + var(--frame-safe-t));
+  padding-top: var(--frame-safe-t);
+  padding-bottom: 5px;
+  box-shadow: none;
+}
+.frame-left {
+  max-width: none;
+}
+.title-icon {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  filter: var(--frame-app-icon-filter, none);
+  pointer-events: none;
+}
+
+.file-pill {
+  background: color-mix(in srgb, var(--frame-chrome) 94%, transparent);
+  padding: 0 28px 0 12px;
+  font-weight: 650;
+  box-shadow: none;
+}
+.toolstrip-shell {
+  box-shadow: none;
+}
+.toolstrip {
+  height: 50px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+.tool-btn {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  flex-basis: 40px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.tool-btn:hover,
+.tool-btn:focus-visible {
+  background: var(--frame-surface-soft);
+  border-color: var(--frame-line);
+}
+.tool-btn.active {
+  background: var(--frame-accent-soft);
+  border-color: transparent;
+}
+.statusbar {
+  min-height: calc(34px + var(--frame-safe-b));
+  font-size: 12px;
+  gap: 10px;
+  background: var(--chrome);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+.status-item {
+  height: 30px;
+  padding: 0 6px;
+  border-right: 0;
+}
+.status-item:first-child {
+  padding-left: 0;
+}
+.drawer-head {
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  padding: 2px 4px;
+}
+.menu-item {
+  font-weight: 600;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 14px;
+  column-gap: 10px;
+}
+@media (pointer: fine) {
+  .framebar {
+    min-height: calc(46px + var(--frame-safe-t));
+    padding-top: var(--frame-safe-t);
+    padding-bottom: 4px;
+  }
+  :is(.menu-btn, .frame-btn) {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+  }
+  :is(.menu-btn, .frame-btn) svg {
+    width: 19px;
+    height: 19px;
+  }
+  .title-icon {
+    width: 27px;
+    height: 27px;
+  }
+  .toolstrip {
+    height: 42px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  .tool-btn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    flex-basis: 34px;
+  }
+  .drawer {
+    top: calc(var(--frame-safe-t) + 52px);
+  }
+}
+@media (max-width: 470px) {
+  .title-icon {
+    display: none;
+  }
+}
+
+/* InkDOS 2.5.1 toolbar visual normalization — overrides D3 flattening only. */
+.toolstrip .tool-btn {
+  border: 1px solid var(--frame-line);
+  background: var(--frame-surface);
+  box-shadow: var(--frame-control-inset);
+}
+.toolstrip .tool-btn:hover,
+.toolstrip .tool-btn:focus-visible {
+  background: var(--frame-surface-soft);
+  border-color: var(--frame-line-strong);
+}
+.toolstrip .tool-btn.active {
+  background: var(--frame-accent-soft);
+  border-color: var(--frame-accent-border);
+  color: var(--frame-accent-text);
+}
+.toolstrip .tool-btn:disabled {
+  opacity: 0.46;
+  border-color: var(--frame-line);
+  background: var(--frame-surface);
+}
+/* T8 density/responsive guard. */
+.toolstrip {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+.toolstrip .tool-btn,
+.toolstrip select {
+  flex: 0 0 auto;
+  min-height: var(--compact-control, var(--control));
+}
+
+/* InkDOS visual system (docs/visual-system.md): desktop frame and toolbar metrics match Documents. */
+:root[data-ui-density="desktop"] .framebar {
+  min-height: 44px;
+  height: 44px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+:root[data-ui-density="desktop"] .tool-btn {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  flex-basis: 28px;
+  padding: 0;
+  border-radius: 10px;
+}
+.tool-btn svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.75;
+}
+.start-card .start-icon {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Round 2 (generated): id-level toolbar metrics; compact size chip. */
+#toolbar,
+#toolbar .tool-group {
+  gap: 3px !important;
+}
+#toolbar .tool-btn {
+  width: 28px !important;
+  min-width: 28px !important;
+  flex-basis: 28px !important;
+  padding: 0 !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  border-radius: 10px;
+}
+#toolbar .tool-btn {
+  width: 28px !important;
+  min-width: 28px !important;
+  flex-basis: 28px !important;
+  padding: 0 !important;
+  width: 28px !important;
+  min-width: 28px !important;
+  padding: 0 !important;
+}
+#toolbar .tool-btn svg {
+  width: 18px !important;
+  height: 18px !important;
+  stroke-width: 1.75;
+}
+#toolbar .size-chip {
+  height: 28px !important;
+  min-width: 0 !important;
+  padding: 0 6px !important;
+  border-radius: 10px !important;
+  gap: 1px;
+}
+#toolbar .size-chip input {
+  width: 22px !important;
+  min-width: 22px !important;
+  font-size: 14px;
+}
+#toolbar .size-chip span {
+  font-size: 11px;
+}

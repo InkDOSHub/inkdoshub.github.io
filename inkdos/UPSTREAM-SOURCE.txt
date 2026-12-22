@@ -18,3 +18,5 @@ Copy of the InkDOS apps inside InkDOS Hub
     PDF tools live in the Edit PDF app), the old site's editor code in runtime/platform/file-launch.js
     (now identical in the 6 apps), the InkDOS service-worker.js registration (shared/ui-density.js) and the loose sources of
     Text (apps/txt/): the served page is index.html, which already embeds everything.
+  - 2026-12-22: Text is again one page plus its own .css and .js files (same names as the old loose sources), and the
+    longest scripts of the other apps are split into smaller files, by subject.
