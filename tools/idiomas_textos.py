@@ -20,7 +20,12 @@ FORA = ("terminal/vendor/", "terminal/images/", "apps/codigo/vscode/", "apps/cod
 ATRIBUTOS = {"title", "aria-label", "placeholder", "alt"}
 PULAR = {"script", "style", "textarea"}
 VAZIOS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
-JS_T = re.compile(r'(?<![\w$.])(?:InkIdioma\.)?t\(\s*"((?:[^"\\\n]|\\.)*)"')
+JS_T = re.compile(r'(?<![\w$.])(?:InkIdioma\.)?t\(\s*(?:"((?:[^"\\\n]|\\.)*)"|\'([^\'\\\n]*)\')')
+
+
+def textos_js(codigo):
+    """t("..."), or t('...') when the text itself has double quotes."""
+    return [json.loads('"' + duplas + '"') if duplas else simples for duplas, simples in JS_T.findall(codigo)]
 
 
 def arquivos():
@@ -98,9 +103,9 @@ def textos():
                 h.feed(s)
                 achados += h.textos
             for m in re.finditer(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", s, re.S):
-                achados += [json.loads('"' + x + '"') for x in JS_T.findall(m.group(1))]
+                achados += textos_js(m.group(1))
         else:
-            achados += [json.loads('"' + x + '"') for x in JS_T.findall(s)]
+            achados += textos_js(s)
         for x in achados:
             if "\n" in x:
                 avisos.append(f"{rel}: text with a line break: {x[:60]!r}")

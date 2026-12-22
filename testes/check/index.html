@@ -1,27 +1,89 @@
 <!doctype html>
 <html lang="en">
-<head><script src="../../assets/endereco.js?v=2"></script>
+<head><script src="../../assets/endereco.js?v=3"></script>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/png" sizes="32x32" href="../../assets/inkdoshub-icone-32.png?v=8">
 <link rel="apple-touch-icon" sizes="180x180" href="../../assets/inkdoshub-icone-180.png?v=8">
 <title>Hub check · InkDOS Hub</title>
-<script src="../../assets/tema.js?v=1"></script>
-<link rel="stylesheet" href="../../assets/barra.css?v=5">
-<script src="../../assets/barra.js?v=5" defer></script>
+<script src="../../assets/tema.js?v=2"></script>
+<link rel="stylesheet" href="../../assets/barra.css?v=6">
+<script src="../../assets/barra.js?v=7" defer></script>
 <script src="../../InkShell/inktools/inktools.js?v=4"></script>
 <style>
-  .chk{flex:1;overflow:auto;padding:16px clamp(16px,4vw,40px);max-width:760px;width:100%;box-sizing:border-box;margin:0 auto}
-  .chk p{color:var(--muted,#888);margin:0 0 12px;line-height:1.4}
-  .chk ol{padding:0;margin:12px 0;list-style:none;display:grid;gap:6px}
-  .chk li{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:baseline;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--card)}
-  .chk li .s{font-weight:700}
-  .chk li .v{font-variant-numeric:tabular-nums;white-space:nowrap}
-  .chk li.ok .s{color:#2f9e44} .chk li.fail .s{color:#e03131} .chk li.run .s{color:#f08c00}
-  .chk textarea{width:100%;box-sizing:border-box;min-height:180px;font:12px/1.4 ui-monospace,Menlo,monospace;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px}
-  .chk .acoes{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-  .chk .aviso{color:#e03131;font-weight:600}
+.chk {
+  flex: 1;
+  overflow: auto;
+  padding: 16px clamp(16px, 4vw, 40px);
+  max-width: 760px;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 auto;
+}
+.chk p {
+  color: var(--muted, #888);
+  margin: 0 0 12px;
+  line-height: 1.4;
+}
+.chk ol {
+  padding: 0;
+  margin: 12px 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.chk li {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.chk li .s {
+  font-weight: 700;
+}
+.chk li .v {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.chk li.ok .s {
+  color: #2f9e44;
+}
+.chk li.fail .s {
+  color: #e03131;
+}
+.chk li.run .s {
+  color: #f08c00;
+}
+.chk textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 180px;
+  font:
+    12px / 1.4 ui-monospace,
+    Menlo,
+    monospace;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+}
+.chk .acoes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.chk .aviso {
+  color: #e03131;
+  font-weight: 600;
+}
 </style>
 </head>
 <body class="ink-app">
@@ -43,6 +105,6 @@
   <input type="file" id="arq" hidden>
   <textarea id="saida" readonly placeholder="The result appears here."></textarea>
 </main>
-<script src="check.js?v=14"></script>
+<script src="check.js?v=15"></script>
 </body>
 </html>

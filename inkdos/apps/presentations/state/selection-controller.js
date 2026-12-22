@@ -1,1 +1,22 @@
-(function(global){'use strict';const NS=global.InkDOS2Presentations=global.InkDOS2Presentations||{};class SelectionController{constructor(onChange){this.objectId=null;this.onChange=onChange||(()=>{})}select(id){if(this.objectId===id)return;this.objectId=id||null;this.onChange(this.objectId)}clear(){this.select(null)}getObject(session){return session.currentSlide?.objects.find(o=>o.id===this.objectId)||null}}NS.SelectionController=SelectionController;})(globalThis);
+(function (global) {
+  "use strict";
+  const NS = (global.InkDOS2Presentations = global.InkDOS2Presentations || {});
+  class SelectionController {
+    constructor(onChange) {
+      this.objectId = null;
+      this.onChange = onChange || (() => {});
+    }
+    select(id) {
+      if (this.objectId === id) return;
+      this.objectId = id || null;
+      this.onChange(this.objectId);
+    }
+    clear() {
+      this.select(null);
+    }
+    getObject(session) {
+      return session.currentSlide?.objects.find((o) => o.id === this.objectId) || null;
+    }
+  }
+  NS.SelectionController = SelectionController;
+})(globalThis);

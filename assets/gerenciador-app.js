@@ -28,10 +28,17 @@
     { id: "texto", nome: "Plain text", url: "inkdos/apps/txt/index.html?suite=1" },
     { id: "epub", nome: "EPUB reader", url: "inkdos/apps/epub/index.html?suite=1" },
   ];
-  function caminho(u) { return new URL(u, RAIZ).pathname.replace(/index\.html$/, ""); }
-  function appDe(id) { return APPS.filter(function (a) { return a.id === id; })[0]; }
+  function caminho(u) {
+    return new URL(u, RAIZ).pathname.replace(/index\.html$/, "");
+  }
+  function appDe(id) {
+    return APPS.filter(function (a) {
+      return a.id === id;
+    })[0];
+  }
   function appDaUrl(u) {
-    var p = new URL(u, RAIZ).pathname, melhor = null;
+    var p = new URL(u, RAIZ).pathname,
+      melhor = null;
     APPS.forEach(function (a) {
       var c = caminho(a.url);
       if (p.indexOf(c) === 0 && (!melhor || c.length > caminho(melhor.url).length)) melhor = a;
@@ -39,7 +46,9 @@
     return melhor;
   }
   var INICIOS = [RAIZ, RAIZ + "index.html", RAIZ + "inkdos/", RAIZ + "inkdos/index.html"];
-  function ehInicio(u) { return INICIOS.indexOf(String(u).split("#")[0].split("?")[0]) >= 0; }
+  function ehInicio(u) {
+    return INICIOS.indexOf(String(u).split("#")[0].split("?")[0]) >= 0;
+  }
 
   var noInicio = ehInicio(location.href);
   var app = noInicio ? null : appDaUrl(location.href);
@@ -49,8 +58,12 @@
      other browsers apps open in the same tab. XeOS signal: "XeOS" in the user agent or the Hub
      inside another page. ?abas=nova or ?abas=mesma in the address pins the choice on this device. */
   var novaAba = (function () {
-    var q = /[?&]abas=(nova|mesma)\b/.exec(location.search), v = q ? q[1] : null;
-    try { if (q) localStorage.setItem("inkdoshub-abas", v); else v = localStorage.getItem("inkdoshub-abas"); } catch (_) {}
+    var q = /[?&]abas=(nova|mesma)\b/.exec(location.search),
+      v = q ? q[1] : null;
+    try {
+      if (q) localStorage.setItem("inkdoshub-abas", v);
+      else v = localStorage.getItem("inkdoshub-abas");
+    } catch (_) {}
     if (v === "nova" || v === "mesma") return v === "nova";
     return /XeOS/i.test(navigator.userAgent) || !topo;
   })();
@@ -66,27 +79,45 @@
     document.documentElement.dataset.theme = t;
     document.documentElement.style.colorScheme = t;
   }
-  addEventListener("storage", function (e) { if (e.key === "inkdoshub-tema") aplicarTema(e.newValue); });
+  addEventListener("storage", function (e) {
+    if (e.key === "inkdoshub-tema") aplicarTema(e.newValue);
+  });
 
   /* Opens an app in its tab, if already open (same window name), or in a new one. */
   function abrirUrl(url, janela) {
     var w = null;
-    if (!novaAba) { location.href = url; return; }
-    try { w = window.open("", janela); } catch (_) {}
-    if (!w) { location.href = url; return; } // the browser blocked the new tab: open in this one
+    if (!novaAba) {
+      location.href = url;
+      return;
+    }
+    try {
+      w = window.open("", janela);
+    } catch (_) {}
+    if (!w) {
+      location.href = url;
+      return;
+    } // the browser blocked the new tab: open in this one
     var atual = "";
-    try { atual = w.location.href; } catch (_) {}
+    try {
+      atual = w.location.href;
+    } catch (_) {}
     if (!atual || atual === "about:blank") w.location.replace(url);
-    try { w.focus(); } catch (_) {}
+    try {
+      w.focus();
+    } catch (_) {}
   }
   /* Goes back to the home screen. If this tab was opened by it, tries to bring its tab to the
      front; if the switch does not happen (XeOS and some browsers do not let one tab focus another),
      opens the home screen in this same tab. Never opens an empty window. */
   function irParaInicio() {
     var mae = null;
-    try { if (window.opener && !window.opener.closed && ehInicio(window.opener.location.href)) mae = window.opener; } catch (_) {}
+    try {
+      if (window.opener && !window.opener.closed && ehInicio(window.opener.location.href)) mae = window.opener;
+    } catch (_) {}
     if (mae) {
-      try { mae.focus(); } catch (_) {}
+      try {
+        mae.focus();
+      } catch (_) {}
       setTimeout(function () {
         if (document.visibilityState === "visible" && document.hasFocus()) location.href = RAIZ;
       }, 350);
@@ -97,16 +128,23 @@
 
   if (topo && !noInicio && app) {
     // the link to the home screen (app bar, InkDOS Home) goes to its tab without closing this one
-    document.addEventListener("click", function (e) {
-      var a = e.target && e.target.closest && e.target.closest("a[href]");
-      if (!a || !ehInicio(a.href) || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
-      e.stopPropagation();
-      irParaInicio();
-    }, true);
+    document.addEventListener(
+      "click",
+      function (e) {
+        var a = e.target && e.target.closest && e.target.closest("a[href]");
+        if (!a || !ehInicio(a.href) || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        irParaInicio();
+      },
+      true,
+    );
     var depois = function (fn, ms) {
       if (document.readyState === "complete") setTimeout(fn, ms);
-      else addEventListener("load", function () { setTimeout(fn, ms); });
+      else
+        addEventListener("load", function () {
+          setTimeout(fn, ms);
+        });
     };
     depois(receber, 400);
   }
@@ -117,22 +155,33 @@
     var m = /(?:^#|&)ink-arquivos=([A-Za-z0-9-]+)/.exec(location.hash);
     if (!m || !window.indexedDB) return;
     var id = m[1];
-    try { history.replaceState(history.state, "", location.pathname + location.search); } catch (_) {}
+    try {
+      history.replaceState(history.state, "", location.pathname + location.search);
+    } catch (_) {}
     var req = indexedDB.open("inkdoshub-entrada", 1);
-    req.onupgradeneeded = function () { req.result.createObjectStore("arquivos"); };
+    req.onupgradeneeded = function () {
+      req.result.createObjectStore("arquivos");
+    };
     req.onsuccess = function () {
-      var db = req.result, tx = db.transaction("arquivos", "readwrite"), st = tx.objectStore("arquivos"), get = st.get(id);
+      var db = req.result,
+        tx = db.transaction("arquivos", "readwrite"),
+        st = tx.objectStore("arquivos"),
+        get = st.get(id);
       get.onsuccess = function () {
         var v = get.result;
         st.delete(id);
         var entrada = document.getElementById("arquivos");
         if (!v || !v.arquivos || !entrada) return;
         var dt = new DataTransfer();
-        v.arquivos.forEach(function (a) { dt.items.add(new File([a.data], a.name, { type: a.type || "", lastModified: a.lastModified || Date.now() })); });
+        v.arquivos.forEach(function (a) {
+          dt.items.add(new File([a.data], a.name, { type: a.type || "", lastModified: a.lastModified || Date.now() }));
+        });
         entrada.files = dt.files;
         entrada.dispatchEvent(new Event("change", { bubbles: true }));
       };
-      tx.oncomplete = function () { db.close(); };
+      tx.oncomplete = function () {
+        db.close();
+      };
     };
   }
 
@@ -142,7 +191,8 @@
     apps: APPS,
     novaAba: novaAba,
     abrir: function (id) {
-      var a = appDe(id); if (!a) return;
+      var a = appDe(id);
+      if (!a) return;
       var u = new URL(a.url, RAIZ).href;
       abrirUrl(u, "inkdoshub-" + id);
     },

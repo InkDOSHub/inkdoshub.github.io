@@ -6,30 +6,80 @@
 var CACHE = "inkdoshub-offline";
 var RAIZ = self.INK_RAIZ || new URL("./", self.location.href).pathname; // "/" no GitHub Pages
 
-self.addEventListener("install", function () { self.skipWaiting(); });
+self.addEventListener("install", function () {
+  self.skipWaiting();
+});
 /* Repair (2026-10-29): an update of the copy may have stored old files from the GitHub CDN with the
    new number. These files leave the copy (open from the site) and the home screen offers to update again. */
-var REPARO = ["index.html", "inicio/offline.js", "inicio/lancador.js", "assets/home.css", "assets/gerenciador-app.js",
-  "assets/icones-inkdos/editar-pdf.svg", "apps/editar-pdf/index.html", "idiomas/de.json", "idiomas/es.json", "idiomas/fr.json",
-  "idiomas/ja.json", "idiomas/pt-BR.json", "idiomas/ru.json", "idiomas/zh-CN.json",
-  "inkdos/apps/documents/io/external-viewer.js", "inkdos/apps/pdf/ui/edit-pdf-button.js",
-  "inkdos/apps/presentations/io/external-viewer.js", "inkdos/apps/spreadsheets/io/external-viewer.js",
-  "inkdos/assets/handoff.js", "inkdos/handoff.html"];
+var REPARO = [
+  "index.html",
+  "inicio/offline.js",
+  "inicio/lancador.js",
+  "assets/home.css",
+  "assets/gerenciador-app.js",
+  "assets/icones-inkdos/editar-pdf.svg",
+  "apps/editar-pdf/index.html",
+  "idiomas/de.json",
+  "idiomas/es.json",
+  "idiomas/fr.json",
+  "idiomas/ja.json",
+  "idiomas/pt-BR.json",
+  "idiomas/ru.json",
+  "idiomas/zh-CN.json",
+  "inkdos/apps/documents/io/external-viewer.js",
+  "inkdos/apps/pdf/ui/edit-pdf-button.js",
+  "inkdos/apps/presentations/io/external-viewer.js",
+  "inkdos/apps/spreadsheets/io/external-viewer.js",
+  "inkdos/assets/handoff.js",
+  "inkdos/handoff.html",
+];
 function reparar() {
-  var base = self.location.origin + RAIZ, marca = base + "__offline__/manifesto.json";
-  return caches.open(CACHE).then(function (c) {
-    return c.match(marca).then(function (r) { return r ? r.json() : null; }).then(function (m) {
-      if (!m || m.reparo1) return;
-      var fora = {}; REPARO.forEach(function (p) { fora[p] = 1; });
-      m.grupos.forEach(function (g) { g.arquivos.forEach(function (a) { if (fora[a[0]]) a[2] = ""; }); });
-      m.versao = "reparo"; m.reparo1 = true;
-      return Promise.all(REPARO.map(function (p) { return c.delete(base + p); }))
-        .then(function () { return c.put(marca, new Response(JSON.stringify(m), { headers: { "Content-Type": "application/json" } })); });
-    });
-  }).catch(function () {});
+  var base = self.location.origin + RAIZ,
+    marca = base + "__offline__/manifesto.json";
+  return caches
+    .open(CACHE)
+    .then(function (c) {
+      return c
+        .match(marca)
+        .then(function (r) {
+          return r ? r.json() : null;
+        })
+        .then(function (m) {
+          if (!m || m.reparo1) return;
+          var fora = {};
+          REPARO.forEach(function (p) {
+            fora[p] = 1;
+          });
+          m.grupos.forEach(function (g) {
+            g.arquivos.forEach(function (a) {
+              if (fora[a[0]]) a[2] = "";
+            });
+          });
+          m.versao = "reparo";
+          m.reparo1 = true;
+          return Promise.all(
+            REPARO.map(function (p) {
+              return c.delete(base + p);
+            }),
+          ).then(function () {
+            return c.put(marca, new Response(JSON.stringify(m), { headers: { "Content-Type": "application/json" } }));
+          });
+        });
+    })
+    .catch(function () {});
 }
 // ARTCRAFT-OUT (2026-12-15): the ArtCraft engine cache (~150 MB) is dropped to free the disk
-self.addEventListener("activate", function (e) { e.waitUntil(caches.delete("inkdoshub-artcraft").catch(function () {}).then(reparar).then(function () { return self.clients.claim(); })); });
+self.addEventListener("activate", function (e) {
+  e.waitUntil(
+    caches
+      .delete("inkdoshub-artcraft")
+      .catch(function () {})
+      .then(reparar)
+      .then(function () {
+        return self.clients.claim();
+      }),
+  );
+});
 
 /* The cache key is the path without "?…"; a folder becomes folder/index.html. */
 function chave(url) {
@@ -44,12 +94,25 @@ function daRedeOuCopia(req) {
   return fetch(req).catch(function (erro) {
     // the offline copy or the language pack ("inkdoshub-idioma" cache, from assets/idioma.js)
     var k = chave(req.url || req);
-    return caches.open(CACHE).then(function (c) { return c.match(k).then(function (r) { return r || (/\/[^\/.]+$/.test(k) ? c.match(k + ".html") : r); }); }).then(function (r) {
-      return r || caches.open("inkdoshub-idioma").then(function (c) { return c.match(k); });
-    }).then(function (r) {
-      if (r) return r;
-      throw erro;
-    });
+    return caches
+      .open(CACHE)
+      .then(function (c) {
+        return c.match(k).then(function (r) {
+          return r || (/\/[^\/.]+$/.test(k) ? c.match(k + ".html") : r);
+        });
+      })
+      .then(function (r) {
+        return (
+          r ||
+          caches.open("inkdoshub-idioma").then(function (c) {
+            return c.match(k);
+          })
+        );
+      })
+      .then(function (r) {
+        if (r) return r;
+        throw erro;
+      });
   });
 }
 
@@ -61,7 +124,14 @@ function daCopiaOuRede(req) {
   return caches.open(CACHE).then(function (c) {
     return c.match(MARCA).then(function (instalado) {
       if (!instalado) return daRedeOuCopia(req);
-      return c.match(k).then(function (r) { return r || (/\/[^\/.]+$/.test(k) ? c.match(k + ".html") : r); }).then(function (r) { return r || daRedeOuCopia(req); });
+      return c
+        .match(k)
+        .then(function (r) {
+          return r || (/\/[^\/.]+$/.test(k) ? c.match(k + ".html") : r);
+        })
+        .then(function (r) {
+          return r || daRedeOuCopia(req);
+        });
     });
   });
 }
@@ -74,21 +144,34 @@ self.addEventListener("fetch", function (e) {
   if (req.headers.has("range")) return; // video and audio request ranges; the browser handles it
   if (u.pathname === RAIZ + "inicio/manifesto.json") return; // the Offline button always compares with the site
   // the Offline panel (data controls) always comes from the site when online, so a full or half-updated copy never hides it
-  if (u.pathname === RAIZ + "inicio/offline.js" || u.pathname === RAIZ + "assets/home.css") { e.respondWith(daRedeOuCopia(req)); return; }
+  if (u.pathname === RAIZ + "inicio/offline.js" || u.pathname === RAIZ + "assets/home.css") {
+    e.respondWith(daRedeOuCopia(req));
+    return;
+  }
   if (u.searchParams.has("inkoff")) return; // offline copy download: always from the site
   // the test/benchmark page always comes from the site when online, so results are never from an old version
-  if (u.pathname.indexOf(RAIZ + "InkBench/") === 0 || u.pathname.indexOf(RAIZ + "testes/") === 0) { e.respondWith(daRedeOuCopia(req).then(isolar)); return; }
+  if (u.pathname.indexOf(RAIZ + "InkBench/") === 0 || u.pathname.indexOf(RAIZ + "testes/") === 0) {
+    e.respondWith(daRedeOuCopia(req).then(isolar));
+    return;
+  }
 
   // the home screen (inicio/offline.js) offers to store the last opened app, if not stored yet
   if (req.mode === "navigate") {
     var caminho = chave(req.url).slice((self.location.origin + RAIZ).length);
-    if (caminho !== "index.html") e.waitUntil(caches.open(CACHE).then(function (c) { return c.put(self.location.origin + RAIZ + "__uso__", new Response(caminho)); }).catch(function () {}));
+    if (caminho !== "index.html")
+      e.waitUntil(
+        caches
+          .open(CACHE)
+          .then(function (c) {
+            return c.put(self.location.origin + RAIZ + "__uso__", new Response(caminho));
+          })
+          .catch(function () {}),
+      );
   }
   // the home screen needs no isolation, and without it the icons of the person's own webapps (other sites) still load
   var inicio = u.pathname === RAIZ || u.pathname === RAIZ + "index.html";
   e.respondWith(inicio ? daCopiaOuRede(req) : daCopiaOuRede(req).then(isolar));
 });
-
 
 /* Compatibility layer for GitHub Pages, which cannot send headers: adds the same isolation headers as the
    fast address (_headers), so the page gets SharedArrayBuffer and the multithread builds turn on. */

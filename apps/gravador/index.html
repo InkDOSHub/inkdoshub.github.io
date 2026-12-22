@@ -1,8 +1,9 @@
 <!doctype html>
 <html lang="en">
-<head><script src="../../assets/endereco.js?v=2"></script>
+<head><script src="../../assets/endereco.js?v=3"></script>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/png" sizes="192x192" href="../../assets/icones-app/gravador-192.png?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../assets/icones-app/gravador-180.png?v=1">
@@ -10,48 +11,216 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="../../assets/inkdoshub-icone-32.png?v=8">
 <title>Recorder · InkDOS Hub</title>
-<script src="../../assets/tema.js?v=1"></script>
-<script src="/visualizadores/viewers/download-fallback.js?v=3"></script>
-<script src="../../assets/idioma.js?v=1"></script>
-<script src="../../assets/gerenciador-app.js?v=96"></script>
-<link rel="stylesheet" href="../../assets/barra.css?v=5">
-<script src="../../assets/barra.js?v=5" defer></script>
-<link rel="stylesheet" href="../../assets/midia.css?v=3">
-<link rel="stylesheet" href="../../assets/info.css?v=2">
+<script src="../../assets/tema.js?v=2"></script>
+<script src="/visualizadores/viewers/download-fallback.js?v=4"></script>
+<script src="../../assets/idioma.js?v=2"></script>
+<script src="../../assets/gerenciador-app.js?v=97"></script>
+<link rel="stylesheet" href="../../assets/barra.css?v=6">
+<script src="../../assets/barra.js?v=7" defer></script>
+<link rel="stylesheet" href="../../assets/midia.css?v=4">
+<link rel="stylesheet" href="../../assets/info.css?v=3">
 <style>
-  .palco{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;text-align:center}
-  .palco p{margin:0;color:var(--muted);font-size:13px;line-height:1.5;max-width:460px}
-  .tempo{font-size:52px;font-weight:300;font-variant-numeric:tabular-nums}
-  .nivel{width:min(420px,100%);height:4px;border-radius:2px;background:var(--border);overflow:hidden}
-  .nivel span{display:block;height:100%;width:0;background:#e5484d;transition:width .1s linear}
-  .rec{width:68px;height:68px;border-radius:50%;border:3px solid var(--muted);background:none;padding:0;display:grid;place-items:center;cursor:pointer}
-  .rec::after{content:"";width:54px;height:54px;border-radius:50%;background:#e5484d}
-  #parar::after{width:26px;height:26px;border-radius:5px}
-  .rec:disabled{opacity:.4;cursor:default}
-  .aviso{color:#e5484d !important}
-  .info{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--card);border-top:1px solid var(--border);font-size:14px;min-height:44px;box-sizing:border-box;flex-wrap:wrap}
-  .info input{flex:0 1 200px;min-width:120px;font:inherit;font-size:14px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)}
-  .lista{display:flex;flex-direction:column}
-  .item{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;border-bottom:1px solid var(--border)}
-  .item .nome{flex:1;min-width:120px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .item .nome small{display:block;color:var(--muted);font-size:12px}
-  .ink-btn:disabled{opacity:.45;cursor:default}
-  #modos .ink-btn[aria-pressed=true]{background:var(--btn-active);font-weight:600}
-  details.i.solto .pop{left:auto;right:0;top:auto;bottom:30px}
-  #sem-suporte{color:#e5484d}
-  .tr-opcoes[hidden]{display:none}
-  .tr-opcoes{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-  .tr-dica{font-size:.85em;opacity:.75;margin:.4em 0}
-  #tr-escolher{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-  #tr-texto{width:min(640px,100%);min-height:180px;flex:1;font:inherit;font-size:14px;line-height:1.5;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);resize:vertical;text-align:left}
+.palco {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 20px;
+  text-align: center;
+}
+.palco p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 460px;
+}
+.tempo {
+  font-size: 52px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+.nivel {
+  width: min(420px, 100%);
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+.nivel span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #e5484d;
+  transition: width 0.1s linear;
+}
+.rec {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 3px solid var(--muted);
+  background: none;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.rec::after {
+  content: "";
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: #e5484d;
+}
+#parar::after {
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+}
+.rec:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.aviso {
+  color: #e5484d !important;
+}
+.info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  min-height: 44px;
+  box-sizing: border-box;
+  flex-wrap: wrap;
+}
+.info input {
+  flex: 0 1 200px;
+  min-width: 120px;
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+}
+.lista {
+  display: flex;
+  flex-direction: column;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.item .nome {
+  flex: 1;
+  min-width: 120px;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.item .nome small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ink-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#modos .ink-btn[aria-pressed="true"] {
+  background: var(--btn-active);
+  font-weight: 600;
+}
+details.i.solto .pop {
+  left: auto;
+  right: 0;
+  top: auto;
+  bottom: 30px;
+}
+#sem-suporte {
+  color: #e5484d;
+}
+.tr-opcoes[hidden] {
+  display: none;
+}
+.tr-opcoes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.tr-dica {
+  font-size: 0.85em;
+  opacity: 0.75;
+  margin: 0.4em 0;
+}
+#tr-escolher {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+#tr-texto {
+  width: min(640px, 100%);
+  min-height: 180px;
+  flex: 1;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  resize: vertical;
+  text-align: left;
+}
 </style>
 <style>
 /* screen mode without recordings: only the notice in the middle */
-html.md-sem-audios #cartao-audios{display:none!important}
-.md-vazio-tela svg{width:56px;height:56px;fill:none;stroke:var(--muted);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;opacity:.6}
-.md-vazio-tela h2{margin:4px 0 0;font-size:17px;font-weight:600}
-.md-vazio-tela p:not([id]){margin:0 0 8px;font-size:13px;color:var(--muted)}
-#escolher-tela{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;padding:8px 16px}
+html.md-sem-audios #cartao-audios {
+  display: none !important;
+}
+.md-vazio-tela svg {
+  width: 56px;
+  height: 56px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.6;
+}
+.md-vazio-tela h2 {
+  margin: 4px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.md-vazio-tela p:not([id]) {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+#escolher-tela {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  padding: 8px 16px;
+}
 </style>
 </head>
 <body class="ink-app" data-idioma>
@@ -131,7 +300,8 @@ html.md-sem-audios #cartao-audios{display:none!important}
         <div class="nivel"><span id="tr-nivel"></span></div>
         <p id="tr-estado" data-idioma-nao></p>
         <div id="tr-pendente" hidden><p id="tr-pendente-texto" data-idioma-nao></p>
-          <div class="tr-opcoes"><button class="ink-btn" id="tr-descartar">Discard</button><button class="ink-btn" id="tr-continuar" style="background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600">Continue</button></div></div>
+          <div class="tr-opcoes"><button class="ink-btn" id="tr-descartar">Discard</button><button class="ink-btn"
+            id="tr-continuar" style="background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600">Continue</button></div></div>
         <textarea id="tr-texto" readonly hidden data-idioma-nao></textarea>
         <div class="tr-opcoes" id="tr-acoes" hidden>
           <button class="ink-btn" id="tr-copiar">Copy</button>
@@ -173,14 +343,14 @@ html.md-sem-audios #cartao-audios{display:none!important}
     </section>
   </div>
 </main>
-<script src="../../assets/midia.js?v=6"></script>
-<script src="../../assets/icones.js?v=2"></script>
+<script src="../../assets/midia.js?v=7"></script>
+<script src="../../assets/icones.js?v=3"></script>
 <input id="arquivo-tela" type="file" accept="video/*,.mp4,.mov,.m4v" hidden>
-<script src="extrair-m4a.js?v=1"></script>
+<script src="extrair-m4a.js?v=2"></script>
 <input id="tr-arquivo" type="file" accept="audio/*,video/*" hidden>
-<script src="../video/cortar/ffmpeg-tarefa.js?v=5"></script>
-<script src="gravar.js?v=14"></script>
-<script src="../../assets/trabalhos.js?v=4"></script>
-<script src="transcrever.js?v=14"></script>
+<script src="../video/cortar/ffmpeg-tarefa.js?v=6"></script>
+<script src="gravar.js?v=15"></script>
+<script src="../../assets/trabalhos.js?v=5"></script>
+<script src="transcrever.js?v=15"></script>
 </body>
 </html>

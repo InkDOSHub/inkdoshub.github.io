@@ -2,41 +2,188 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Edit video · InkDOS Hub</title>
-<script src="../../../assets/tema.js?v=1"></script>
-<script src="/visualizadores/viewers/download-fallback.js?v=3"></script>
-<script src="../../../assets/idioma.js?v=1"></script>
-<script src="../../../assets/gerenciador-app.js?v=96"></script>
-<link rel="stylesheet" href="../../../assets/barra.css?v=2">
+<script src="../../../assets/tema.js?v=2"></script>
+<script src="/visualizadores/viewers/download-fallback.js?v=4"></script>
+<script src="../../../assets/idioma.js?v=2"></script>
+<script src="../../../assets/gerenciador-app.js?v=97"></script>
+<link rel="stylesheet" href="../../../assets/barra.css?v=6">
 <style>
-  .tela{flex:1;min-height:0;background:#000;display:flex;align-items:center;justify-content:center}
-  video{width:100%;height:100%;object-fit:contain;display:block;background:#000}
-  .painel{background:var(--card);border-top:1px solid var(--border);padding:12px 14px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
-  .linha{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .tocar{width:44px;height:44px;border-radius:50%;padding:0;font-size:18px;flex:none}
-  .faixa{position:relative;flex:1;min-width:200px;height:52px;border-radius:8px;background:#222;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
-  .faixa canvas{position:absolute;inset:0;width:100%;height:100%}
-  .fora{position:absolute;top:0;bottom:0;background:rgba(0,0,0,.6)}
-  .janela{position:absolute;top:0;bottom:0;border:3px solid #f5c400;border-left-width:14px;border-right-width:14px;border-radius:8px;box-sizing:border-box;pointer-events:none}
-  .alca{position:absolute;top:0;bottom:0;width:34px;margin-left:-17px;cursor:ew-resize}
-  .cursor{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:#fff;pointer-events:none}
-  .tempos{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
-  .tempos b{color:var(--text)}
-  .grupo{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
-  .grupo button{border:0;border-radius:0;border-right:1px solid var(--border)}
-  .grupo button:last-child{border-right:0}
-  .grupo button[aria-pressed=true],.ink-btn[aria-pressed=true]{background:var(--accent);color:#0d1117}
-  .rotulo{font-size:14px;color:var(--muted)}
-  .principal{background:var(--accent);border-color:var(--accent);color:#0d1117;font-weight:600}
-  #progresso{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:10}
-  #progresso.on{display:flex}
-  #progresso .caixa{background:var(--card);color:var(--text);border-radius:12px;padding:18px;width:min(380px,calc(100% - 32px));display:flex;flex-direction:column;gap:10px}
-  #progresso .barra{height:8px;border-radius:4px;background:var(--border);overflow:hidden}
-  #progresso .barra span{display:block;height:100%;width:0;background:var(--accent)}
-  #progresso .botoes{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-  #progresso p{margin:0;color:var(--muted);font-size:14px;line-height:1.4}
+.tela {
+  flex: 1;
+  min-height: 0;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: #000;
+}
+.painel {
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.linha {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tocar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 18px;
+  flex: none;
+}
+.faixa {
+  position: relative;
+  flex: 1;
+  min-width: 200px;
+  height: 52px;
+  border-radius: 8px;
+  background: #222;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.faixa canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.fora {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+}
+.janela {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 3px solid #f5c400;
+  border-left-width: 14px;
+  border-right-width: 14px;
+  border-radius: 8px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.alca {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 34px;
+  margin-left: -17px;
+  cursor: ew-resize;
+}
+.cursor {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  pointer-events: none;
+}
+.tempos {
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.tempos b {
+  color: var(--text);
+}
+.grupo {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.grupo button {
+  border: 0;
+  border-radius: 0;
+  border-right: 1px solid var(--border);
+}
+.grupo button:last-child {
+  border-right: 0;
+}
+.grupo button[aria-pressed="true"],
+.ink-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: #0d1117;
+}
+.rotulo {
+  font-size: 14px;
+  color: var(--muted);
+}
+.principal {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0d1117;
+  font-weight: 600;
+}
+#progresso {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+#progresso.on {
+  display: flex;
+}
+#progresso .caixa {
+  background: var(--card);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 18px;
+  width: min(380px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#progresso .barra {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--border);
+  overflow: hidden;
+}
+#progresso .barra span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+}
+#progresso .botoes {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+#progresso p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
 </style>
 </head>
 <body class="ink-app" data-idioma>
@@ -86,10 +233,10 @@
   <div class="barra" id="p-barra"><span></span></div>
   <div class="botoes" id="p-botoes"></div>
 </div></div>
-<script src="../../../assets/midia.js?v=6"></script>
-<script src="../../../assets/icones.js?v=2"></script>
-<script src="../../../assets/trabalhos.js?v=4"></script>
-<script src="ffmpeg-tarefa.js?v=5"></script>
-<script src="cortar.js?v=18"></script>
+<script src="../../../assets/midia.js?v=7"></script>
+<script src="../../../assets/icones.js?v=3"></script>
+<script src="../../../assets/trabalhos.js?v=5"></script>
+<script src="ffmpeg-tarefa.js?v=6"></script>
+<script src="cortar.js?v=19"></script>
 </body>
 </html>

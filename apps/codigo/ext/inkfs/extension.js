@@ -4,7 +4,8 @@
 // "Upload..." and "Download..." in the Explorer menu (right click / long press).
 const vscode = require("vscode");
 
-const DB = "inkdoshub-codigo", STORE = "files";
+const DB = "inkdoshub-codigo",
+  STORE = "files";
 function openDb() {
   return new Promise((ok, fail) => {
     const r = indexedDB.open(DB, 1);
@@ -37,33 +38,46 @@ class InkFS {
       const now = Date.now();
       this.entries.set("/", { type: vscode.FileType.Directory, ctime: now, mtime: now });
       this.entries.set("/README.md", {
-        type: vscode.FileType.File, ctime: now, mtime: now,
+        type: vscode.FileType.File,
+        ctime: now,
+        mtime: now,
         data: new TextEncoder().encode(
           "# InkDOS Hub Code Editor\n\n" +
-          "The files in this folder are kept in this browser.\n\n" +
-          "- New file or folder: icons at the top of the Explorer.\n" +
-          "- Bring files from the iPad: right-click (or long-press) in the Explorer > Upload...\n" +
-          "- Take files to the iPad: right-click the file > Download...\n"),
+            "The files in this folder are kept in this browser.\n\n" +
+            "- New file or folder: icons at the top of the Explorer.\n" +
+            "- Bring files from the iPad: right-click (or long-press) in the Explorer > Upload...\n" +
+            "- Take files to the iPad: right-click the file > Download...\n",
+        ),
       });
-      this._persist("/"); this._persist("/README.md");
+      this._persist("/");
+      this._persist("/README.md");
     }
   }
   _persist(path) {
     const tx = this.db.transaction(STORE, "readwrite");
     const e = this.entries.get(path);
-    if (e) tx.objectStore(STORE).put(e, path); else tx.objectStore(STORE).delete(path);
+    if (e) tx.objectStore(STORE).put(e, path);
+    else tx.objectStore(STORE).delete(path);
   }
   _get(uri) {
     const e = this.entries.get(uri.path || "/");
     if (!e) throw vscode.FileSystemError.FileNotFound(uri);
     return e;
   }
-  _parent(path) { const i = path.lastIndexOf("/"); return i <= 0 ? "/" : path.slice(0, i); }
+  _parent(path) {
+    const i = path.lastIndexOf("/");
+    return i <= 0 ? "/" : path.slice(0, i);
+  }
   _touch(path) {
     const e = this.entries.get(path);
-    if (e) { e.mtime = Date.now(); this._persist(path); }
+    if (e) {
+      e.mtime = Date.now();
+      this._persist(path);
+    }
   }
-  watch() { return new vscode.Disposable(() => {}); }
+  watch() {
+    return new vscode.Disposable(() => {});
+  }
   stat(uri) {
     const e = this._get(uri);
     return { type: e.type, ctime: e.ctime, mtime: e.mtime, size: e.data ? e.data.byteLength : 0 };
@@ -83,7 +97,8 @@ class InkFS {
     if (!this.entries.has(parent)) throw vscode.FileSystemError.FileNotFound(uri);
     const now = Date.now();
     this.entries.set(uri.path, { type: vscode.FileType.Directory, ctime: now, mtime: now });
-    this._persist(uri.path); this._touch(parent);
+    this._persist(uri.path);
+    this._touch(parent);
     this._emitter.fire([{ type: vscode.FileChangeType.Created, uri }]);
   }
   readFile(uri) {
@@ -99,7 +114,12 @@ class InkFS {
     const parent = this._parent(uri.path);
     if (!this.entries.has(parent)) throw vscode.FileSystemError.FileNotFound(uri);
     const now = Date.now();
-    this.entries.set(uri.path, { type: vscode.FileType.File, ctime: old ? old.ctime : now, mtime: now, data: new Uint8Array(content) });
+    this.entries.set(uri.path, {
+      type: vscode.FileType.File,
+      ctime: old ? old.ctime : now,
+      mtime: now,
+      data: new Uint8Array(content),
+    });
     this._persist(uri.path);
     if (!old) this._touch(parent);
     this._emitter.fire([{ type: old ? vscode.FileChangeType.Changed : vscode.FileChangeType.Created, uri }]);
@@ -108,7 +128,10 @@ class InkFS {
     const path = uri.path;
     this._get(uri);
     for (const p of [...this.entries.keys()]) {
-      if (p === path || (opt.recursive && p.startsWith(path + "/"))) { this.entries.delete(p); this._persist(p); }
+      if (p === path || (opt.recursive && p.startsWith(path + "/"))) {
+        this.entries.delete(p);
+        this._persist(p);
+      }
     }
     this._touch(this._parent(path));
     this._emitter.fire([{ type: vscode.FileChangeType.Deleted, uri }]);
@@ -116,15 +139,21 @@ class InkFS {
   rename(oldUri, newUri, opt) {
     if (!opt.overwrite && this.entries.has(newUri.path)) throw vscode.FileSystemError.FileExists(newUri);
     this._get(oldUri);
-    const from = oldUri.path, to = newUri.path;
+    const from = oldUri.path,
+      to = newUri.path;
     for (const p of [...this.entries.keys()]) {
       if (p === from || p.startsWith(from + "/")) {
         const np = to + p.slice(from.length);
-        this.entries.set(np, this.entries.get(p)); this.entries.delete(p);
-        this._persist(p); this._persist(np);
+        this.entries.set(np, this.entries.get(p));
+        this.entries.delete(p);
+        this._persist(p);
+        this._persist(np);
       }
     }
-    this._emitter.fire([{ type: vscode.FileChangeType.Deleted, uri: oldUri }, { type: vscode.FileChangeType.Created, uri: newUri }]);
+    this._emitter.fire([
+      { type: vscode.FileChangeType.Deleted, uri: oldUri },
+      { type: vscode.FileChangeType.Created, uri: newUri },
+    ]);
   }
 }
 
@@ -141,13 +170,19 @@ function abrirRecebidos() {
   const r = indexedDB.open("inkdoshub-codigo-abrir", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("abrir");
   r.onsuccess = () => {
-    const db = r.result, tx = db.transaction("abrir", "readwrite"), st = tx.objectStore("abrir"), get = st.get("pedido");
+    const db = r.result,
+      tx = db.transaction("abrir", "readwrite"),
+      st = tx.objectStore("abrir"),
+      get = st.get("pedido");
     get.onsuccess = () => {
       const v = get.result;
       st.delete("pedido");
       if (!v || !Array.isArray(v.caminhos) || Date.now() - (v.at || 0) > 600000) return;
       v.caminhos.forEach((caminho, i) => {
-        vscode.commands.executeCommand("vscode.open", vscode.Uri.from({ scheme: "inkfs", path: caminho }), { preview: false, preserveFocus: i > 0 });
+        vscode.commands.executeCommand("vscode.open", vscode.Uri.from({ scheme: "inkfs", path: caminho }), {
+          preview: false,
+          preserveFocus: i > 0,
+        });
       });
     };
     tx.oncomplete = () => db.close();
