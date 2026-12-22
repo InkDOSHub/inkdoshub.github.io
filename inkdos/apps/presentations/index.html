@@ -513,7 +513,13 @@ html[data-ui-density="desktop"] .start-actions {
 <link rel="preload" as="script" href="io/pptx-preservation-writer.js?v=1">
 <link rel="preload" as="script" href="io/file-delivery.js">
 <link rel="preload" as="script" href="io/save-controller.js?v=3">
-<link rel="preload" as="script" href="view/slide-surface.js">
+<link rel="preload" as="script" href="view/preset-shapes.js?v=1">
+<link rel="preload" as="script" href="view/shape-drawing.js?v=1">
+<link rel="preload" as="script" href="view/text-drawing.js?v=1">
+<link rel="preload" as="script" href="view/object-handles.js?v=1">
+<link rel="preload" as="script" href="view/text-object.js?v=1">
+<link rel="preload" as="script" href="view/table-object.js?v=1">
+<link rel="preload" as="script" href="view/slide-surface.js?v=1">
 <link rel="preload" as="script" href="view/zoom-controller.js">
 <link rel="preload" as="script" href="ui/slide-panel-controller.js">
 <link rel="preload" as="script" href="ui/chrome-controller.js">
@@ -522,7 +528,11 @@ html[data-ui-density="desktop"] .start-actions {
 <link rel="preload" as="script" href="presentation/slideshow-controller.js?v=9">
 <link rel="preload" as="script" href="ui/command-controller.js">
 <link rel="preload" as="script" href="help/help.js">
-<link rel="preload" as="script" href="app.js?v=22">
+<link rel="preload" as="script" href="view/slide-copy.js?v=1">
+<link rel="preload" as="script" href="ui/slide-swipe.js?v=1">
+<link rel="preload" as="script" href="ui/opening-preview.js?v=1">
+<link rel="preload" as="script" href="app.js?v=23">
+<link rel="preload" as="script" href="../../shared/toolbar-rail.js?v=1">
 <link rel="preload" as="script" href="ui/toolbar-pickers.js">
 <link rel="preload" as="script" href="../../shared/artcraft-icons.js?v=1">
 </head>
@@ -969,7 +979,7 @@ html[data-ui-density="desktop"] .start-actions {
   src="io/pptx-table-xml.js?v=1"></script><script src="io/pptx-preservation-writer.js?v=1"></script>
 <script src="io/file-delivery.js"></script>
 <script src="io/save-controller.js?v=3"></script>
-<script src="view/slide-surface.js"></script>
+<script src="view/preset-shapes.js?v=1"></script><script src="view/shape-drawing.js?v=1"></script><script src="view/text-drawing.js?v=1"></script><script src="view/object-handles.js?v=1"></script><script src="view/text-object.js?v=1"></script><script src="view/table-object.js?v=1"></script><script src="view/slide-surface.js?v=1"></script>
 <script src="view/zoom-controller.js"></script>
 <script src="ui/slide-panel-controller.js"></script>
 <script src="ui/chrome-controller.js"></script>
@@ -978,7 +988,7 @@ html[data-ui-density="desktop"] .start-actions {
 <script src="presentation/slideshow-controller.js?v=9"></script>
 <script src="ui/command-controller.js"></script>
 <script src="help/help.js"></script>
-<script src="app.js?v=22"></script>
+<script src="view/slide-copy.js?v=1"></script><script src="ui/slide-swipe.js?v=1"></script><script src="ui/opening-preview.js?v=1"></script><script src="app.js?v=23"></script><script src="../../shared/toolbar-rail.js?v=1"></script>
 <script>
 (function presentationStartGate() {
   const state = document.getElementById("startState");

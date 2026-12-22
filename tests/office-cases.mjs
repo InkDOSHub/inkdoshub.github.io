@@ -19,6 +19,65 @@ export async function readerCases({ app, files, damaged }) {
   );
   const range = (first, last) => Array.from({ length: last - first + 1 }, (_, index) => first + index);
 
+  function drawSlide(decks, shapes) {
+    const NS = InkDOS2Presentations;
+    const deck = oneOf(decks);
+    const slide = structuredClone(oneOf(deck.slides));
+    const color = () => oneOf(["#112233", "#c0ffee", "none", null]);
+    const stops = () => [0, 40, 100].map((pos) => ({ pos, color: "#0a0b0c", opacity: oneOf([null, 0.5]) }));
+    const line = () => ({
+      color: color(),
+      widthEmu: upTo(60000),
+      style: oneOf(["solid", "dash", "dot", "dashDot"]),
+      headEnd: oneOf([null, "open", "triangle"]),
+      tailEnd: oneOf([null, "open", "triangle"]),
+    });
+    const changes = [
+      (o) => (o.line = oneOf([null, line()])),
+      (o) => (o.fill = color()),
+      (o) => (o.fillOpacity = oneOf([0.3, 1, null])),
+      (o) => (o.fillGradient = { angle: upTo(360), stops: stops() }),
+      (o) => (o.fillImage = { src: "data:,x", tileW: 90000, tileH: 50000, opacity: oneOf([null, 0.4]) }),
+      (o) => (o.shadow = { dx: 1, dy: 2, blur: 3, color: "#000000", opacity: 0.4 }),
+      (o) => ([o.flipH, o.flipV, o.rotation] = [upTo(2) === 1, upTo(2) === 1, upTo(90)]),
+      (o) => (o.customPath = { d: "M0 0L9 9", w: upTo(300), h: upTo(300), noFill: upTo(2) === 1 }),
+      (o) => (o.geometry = { shapeType: oneOf(shapes) }),
+      (o) => (o.textDirection = oneOf(["vert", "vert270", "wordArtVert"])),
+      (o) => ([o.autoFit, o.autoFitLineReduction, o.autoFitScale] = [oneOf(["shape", "normal"]), 0.1, 0.8]),
+      (o) => ([o.verticalAlign, o.wrap, o.crop] = [oneOf(["middle", "bottom"]), "none", { left: 0.1, bottom: 0.3 }]),
+      (o) => (o.richSource = oneOf([null, "pptx", "ppt-legacy"])),
+    ];
+    const kinds = ["alphaLcParenBoth", "alphaUcParenR", "romanUcPeriod", "romanLcMinus", "arabicPlain", "arabicPeriod"];
+    const textChanges = [
+      (p) => (p.autoNumber = { type: oneOf(kinds), startAt: upTo(60) }),
+      (p) => ([p.bullet, p.bulletSizePct, p.bulletColor] = ["•", oneOf([null, 70]), color()]),
+      (p) => ([p.marginLeftPt, p.indentPt, p.level] = [upTo(80), -upTo(20), upTo(4)]),
+      (p) => ([p.lineSpacingPt, p.lineSpacing] = [oneOf([null, 14]), oneOf([1, 0.7, 1.5])]),
+      (p) => ([p.spaceBeforePt, p.spaceAfterPt, p.tabSizePt] = [upTo(9), upTo(9), upTo(40)]),
+      (p) => p.runs?.[0] && Object.assign(p.runs[0], { text: oneOf(["a\tb", "Text", ""]), shadow: true, caps: true }),
+      (p) => p.runs?.[0] && (p.runs[0].fontFamily = oneOf(["Calibri", "Georgia", "Consolas", "Garamond", "Arial"])),
+      (p) => p.runs?.[0] && (p.runs[0].charSpacingPt = upTo(3)),
+    ];
+    for (const o of slide.objects) {
+      if (o.type === "shape" || upTo(3) === 0) o.shapeType = oneOf(shapes);
+      if (o.type === "image" && upTo(2)) o.type = "shape";
+      for (let i = upTo(6); i > 0; i--) oneOf(changes)(o);
+      const cells = (o.rows || []).flatMap((row) => row.cells || []);
+      for (const p of [...(o.paragraphs || []), ...cells.flatMap((cell) => cell.paragraphs || [])])
+        for (let i = upTo(4); i > 0; i--) oneOf(textChanges)(p);
+    }
+    const nothing = () => {};
+    const canvas = document.createElement("div");
+    const selection = { objectId: oneOf([null, ...slide.objects.map((o) => o.id)]), select: nothing, clear: nothing };
+    const session = { currentSlide: slide, sourceKind: oneOf(["pptx", "ppt", "new"]), snapshot: nothing };
+    const nodes = { stage: canvas, shell: canvas, canvas };
+    const history = { commitFromBefore: nothing };
+    NS.SlideSurface.create({ session, selection, history, onModelChange: nothing, ...nodes }).render();
+    // the numbers of the gradients go on from one drawing to the next
+    const known = [...new Set(canvas.outerHTML.match(/ink[gt]\d+/g))];
+    return canvas.outerHTML.replace(/ink([gt])\d+/g, (id, kind) => `ink${kind}-${known.indexOf(id)}`);
+  }
+
   const cases = {
     async documents() {
       const NS = InkDOS2Documents;
@@ -98,6 +157,17 @@ export async function readerCases({ app, files, damaged }) {
         damaged * 20,
         () => randomWmf(wmfCodes),
         (data) => toSvg(data, "wmf"),
+      );
+
+      // slides drawn, with the objects of the samples changed at random
+      const decks = [await readPptx(bytes["deck.pptx"].slice()), await readPpt(bytes["deck.ppt"].slice())];
+      const shapes =
+        "ellipse roundRect cloudCallout leftArrowCallout rightArrowCallout downArrowCallout upArrowCallout snipRoundRect flowChartMagneticDisk curvedLeftArrow triangle rtTriangle diamond flowChartDecision parallelogram flowChartInputOutput trapezoid pentagon hexagon octagon plus star4 star5 star6 rightArrow leftArrow upArrow downArrow leftRightArrow upDownArrow chevron homePlate flowChartProcess flowChartTerminator flowChartAlternateProcess can donut heart smileyFace wedgeRectCallout wedgeRoundRectCallout wedgeEllipseCallout cloud sun moon leftBracket rightBracket frame bevel plaque snip1Rect line line line cube lightningBolt leftBrace rightBrace rect unknown";
+      await madeUp(
+        "drawing",
+        damaged * 20,
+        () => null,
+        () => drawSlide(decks, shapes.split(" ")),
       );
 
       // the tables of an imported file, changed and saved in it

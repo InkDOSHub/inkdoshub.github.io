@@ -258,7 +258,7 @@ async function compare(browser, app, part) {
   const differs = ([, { before, now }]) => ![...now.keys()].some((result) => before.has(result));
   let different = [];
   let failed = 0;
-  for (let run = 1; run <= (part === "readers" ? 1 : RUNS); run++) {
+  for (let run = 1; run <= RUNS; run++) {
     const before = await collect(browser, app, part, false);
     failed = before.filter(([, , text]) => text.startsWith("threw")).length;
     add("before", before);
