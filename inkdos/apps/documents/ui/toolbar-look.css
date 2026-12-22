@@ -1,0 +1,133 @@
+/* InkDOS visual system (docs/visual-system.md): value pickers as icon controls, zoom as a plain percentage. Generated; presentation-only. */
+#formatbar #styleSelect,
+#formatbar #alignmentSelect,
+#formatbar #lineSpacing,
+#formatbar .inkdos-picker[data-for="alignmentSelect"],
+#formatbar .inkdos-picker[data-for="lineSpacing"],
+#formatbar .inkdos-picker[data-for="styleSelect"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px !important;
+  min-width: 28px !important;
+  max-width: 28px !important;
+  height: 28px !important;
+  padding: 0 !important;
+  color: transparent !important;
+  text-indent: -9999px;
+  background-color: var(--panel);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 18px 18px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+#formatbar #styleSelect option,
+#formatbar #alignmentSelect option,
+#formatbar #lineSpacing option {
+  color: var(--text, #1b1f27);
+  text-indent: 0;
+}
+#formatbar #styleSelect,
+#formatbar .inkdos-picker[data-for="styleSelect"] {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%2212%22%20y%3D%2212%22%20style%3D%22font-size%3A16.8px%3Btext-anchor%3Amiddle%3Bdominant-baseline%3Acentral%3Bfill%3A%233b5bdb%3Bstroke%3Anone%3Bfont-family%3Asystem-ui%2C-apple-system%2C%27Segoe%20UI%27%2Csans-serif%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%3EA%3C%2Ftext%3E%3Cpolyline%20points%3D%2215.6%2C18%2020.4%2C13.2%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+}
+#formatbar #alignmentSelect,
+#formatbar .inkdos-picker[data-for="alignmentSelect"] {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpolyline%20points%3D%223.6%2C4.8%2020.4%2C4.8%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolyline%20points%3D%223.6%2C12%2020.4%2C12%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolyline%20points%3D%223.6%2C19.2%2020.4%2C19.2%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolyline%20points%3D%223.6%2C8.4%2014.4%2C8.4%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolyline%20points%3D%223.6%2C15.6%2014.4%2C15.6%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+}
+#formatbar #lineSpacing,
+#formatbar .inkdos-picker[data-for="lineSpacing"] {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpolyline%20points%3D%2210.8%2C6%2020.4%2C6%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolyline%20points%3D%2210.8%2C12%2020.4%2C12%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolyline%20points%3D%2210.8%2C18%2020.4%2C18%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolyline%20points%3D%225.4%2C3.6%205.4%2C20.4%22%20style%3D%22fill%3Anone%3Bstroke%3A%233b5bdb%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolyline%20points%3D%223%2C6%205.4%2C3.6%207.8%2C6%22%20style%3D%22fill%3Anone%3Bstroke%3A%233b5bdb%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolyline%20points%3D%223%2C18%205.4%2C20.4%207.8%2C18%22%20style%3D%22fill%3Anone%3Bstroke%3A%233b5bdb%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+}
+:root[data-appearance-resolved="dark"] #formatbar #styleSelect,
+:root[data-appearance-resolved="dark"] #formatbar .inkdos-picker[data-for="styleSelect"] {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%2212%22%20y%3D%2212%22%20style%3D%22font-size%3A16.8px%3Btext-anchor%3Amiddle%3Bdominant-baseline%3Acentral%3Bfill%3A%233b5bdb%3Bstroke%3Anone%3Bfont-family%3Asystem-ui%2C-apple-system%2C%27Segoe%20UI%27%2Csans-serif%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%3EA%3C%2Ftext%3E%3Cpolyline%20points%3D%2215.6%2C18%2020.4%2C13.2%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+}
+:root[data-appearance-resolved="dark"] #formatbar #alignmentSelect,
+:root[data-appearance-resolved="dark"] #formatbar .inkdos-picker[data-for="alignmentSelect"] {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpolyline%20points%3D%223.6%2C4.8%2020.4%2C4.8%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolyline%20points%3D%223.6%2C12%2020.4%2C12%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolyline%20points%3D%223.6%2C19.2%2020.4%2C19.2%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolyline%20points%3D%223.6%2C8.4%2014.4%2C8.4%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolyline%20points%3D%223.6%2C15.6%2014.4%2C15.6%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+}
+:root[data-appearance-resolved="dark"] #formatbar #lineSpacing,
+:root[data-appearance-resolved="dark"] #formatbar .inkdos-picker[data-for="lineSpacing"] {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpolyline%20points%3D%2210.8%2C6%2020.4%2C6%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolyline%20points%3D%2210.8%2C12%2020.4%2C12%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolyline%20points%3D%2210.8%2C18%2020.4%2C18%22%20style%3D%22fill%3Anone%3Bstroke%3A%231b1f27%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolyline%20points%3D%225.4%2C3.6%205.4%2C20.4%22%20style%3D%22fill%3Anone%3Bstroke%3A%233b5bdb%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolyline%20points%3D%223%2C6%205.4%2C3.6%207.8%2C6%22%20style%3D%22fill%3Anone%3Bstroke%3A%233b5bdb%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3Cpolyline%20points%3D%223%2C18%205.4%2C20.4%207.8%2C18%22%20style%3D%22fill%3Anone%3Bstroke%3A%233b5bdb%3Bstroke-width%3A1.5%3Bstroke-linecap%3Around%3Bstroke-linejoin%3Around%22%2F%3E%3C%2Fsvg%3E");
+}
+#formatbar #sizeSelect {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 44px !important;
+  min-width: 44px !important;
+  max-width: 44px !important;
+  height: 28px !important;
+  padding: 0 4px !important;
+  text-align: center;
+  text-align-last: center;
+  background-image: none;
+  border-radius: 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+#formatbar #zoomMenuBtn svg {
+  display: none !important;
+}
+#formatbar #zoomMenuBtn {
+  min-width: 0 !important;
+  width: auto !important;
+  padding: 0 8px !important;
+  gap: 0 !important;
+  font-size: 14px;
+}
+/* XeOS restyles native dropdowns after load: each icon picker is a fixed-size icon box with the dropdown, invisible, on top */
+.inkdos-picker {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  overflow: hidden;
+  vertical-align: middle;
+  box-sizing: border-box;
+  border: 1px solid var(--line, #d7dde5);
+}
+.inkdos-picker > * {
+  position: absolute !important;
+  inset: 0 auto 0 0 !important;
+  width: max-content !important;
+  height: 100% !important;
+  min-width: 260px !important;
+  max-width: none !important;
+  margin: 0 !important;
+  opacity: 0 !important;
+}
+.inkdos-value-picker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  min-width: 44px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--panel, #fff);
+  color: var(--text, #1b1f27);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.inkdos-value-picker[data-for="functionSelect"] {
+  height: auto;
+  align-self: stretch;
+  padding: 0 12px;
+}
+.inkdos-picker > .inkdos-picker-label {
+  position: static !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  line-height: 1.2;
+  opacity: 1 !important;
+  pointer-events: none;
+}
+/* a disabled picker looks disabled, as its select did */
+.inkdos-picker:has(> select:disabled) {
+  opacity: 0.35;
+  cursor: default;
+}
+.inkdos-picker:has(> select[hidden]) {
+  display: none;
+}

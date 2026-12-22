@@ -40,32 +40,35 @@
   // edited files every 45 s; that wore the device's disk for a shortcut. Unsaved work is kept by shared/work-safety.js
   // (written only when it changes, deleted on save). The old entries are cleared once to free their space.
   const RECENTS = false;
-  if (!RECENTS) {
-    try {
-      const r = g.indexedDB && g.indexedDB.open("inkdos-recents", 1);
-      if (r) {
-        r.onupgradeneeded = () => {
-          r.result.createObjectStore("recent");
-          r.result.createObjectStore("handoff");
-        };
-        r.onsuccess = () => {
-          const d = r.result;
-          try {
-            const t = d.transaction(["recent"], "readwrite");
-            t.objectStore("recent").clear();
-            t.oncomplete = t.onerror = () => d.close();
-          } catch (_) {
-            d.close();
-          }
-        };
-      }
-    } catch (_) {}
+  function clearOldEntries() {
+    if (!RECENTS) {
+      try {
+        const r = g.indexedDB && g.indexedDB.open("inkdos-recents", 1);
+        if (r) {
+          r.onupgradeneeded = () => {
+            r.result.createObjectStore("recent");
+            r.result.createObjectStore("handoff");
+          };
+          r.onsuccess = () => {
+            const d = r.result;
+            try {
+              const t = d.transaction(["recent"], "readwrite");
+              t.objectStore("recent").clear();
+              t.oncomplete = t.onerror = () => d.close();
+            } catch (_) {
+              d.close();
+            }
+          };
+        }
+      } catch (_) {}
+    }
+    for (const old of ["inkdos-tab-resume", "inkdos-tab-resume2"]) {
+      try {
+        g.indexedDB && g.indexedDB.deleteDatabase(old);
+      } catch (_) {}
+    } // unreleased versions
   }
-  for (const old of ["inkdos-tab-resume", "inkdos-tab-resume2"]) {
-    try {
-      g.indexedDB && g.indexedDB.deleteDatabase(old);
-    } catch (_) {}
-  } // unreleased versions
+  clearOldEntries();
   // A tab the browser reloaded (Safari restoring a dropped tab, or a refresh) or went back to, not one opened anew.
   const reloaded = (() => {
     try {
@@ -312,27 +315,33 @@
       keeping = false;
     }
   }
-  setInterval(keepWork, WORK_MS);
-  g.addEventListener("pagehide", keepWork);
-  doc.addEventListener("visibilitychange", () => {
-    if (doc.visibilityState === "hidden") keepWork();
-  });
-  try {
-    navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {});
-  } catch (_) {}
+  function keepWorkRegularly() {
+    setInterval(keepWork, WORK_MS);
+    g.addEventListener("pagehide", keepWork);
+    doc.addEventListener("visibilitychange", () => {
+      if (doc.visibilityState === "hidden") keepWork();
+    });
+    try {
+      navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {});
+    } catch (_) {}
+  }
+  keepWorkRegularly();
 
-  doc.addEventListener(
-    "scroll",
-    () => {
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => saveScroll(false), 400);
-    },
-    { capture: true, passive: true },
-  );
-  g.addEventListener("pagehide", () => saveScroll(true));
-  doc.addEventListener("visibilitychange", () => {
-    if (doc.visibilityState === "hidden") saveScroll(true);
-  });
+  function watchScroll() {
+    doc.addEventListener(
+      "scroll",
+      () => {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => saveScroll(false), 400);
+      },
+      { capture: true, passive: true },
+    );
+    g.addEventListener("pagehide", () => saveScroll(true));
+    doc.addEventListener("visibilitychange", () => {
+      if (doc.visibilityState === "hidden") saveScroll(true);
+    });
+  }
+  watchScroll();
 
   // ---- a file was opened in this tab: it becomes this tab's file and goes back to where it was left
   function opened(file) {
@@ -431,6 +440,95 @@
     if (launch && launch.requestPicker && launch.requestPicker(input)) return;
     input.click();
   }
+  // The picture of a file's last page, else the icon of the app.
+  function recentPicture(it, card) {
+    const thumb = doc.createElement("div");
+    thumb.style.cssText =
+      "width:92px;height:120px;display:grid;place-items:center;border-radius:6px;overflow:hidden;background:rgba(127,127,127,.12)";
+    if (it.picture) {
+      const img = doc.createElement("img");
+      img.alt = "";
+      img.src = URL.createObjectURL(it.picture);
+      img.style.cssText = "max-width:100%;max-height:100%;display:block";
+      thumb.append(img);
+    } else {
+      const src = (card.querySelector(".start-icon") || {}).src || (doc.querySelector('link[rel~="icon"]') || {}).href;
+      if (src) {
+        const i = doc.createElement("img");
+        i.alt = "";
+        i.src = src;
+        i.style.cssText = "width:44px;height:44px;opacity:.8";
+        thumb.append(i);
+      }
+    }
+    return thumb;
+  }
+  function removeMark(it) {
+    const x = doc.createElement("span");
+    x.textContent = "×";
+    x.setAttribute("role", "button");
+    x.setAttribute("aria-label", "Remove from recent");
+    x.style.cssText = "justify-self:end;margin:-4px -2px -6px 0;padding:0 4px;font-size:16px;line-height:1;opacity:.6";
+    x.onclick = (e) => {
+      e.stopPropagation();
+      clearRecents([it]);
+    };
+    return x;
+  }
+  function recentButton(it, card) {
+    const isCurrent = continueWith && it.name === continueWith.name && it.size === continueWith.size;
+    const b = doc.createElement("button");
+    b.type = "button";
+    b.title = it.name;
+    b.style.cssText =
+      "flex:0 0 auto;width:112px;display:grid;gap:6px;justify-items:center;padding:8px;border-radius:10px;border:1px solid " +
+      (isCurrent ? "#3c5cdb" : "rgba(127,127,127,.35)") +
+      ";background:transparent;color:inherit;font:12px/1.3 system-ui,-apple-system,sans-serif;cursor:pointer";
+    const name = doc.createElement("span");
+    name.textContent = it.name;
+    name.style.cssText = "max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+    b.append(recentPicture(it, card), name);
+    if (it.edited) {
+      const tag = doc.createElement("span");
+      tag.textContent = "Unsaved changes";
+      tag.style.cssText = "color:#c4362c;font-size:11px";
+      b.append(tag);
+    }
+    if (isCurrent) {
+      const tag = doc.createElement("span");
+      tag.textContent = "Continue";
+      tag.style.cssText = "color:#3c5cdb;font-weight:600";
+      b.append(tag);
+    }
+    b.onclick = () => openRecent(it);
+    b.prepend(removeMark(it));
+    return b;
+  }
+  async function recentFooter(items) {
+    const foot = doc.createElement("div");
+    foot.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap";
+    const used = doc.createElement("span");
+    used.style.cssText = "font-size:11px;color:#8a8f98";
+    const ul = doc.createElement("span"),
+      uv = doc.createElement("span");
+    ul.textContent = "Space used";
+    const u = await usage();
+    uv.textContent = ": " + size(u.app) + " / " + size(u.all) + " ";
+    uv.setAttribute("data-idioma-nao", "");
+    const ut = doc.createElement("span");
+    ut.textContent = "total";
+    used.title = APP;
+    used.append(ul, uv, ut);
+    const clear = doc.createElement("button");
+    clear.type = "button";
+    clear.textContent = "Clear recents";
+    clear.style.cssText =
+      "font:12px/1.2 system-ui,-apple-system,sans-serif;padding:5px 10px;border-radius:8px;" +
+      "border:1px solid rgba(127,127,127,.45);background:transparent;color:inherit;cursor:pointer";
+    clear.onclick = () => clearRecents(items);
+    foot.append(used, clear);
+    return foot;
+  }
   let renderSeq = 0;
   async function render() {
     const card = doc.querySelector(HOST || ".start-state .start-card");
@@ -467,87 +565,8 @@
     h.style.cssText = "font-weight:600;font-size:13px;opacity:.75;margin:0 0 8px";
     const row = doc.createElement("div");
     row.style.cssText = "display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;-webkit-overflow-scrolling:touch";
-    for (const it of items) {
-      const isCurrent = continueWith && it.name === continueWith.name && it.size === continueWith.size;
-      const b = doc.createElement("button");
-      b.type = "button";
-      b.title = it.name;
-      b.style.cssText =
-        "flex:0 0 auto;width:112px;display:grid;gap:6px;justify-items:center;padding:8px;border-radius:10px;border:1px solid " +
-        (isCurrent ? "#3c5cdb" : "rgba(127,127,127,.35)") +
-        ";background:transparent;color:inherit;font:12px/1.3 system-ui,-apple-system,sans-serif;cursor:pointer";
-      const thumb = doc.createElement("div");
-      thumb.style.cssText =
-        "width:92px;height:120px;display:grid;place-items:center;border-radius:6px;overflow:hidden;background:rgba(127,127,127,.12)";
-      if (it.picture) {
-        const img = doc.createElement("img");
-        img.alt = "";
-        img.src = URL.createObjectURL(it.picture);
-        img.style.cssText = "max-width:100%;max-height:100%;display:block";
-        thumb.append(img);
-      } else {
-        const src =
-          (card.querySelector(".start-icon") || {}).src || (doc.querySelector('link[rel~="icon"]') || {}).href;
-        if (src) {
-          const i = doc.createElement("img");
-          i.alt = "";
-          i.src = src;
-          i.style.cssText = "width:44px;height:44px;opacity:.8";
-          thumb.append(i);
-        }
-      }
-      const name = doc.createElement("span");
-      name.textContent = it.name;
-      name.style.cssText = "max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
-      b.append(thumb, name);
-      if (it.edited) {
-        const tag = doc.createElement("span");
-        tag.textContent = "Unsaved changes";
-        tag.style.cssText = "color:#c4362c;font-size:11px";
-        b.append(tag);
-      }
-      if (isCurrent) {
-        const tag = doc.createElement("span");
-        tag.textContent = "Continue";
-        tag.style.cssText = "color:#3c5cdb;font-weight:600";
-        b.append(tag);
-      }
-      b.onclick = () => openRecent(it);
-      const x = doc.createElement("span");
-      x.textContent = "×";
-      x.setAttribute("role", "button");
-      x.setAttribute("aria-label", "Remove from recent");
-      x.style.cssText =
-        "justify-self:end;margin:-4px -2px -6px 0;padding:0 4px;font-size:16px;line-height:1;opacity:.6";
-      x.onclick = (e) => {
-        e.stopPropagation();
-        clearRecents([it]);
-      };
-      b.prepend(x);
-      row.append(b);
-    }
-    const foot = doc.createElement("div");
-    foot.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap";
-    const used = doc.createElement("span");
-    used.style.cssText = "font-size:11px;color:#8a8f98";
-    const ul = doc.createElement("span"),
-      uv = doc.createElement("span");
-    ul.textContent = "Space used";
-    const u = await usage();
-    uv.textContent = ": " + size(u.app) + " / " + size(u.all) + " ";
-    uv.setAttribute("data-idioma-nao", "");
-    const ut = doc.createElement("span");
-    ut.textContent = "total";
-    used.title = APP;
-    used.append(ul, uv, ut);
-    const clear = doc.createElement("button");
-    clear.type = "button";
-    clear.textContent = "Clear recents";
-    clear.style.cssText =
-      "font:12px/1.2 system-ui,-apple-system,sans-serif;padding:5px 10px;border-radius:8px;" +
-      "border:1px solid rgba(127,127,127,.45);background:transparent;color:inherit;cursor:pointer";
-    clear.onclick = () => clearRecents(items);
-    foot.append(used, clear);
+    for (const it of items) row.append(recentButton(it, card));
+    const foot = await recentFooter(items);
     box.replaceChildren(h, row, foot);
   }
 
@@ -743,33 +762,36 @@
     t.type === "file" &&
     !/^image\//.test(String(t.accept || "").trim()) &&
     !t.hasAttribute("data-inkdos-no-resume");
-  doc.addEventListener(
-    "change",
-    (e) => {
-      const t = e.target;
-      if (!appInput(t) || !t.files || !t.files[0]) return;
-      const file = t.files[0];
-      if (bypass === t || !ASK || !fileOpen) {
-        bypass = null;
-        opened(file);
-        return;
-      }
-      e.stopImmediatePropagation();
-      ask().then(async (choice) => {
-        if (choice === "tab" && (await toNewTab(file))) {
-          t.value = "";
+  function watchFileInputs() {
+    doc.addEventListener(
+      "change",
+      (e) => {
+        const t = e.target;
+        if (!appInput(t) || !t.files || !t.files[0]) return;
+        const file = t.files[0];
+        if (bypass === t || !ASK || !fileOpen) {
+          bypass = null;
+          opened(file);
           return;
         }
-        if (choice === "cancel") {
-          t.value = "";
-          return;
-        }
-        bypass = t;
-        t.dispatchEvent(new Event("change", { bubbles: true }));
-      });
-    },
-    true,
-  );
+        e.stopImmediatePropagation();
+        ask().then(async (choice) => {
+          if (choice === "tab" && (await toNewTab(file))) {
+            t.value = "";
+            return;
+          }
+          if (choice === "cancel") {
+            t.value = "";
+            return;
+          }
+          bypass = t;
+          t.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+      },
+      true,
+    );
+  }
+  watchFileInputs();
 
   // Puts a file into the app's input as if the user picked it.
   async function inject(file, input) {
@@ -781,25 +803,27 @@
     input.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
+  async function openHandedFile() {
+    const file = await takeHandOff(handed),
+      launch = g.InkDOSFileLaunch;
+    const input = file ? (launch && launch.compatibleInput ? launch.compatibleInput(file) : mainInput()) : null;
+    if (input && appInput(input)) {
+      try {
+        bypass = input;
+        await inject(file, input);
+      } catch (e) {
+        bypass = null;
+        console.warn("InkDOS: could not open the file in this tab", e);
+      }
+    }
+  }
+
   // ---- start: a tab opened for a file takes it from the hand-off; otherwise show the recent list
   g.addEventListener(
     "load",
     () =>
       setTimeout(async () => {
-        if (handed) {
-          const file = await takeHandOff(handed),
-            launch = g.InkDOSFileLaunch;
-          const input = file ? (launch && launch.compatibleInput ? launch.compatibleInput(file) : mainInput()) : null;
-          if (input && appInput(input)) {
-            try {
-              bypass = input;
-              await inject(file, input);
-            } catch (e) {
-              bypass = null;
-              console.warn("InkDOS: could not open the file in this tab", e);
-            }
-          }
-        }
+        if (handed) await openHandedFile();
         render();
       }, 0),
     { once: true },

@@ -1,0 +1,113 @@
+/* Look close to Word: tool ribbon in named groups, page ruler and highlighted page. */
+.formatbar {
+  align-items: stretch;
+  gap: 0;
+  padding-top: 4px;
+  padding-bottom: 2px;
+  background: var(--panel);
+}
+.formatbar .grupo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  padding: 0 6px;
+  border-right: 1px solid var(--line);
+}
+.formatbar .grupo:last-of-type {
+  border-right: 0;
+}
+.formatbar .grupo-itens {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1;
+}
+.formatbar .grupo-nome {
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+#formatbar .inkdos-picker[data-for="fontSelect"] {
+  width: 132px;
+  justify-content: flex-start;
+  overflow: hidden;
+}
+#formatbar .inkdos-picker[data-for="fontSelect"] .inkdos-picker-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 720px) {
+  .formatbar .grupo-nome {
+    display: none;
+  }
+}
+.ruler.regua-word {
+  position: relative;
+  display: block;
+  height: 22px;
+  padding: 0;
+  background: var(--bg);
+  --accent: #7b7b80;
+}
+.ruler.regua-word .ruler-track {
+  position: absolute;
+  top: 3px;
+  min-width: 0;
+  height: 16px;
+  border: 0;
+  background: none;
+}
+.ruler.regua-word .ruler-track::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--ml, 0px));
+  right: calc(-1 * var(--mr, 0px));
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--muted) 45%, transparent) 1px, transparent 1px)
+    calc(var(--ml, 0px) + var(--cm, 38px) / 2) 50% / calc(var(--cm, 38px)) 4px repeat-x,
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--muted) 22%, var(--panel)) var(--ml, 0px),
+      var(--panel) var(--ml, 0px) calc(100% - var(--mr, 0px)),
+      color-mix(in srgb, var(--muted) 22%, var(--panel)) calc(100% - var(--mr, 0px))
+    );
+  box-shadow: 0 0 0 1px var(--line);
+}
+.ruler.regua-word .ruler-label {
+  top: 3px;
+  z-index: 1;
+  font-size: 9px;
+}
+.ruler.regua-word .ruler-handle.first-line {
+  top: -1px;
+}
+.ruler.regua-word .ruler-handle.hanging,
+.ruler.regua-word .ruler-handle.right-indent {
+  bottom: 2px;
+}
+.ruler.regua-word .ruler-handle.left-block {
+  bottom: -2px;
+}
+:root:not([data-appearance-resolved="dark"]) :is(.viewport, .ruler.regua-word) {
+  background: #e3e4e8;
+}
+.ruler.regua-word {
+  border-bottom: 0;
+}
+.pages-host {
+  padding-top: 22px;
+}
+.page,
+.doc-page {
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.07),
+    0 2px 6px rgba(0, 0, 0, 0.16),
+    0 8px 24px rgba(0, 0, 0, 0.1);
+}

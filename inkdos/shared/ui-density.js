@@ -81,7 +81,7 @@
     if (!doc || !WORKSPACE || !SHARED_BASE) return;
     ensureStyle(SHARED_BASE + "localization/localization.css", "inkdosLocalizationStyles");
     ensureScript(SHARED_BASE + "localization/ui-localization.js", "inkdosLocalizationRuntime").catch(() => {});
-    ensureScript(SHARED_BASE + "localization/settings-strip.js", "inkdosSettingsStripRuntime").catch(() => {});
+    ensureScript(SHARED_BASE + "localization/settings-strip.js?v=1", "inkdosSettingsStripRuntime").catch(() => {});
   }
   if (doc?.documentElement) apply();
   if (doc) {

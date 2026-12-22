@@ -500,134 +500,119 @@
       card.appendChild(saveOption("Cancel", "plain", () => {}));
     });
   }
-  function installFrameActions() {
-    if (frameInstalled || !drawer) return;
-    const header = doc.querySelector("header.topbar,header.framebar,header");
-    const left = header?.querySelector(".frame-left");
-    if (!header || !left) return;
-    frameInstalled = true;
-    doc.documentElement.classList.add("inkdos-frame-actions");
-    const home = header.querySelector("a.inkdos-hub-link");
-    if (home && left.firstChild !== home) left.insertBefore(home, left.firstChild);
-    // InkDOS Hub 2026-11-22: a house next to "‹ Hub" goes back to this app's start screen (Recent list); while a file is open or a new one is being edited.
-    {
-      const R = () => root.InkDOSTabResume;
-      if (R()) {
-        const start = frameButton("home", "Start screen", () => {
-          R()?.home?.();
-        });
-        start.classList.add("inkdos-start-home");
-        home ? home.after(start) : left.insertBefore(start, left.firstChild);
-        const sync = () => {
-          start.hidden = !R()?.editing;
-        };
-        sync();
-        setInterval(sync, 700);
-      }
-    }
-    const open = drawerTarget(["openMenuBtn", "menuOpen", "openBtn"]),
-      save = drawerTarget(["saveMenuBtn", "menuSave", "saveBtn"]),
-      share = drawerTarget(["shareMenuBtn", "menuShare", "shareBtn"]);
-    // InkDOS Hub 2026-10-28: New, Open and Save sit in a ☰ menu (Whiteboard/Excalidraw menu format), next to
-    // "‹ InkDOS Hub"; the buttons are the same as before (proxyButton), they only move.
-    const create = drawerTarget(["newMenuBtn", "menuNew", "newBtn"]);
-    const label = (el, fb) =>
-      ((el.querySelector("span:not(.hint)") || el).textContent || fb).replace(/⌘.*/, "").trim() || fb;
-    const items = [
-      create && proxyButton("new", label(create, "New"), create),
-      open && proxyButton("open", label(open, "Open"), open),
-      save && proxyButton("save", label(save, "Save"), save),
-    ].filter(Boolean);
-    if (items.length) {
-      const menu = doc.createElement("div");
-      menu.className = "inkdos-hamburger";
-      menu.hidden = true;
-      menu.setAttribute("role", "menu");
-      const burger = frameButton("menu", "Menu", () => {
-        if (menu.hidden) {
-          const r = burger.getBoundingClientRect();
-          menu.style.top = r.bottom + 6 + "px";
-          menu.hidden = false;
-          menu.style.left = Math.max(8, r.right - menu.offsetWidth) + "px";
-        } else menu.hidden = true;
+  // InkDOS Hub 2026-11-22: a house next to "‹ Hub" goes back to this app's start screen (Recent list); while a file is open or a new one is being edited.
+  function addStartButton(left, home) {
+    const R = () => root.InkDOSTabResume;
+    if (R()) {
+      const start = frameButton("home", "Start screen", () => {
+        R()?.home?.();
       });
-      burger.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
-      // each button that enters the menu becomes a row (icon + name); the menu closes after the tap
-      const decorate = (b) => {
-        if (b.classList.contains("inkdos-menu-item")) return;
-        b.classList.remove("frame-btn");
-        b.classList.add("inkdos-frame-action", "inkdos-menu-item");
-        if (!b.querySelector(":scope>span")) {
-          const txt = b.textContent.trim();
-          for (const n of [...b.childNodes]) if (n.nodeType === 3) n.remove();
-          if (!b.querySelector("svg"))
-            b.insertAdjacentHTML(
-              "afterbegin",
-              '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>',
-            );
-          const t = doc.createElement("span");
-          t.textContent = txt || b.title || b.getAttribute("aria-label") || "";
-          b.appendChild(t);
-        }
-        b.setAttribute("role", "menuitem");
-        b.addEventListener("click", () =>
-          setTimeout(() => {
-            menu.hidden = true;
-          }, 0),
-        );
+      start.classList.add("inkdos-start-home");
+      home ? home.after(start) : left.insertBefore(start, left.firstChild);
+      const sync = () => {
+        start.hidden = !R()?.editing;
       };
-      for (const b of items) {
-        decorate(b);
-        menu.appendChild(b);
-      }
-      new MutationObserver(() => {
-        for (const b of menu.children) decorate(b);
-      }).observe(menu, { childList: true });
-      doc.body.appendChild(menu);
-      doc.addEventListener("pointerdown", (e) => {
-        if (!menu.hidden && !menu.contains(e.target) && !burger.contains(e.target)) menu.hidden = true;
-      });
-      header.__inkMenu = menu;
-      header.__inkBurger = burger;
-      {
-        const inp = header.children[1] && header.children[1].querySelector("input");
-        if (inp) {
-          const cv = doc.createElement("canvas").getContext("2d");
-          let last = null;
-          const sz = () => {
-            const cs = getComputedStyle(inp),
-              f = cs.font,
-              k = inp.value + "|" + f + "|" + cs.paddingLeft;
-            if (k === last) return;
-            last = k;
-            cv.font = f;
-            inp.style.width =
-              Math.ceil(
-                cv.measureText(inp.value || inp.placeholder || "").width +
-                  parseFloat(cs.paddingLeft) +
-                  parseFloat(cs.paddingRight) +
-                  6,
-              ) + "px";
-          };
-          inp.addEventListener("input", sz);
-          setInterval(sz, 400);
-          setTimeout(sz, 0);
-        }
-      }
-      {
-        const sides = () => [header.firstElementChild, header.lastElementChild];
-        const fit = () => {
-          const w = Math.max(...sides().map((e) => (e ? e.scrollWidth : 0)));
-          header.style.setProperty("--ink-side", Math.ceil(w) + "px");
-        };
-        if (window.ResizeObserver) {
-          const ro = new ResizeObserver(fit);
-          sides().forEach((e) => e && ro.observe(e));
-        }
-        setTimeout(fit, 0);
-      }
+      sync();
+      setInterval(sync, 700);
     }
-    // Brush (as in Pages): the editing bar is hidden and opens when the brush is tapped
+  }
+  // each button that enters the menu becomes a row (icon + name); the menu closes after the tap
+  function toMenuRow(b, menu) {
+    if (b.classList.contains("inkdos-menu-item")) return;
+    b.classList.remove("frame-btn");
+    b.classList.add("inkdos-frame-action", "inkdos-menu-item");
+    if (!b.querySelector(":scope>span")) {
+      const txt = b.textContent.trim();
+      for (const n of [...b.childNodes]) if (n.nodeType === 3) n.remove();
+      if (!b.querySelector("svg"))
+        b.insertAdjacentHTML(
+          "afterbegin",
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>',
+        );
+      const t = doc.createElement("span");
+      t.textContent = txt || b.title || b.getAttribute("aria-label") || "";
+      b.appendChild(t);
+    }
+    b.setAttribute("role", "menuitem");
+    b.addEventListener("click", () =>
+      setTimeout(() => {
+        menu.hidden = true;
+      }, 0),
+    );
+  }
+  // The title field is as wide as its text.
+  function fitTitleField(header) {
+    const inp = header.children[1] && header.children[1].querySelector("input");
+    if (inp) {
+      const cv = doc.createElement("canvas").getContext("2d");
+      let last = null;
+      const sz = () => {
+        const cs = getComputedStyle(inp),
+          f = cs.font,
+          k = inp.value + "|" + f + "|" + cs.paddingLeft;
+        if (k === last) return;
+        last = k;
+        cv.font = f;
+        inp.style.width =
+          Math.ceil(
+            cv.measureText(inp.value || inp.placeholder || "").width +
+              parseFloat(cs.paddingLeft) +
+              parseFloat(cs.paddingRight) +
+              6,
+          ) + "px";
+      };
+      inp.addEventListener("input", sz);
+      setInterval(sz, 400);
+      setTimeout(sz, 0);
+    }
+  }
+  // Both sides of the top bar get the same width, so the title stays in the middle.
+  function keepSidesEqual(header) {
+    const sides = () => [header.firstElementChild, header.lastElementChild];
+    const fit = () => {
+      const w = Math.max(...sides().map((e) => (e ? e.scrollWidth : 0)));
+      header.style.setProperty("--ink-side", Math.ceil(w) + "px");
+    };
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(fit);
+      sides().forEach((e) => e && ro.observe(e));
+    }
+    setTimeout(fit, 0);
+  }
+  // InkDOS Hub 2026-10-28: New, Open and Save sit in a ☰ menu (Whiteboard/Excalidraw menu format), next to
+  // "‹ InkDOS Hub"; the buttons are the same as before (proxyButton), they only move.
+  function addMenu(header, items) {
+    const menu = doc.createElement("div");
+    menu.className = "inkdos-hamburger";
+    menu.hidden = true;
+    menu.setAttribute("role", "menu");
+    const burger = frameButton("menu", "Menu", () => {
+      if (menu.hidden) {
+        const r = burger.getBoundingClientRect();
+        menu.style.top = r.bottom + 6 + "px";
+        menu.hidden = false;
+        menu.style.left = Math.max(8, r.right - menu.offsetWidth) + "px";
+      } else menu.hidden = true;
+    });
+    burger.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+    for (const b of items) {
+      toMenuRow(b, menu);
+      menu.appendChild(b);
+    }
+    new MutationObserver(() => {
+      for (const b of menu.children) toMenuRow(b, menu);
+    }).observe(menu, { childList: true });
+    doc.body.appendChild(menu);
+    doc.addEventListener("pointerdown", (e) => {
+      if (!menu.hidden && !menu.contains(e.target) && !burger.contains(e.target)) menu.hidden = true;
+    });
+    header.__inkMenu = menu;
+    header.__inkBurger = burger;
+    fitTitleField(header);
+    keepSidesEqual(header);
+  }
+  // Brush (as in Pages): the editing bar is hidden and opens when the brush is tapped
+  function addBrush(header) {
     const bar = doc.querySelector("#formatbar,#editbar,.toolstrip-shell");
     if (bar) {
       const KEY = "inkdoshub-edicao-aberta";
@@ -654,6 +639,8 @@
       set(v);
       header.__inkBrush = brush;
     }
+  }
+  function rightSide(header) {
     let right = header.querySelector(".frame-right");
     if (!right) {
       right = doc.createElement("div");
@@ -663,9 +650,9 @@
     right.removeAttribute("aria-hidden");
     right.classList.add("inkdos-frame-right");
     if (header.__inkBrush) right.appendChild(header.__inkBrush);
-    // InkDOS Hub: Appearance, Security and Share live in the ☰ menu (the brush and ☰ are the only buttons on the right)
-    const box = header.__inkMenu || right;
-    if (header.__inkBurger) right.appendChild(header.__inkBurger);
+    return right;
+  }
+  function addSettingsButtons(box) {
     const sun = frameButton("sun", "Appearance", () => {
       if (activeButton === sun && !popover.hidden) {
         closePopover();
@@ -684,6 +671,9 @@
       });
       box.appendChild(lock);
     }
+  }
+  // The drawer may get its Share button a little later: until then the menu shows a disabled one.
+  function addShareButton(box, share) {
     if (share) box.appendChild(proxyButton("share", "Share", share));
     else {
       const slot = frameButton("share", "Share", () => {});
@@ -701,6 +691,8 @@
         }
       }, 100);
     }
+  }
+  function addHelpButton() {
     const status = doc.querySelector("footer.statusbar,footer.bottom-shell,footer");
     if (status) {
       const help = frameButton("help", "Help", () => {
@@ -713,6 +705,8 @@
       help.classList.add("inkdos-status-help");
       status.appendChild(help);
     }
+  }
+  function closePopoverFromOutside() {
     doc.addEventListener(
       "pointerdown",
       (event) => {
@@ -730,6 +724,38 @@
         back?.focus?.();
       }
     });
+  }
+  function installFrameActions() {
+    if (frameInstalled || !drawer) return;
+    const header = doc.querySelector("header.topbar,header.framebar,header");
+    const left = header?.querySelector(".frame-left");
+    if (!header || !left) return;
+    frameInstalled = true;
+    doc.documentElement.classList.add("inkdos-frame-actions");
+    const home = header.querySelector("a.inkdos-hub-link");
+    if (home && left.firstChild !== home) left.insertBefore(home, left.firstChild);
+    addStartButton(left, home);
+    const open = drawerTarget(["openMenuBtn", "menuOpen", "openBtn"]),
+      save = drawerTarget(["saveMenuBtn", "menuSave", "saveBtn"]),
+      share = drawerTarget(["shareMenuBtn", "menuShare", "shareBtn"]);
+    const create = drawerTarget(["newMenuBtn", "menuNew", "newBtn"]);
+    const label = (el, fb) =>
+      ((el.querySelector("span:not(.hint)") || el).textContent || fb).replace(/⌘.*/, "").trim() || fb;
+    const items = [
+      create && proxyButton("new", label(create, "New"), create),
+      open && proxyButton("open", label(open, "Open"), open),
+      save && proxyButton("save", label(save, "Save"), save),
+    ].filter(Boolean);
+    if (items.length) addMenu(header, items);
+    addBrush(header);
+    const right = rightSide(header);
+    // InkDOS Hub: Appearance, Security and Share live in the ☰ menu (the brush and ☰ are the only buttons on the right)
+    const box = header.__inkMenu || right;
+    if (header.__inkBurger) right.appendChild(header.__inkBurger);
+    addSettingsButtons(box);
+    addShareButton(box, share);
+    addHelpButton();
+    closePopoverFromOutside();
   }
   function install() {
     if (!doc || !appContext() || strip) return false;

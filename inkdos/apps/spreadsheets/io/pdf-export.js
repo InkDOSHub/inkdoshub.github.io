@@ -147,22 +147,9 @@
     mediumDashed: 1.5,
     mediumDashDot: 1.5,
   };
-  async function renderSheet(L, sheet) {
-    const U = NS.GridPrintModel,
-      G = NS.GridGeometry;
-    if (!U || !G) throw new Error("Spreadsheet print model is unavailable.");
-    const mm = U.mergeMaps(sheet),
-      { maxR, maxC } = extent(sheet, U, mm);
-    if (maxR < 0) throw new Error("The active sheet is empty.");
-    const colX = [0],
-      rowY = [0];
-    for (let c = 0; c <= maxC; c++) colX.push(colX[c] + G.colWidth(sheet, c));
-    for (let r = 0; r <= maxR; r++) rowY.push(rowY[r] + G.rowHeight(sheet, r));
-    const W = colX[maxC + 1] * PX,
-      H = rowY[maxR + 1] * PX,
-      doc = await L.PDFDocument.create(),
-      page = doc.addPage([W, H]),
-      S = L.StandardFonts;
+  // The function that gives the font for a cell: Carlito in place of Calibri when it can be loaded.
+  async function embedFonts(L, doc) {
+    const S = L.StandardFonts;
     const fonts = {
       r: await doc.embedFont(S.Helvetica),
       b: await doc.embedFont(S.HelveticaBold),
@@ -177,15 +164,15 @@
       fonts.ci = await doc.embedFont(c.italic);
       fonts.cbi = await doc.embedFont(c.boldItalic);
     } catch (_) {}
-    const pick = (f = {}) => {
+    return (f = {}) => {
       const calibri = fonts.cr && (!f.name || /calibri|carlito/i.test(f.name));
       if (calibri) return f.bold && f.italic ? fonts.cbi : f.bold ? fonts.cb : f.italic ? fonts.ci : fonts.cr;
       return f.bold && f.italic ? fonts.bi : f.bold ? fonts.b : f.italic ? fonts.i : fonts.r;
     };
-    const X = (px) => px * PX,
-      Y = (px) => H - px * PX,
-      black = L.rgb(0, 0, 0),
-      cells = [];
+  }
+  // Every cell that is drawn, with its place in the grid; the cells under a merged one are left out.
+  function placeCells(sheet, mm, { maxR, maxC, colX, rowY }) {
+    const cells = [];
     for (let r = 0; r <= maxR; r++)
       for (let c = 0; c <= maxC; c++) {
         const key = root.LocalXLSX.encodeRef(r, c);
@@ -204,6 +191,10 @@
           merged: !!q,
         });
       }
+    return cells;
+  }
+  // The sheet being drawn (out): { L: pdf-lib, doc, page, sheet, U, mm: its merged cells, pick: fonts, X, Y, H, black }.
+  function drawFills({ L, page, X, Y }, cells) {
     for (const k of cells) {
       const fill = k.cell?.style?.fill;
       if (fill)
@@ -215,6 +206,8 @@
           color: rgb(L, fill, L.rgb(1, 1, 1)),
         });
     }
+  }
+  function drawBorders({ L, page, X, Y, black }, cells) {
     for (const k of cells) {
       const b = k.cell?.style?.border;
       if (!b) continue;
@@ -234,88 +227,120 @@
       line("left", k.x1, k.y1, k.x1, k.y2);
       line("right", k.x2, k.y1, k.x2, k.y2);
     }
-    for (const k of cells) {
-      const raw = U.display(k.cell);
-      if (!raw) continue;
-      const st = k.cell?.style || {},
-        f = st.font || {},
-        font = pick(f),
-        size = Number(f.size) || 11,
-        color = rgb(L, f.color, black),
-        text = safeText(font, raw);
-      const value = k.cell.calculated !== undefined && k.cell.calculated !== null ? k.cell.calculated : k.cell.v,
-        align = st.align && st.align !== "general" ? st.align : typeof value === "number" ? "right" : "left";
-      const ext = k.merged ? 0 : U.overflowExtent(sheet, mm, k.r, k.c, k.cell, raw, 1) || 0,
-        boxW = X(k.x2 - k.x1 + ext) - 2 * X(PAD),
-        boxTop = k.y1 * PX,
-        boxH = X(k.y2 - k.y1);
-      const lines = st.wrap ? wrapLines(font, text, size, boxW) : text.split("\n").map((t) => fit(font, t, size, boxW)),
-        lh = size * 1.2,
-        blockH = lines.length * lh;
-      let top =
-        st.vertical === "top"
-          ? boxTop + 2
-          : st.vertical === "center"
-            ? boxTop + (boxH - blockH) / 2
-            : boxTop + boxH - blockH - 2;
-      for (const ln of lines) {
-        const w = font.widthOfTextAtSize(ln, size),
-          left =
-            align === "center"
-              ? X(k.x1) + (X(k.x2 - k.x1) - w) / 2
-              : align === "right"
-                ? X(k.x2) - X(PAD) - w
-                : X(k.x1) + X(PAD);
-        page.drawText(ln, { x: left, y: H - (top + size * 0.95), size, font, color });
-        top += lh;
+  }
+  function drawText(out, k) {
+    const { L, page, sheet, U, mm, pick, X, H, black } = out;
+    const raw = U.display(k.cell);
+    if (!raw) return;
+    const st = k.cell?.style || {},
+      f = st.font || {},
+      font = pick(f),
+      size = Number(f.size) || 11,
+      color = rgb(L, f.color, black),
+      text = safeText(font, raw);
+    const value = k.cell.calculated !== undefined && k.cell.calculated !== null ? k.cell.calculated : k.cell.v,
+      align = st.align && st.align !== "general" ? st.align : typeof value === "number" ? "right" : "left";
+    const ext = k.merged ? 0 : U.overflowExtent(sheet, mm, k.r, k.c, k.cell, raw, 1) || 0,
+      boxW = X(k.x2 - k.x1 + ext) - 2 * X(PAD),
+      boxTop = k.y1 * PX,
+      boxH = X(k.y2 - k.y1);
+    const lines = st.wrap ? wrapLines(font, text, size, boxW) : text.split("\n").map((t) => fit(font, t, size, boxW)),
+      lh = size * 1.2,
+      blockH = lines.length * lh;
+    let top =
+      st.vertical === "top"
+        ? boxTop + 2
+        : st.vertical === "center"
+          ? boxTop + (boxH - blockH) / 2
+          : boxTop + boxH - blockH - 2;
+    for (const ln of lines) {
+      const w = font.widthOfTextAtSize(ln, size),
+        left =
+          align === "center"
+            ? X(k.x1) + (X(k.x2 - k.x1) - w) / 2
+            : align === "right"
+              ? X(k.x2) - X(PAD) - w
+              : X(k.x1) + X(PAD);
+      page.drawText(ln, { x: left, y: H - (top + size * 0.95), size, font, color });
+      top += lh;
+    }
+  }
+  async function drawImage({ doc, page, X, Y }, d, a, w, h) {
+    try {
+      const bytes = d.bytes instanceof Uint8Array ? d.bytes : new Uint8Array(d.bytes),
+        png = bytes[0] === 0x89,
+        img = png ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+      page.drawImage(img, { x: X(a.x), y: Y(a.y + h), width: X(w), height: X(h) });
+    } catch (_) {}
+  }
+  function drawShape({ L, page, pick, X, Y, H, black }, d, a, w, h) {
+    if (d.fill && d.fill !== "transparent")
+      page.drawRectangle({
+        x: X(a.x),
+        y: Y(a.y + h),
+        width: X(w),
+        height: X(h),
+        color: rgb(L, d.fill, L.rgb(1, 1, 1)),
+      });
+    if (d.line && d.line !== "#00000000" && d.lineWidth)
+      page.drawRectangle({
+        x: X(a.x),
+        y: Y(a.y + h),
+        width: X(w),
+        height: X(h),
+        borderColor: rgb(L, d.line, black),
+        borderWidth: Number(d.lineWidth) || 0.75,
+      });
+    if (d.text) {
+      const font = pick({ bold: !!d.bold }),
+        size = Number(d.fontSize) || 10;
+      let top = a.y * PX + 2;
+      for (const ln of wrapLines(font, safeText(font, d.text), size, X(w) - 4)) {
+        page.drawText(ln, { x: X(a.x) + 2, y: H - (top + size * 0.95), size, font, color: black });
+        top += size * 1.15;
       }
     }
+  }
+  async function drawDrawings(out, { maxR, maxC, colX, rowY }) {
     const point = (m) => ({
       x: colX[Math.min(maxC + 1, Math.max(0, Number(m.c) || 0))] + (Number(m.x) || 0),
       y: rowY[Math.min(maxR + 1, Math.max(0, Number(m.r) || 0))] + (Number(m.y) || 0),
     });
-    for (const d of sheet.drawings || []) {
+    for (const d of out.sheet.drawings || []) {
       if (!d.from) continue;
       const a = point(d.from),
         b = d.to ? point(d.to) : { x: a.x + 120, y: a.y + 60 },
         w = Math.max(1, b.x - a.x),
         h = Math.max(1, b.y - a.y);
-      if (d.kind === "image" && d.bytes) {
-        try {
-          const bytes = d.bytes instanceof Uint8Array ? d.bytes : new Uint8Array(d.bytes),
-            png = bytes[0] === 0x89,
-            img = png ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
-          page.drawImage(img, { x: X(a.x), y: Y(a.y + h), width: X(w), height: X(h) });
-        } catch (_) {}
-      } else if (d.kind === "shape") {
-        if (d.fill && d.fill !== "transparent")
-          page.drawRectangle({
-            x: X(a.x),
-            y: Y(a.y + h),
-            width: X(w),
-            height: X(h),
-            color: rgb(L, d.fill, L.rgb(1, 1, 1)),
-          });
-        if (d.line && d.line !== "#00000000" && d.lineWidth)
-          page.drawRectangle({
-            x: X(a.x),
-            y: Y(a.y + h),
-            width: X(w),
-            height: X(h),
-            borderColor: rgb(L, d.line, black),
-            borderWidth: Number(d.lineWidth) || 0.75,
-          });
-        if (d.text) {
-          const font = pick({ bold: !!d.bold }),
-            size = Number(d.fontSize) || 10;
-          let top = a.y * PX + 2;
-          for (const ln of wrapLines(font, safeText(font, d.text), size, X(w) - 4)) {
-            page.drawText(ln, { x: X(a.x) + 2, y: H - (top + size * 0.95), size, font, color: black });
-            top += size * 1.15;
-          }
-        }
-      }
+      if (d.kind === "image" && d.bytes) await drawImage(out, d, a, w, h);
+      else if (d.kind === "shape") drawShape(out, d, a, w, h);
     }
+  }
+  async function renderSheet(L, sheet) {
+    const U = NS.GridPrintModel,
+      G = NS.GridGeometry;
+    if (!U || !G) throw new Error("Spreadsheet print model is unavailable.");
+    const mm = U.mergeMaps(sheet),
+      { maxR, maxC } = extent(sheet, U, mm);
+    if (maxR < 0) throw new Error("The active sheet is empty.");
+    const colX = [0],
+      rowY = [0];
+    for (let c = 0; c <= maxC; c++) colX.push(colX[c] + G.colWidth(sheet, c));
+    for (let r = 0; r <= maxR; r++) rowY.push(rowY[r] + G.rowHeight(sheet, r));
+    const W = colX[maxC + 1] * PX,
+      H = rowY[maxR + 1] * PX,
+      doc = await L.PDFDocument.create(),
+      page = doc.addPage([W, H]);
+    const pick = await embedFonts(L, doc);
+    const X = (px) => px * PX,
+      Y = (px) => H - px * PX,
+      grid = { maxR, maxC, colX, rowY },
+      cells = placeCells(sheet, mm, grid),
+      out = { L, doc, page, sheet, U, mm, pick, X, Y, H, black: L.rgb(0, 0, 0) };
+    drawFills(out, cells);
+    drawBorders(out, cells);
+    for (const k of cells) drawText(out, k);
+    await drawDrawings(out, grid);
     const finished = await L.PDFDocument.load(await doc.save());
     return { doc: finished, page: finished.getPage(0), W, H, colX: colX.map(X), rowY: rowY.map(X) };
   }
