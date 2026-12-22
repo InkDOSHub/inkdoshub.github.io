@@ -523,7 +523,7 @@
     motor = new URLSearchParams(location.search).get("motor");
   function viaChip(pedido, prog) {
     return new Promise(function (ok, erro) {
-      var w = (chipW = new Worker("chip-worker.js?v=6"));
+      var w = (chipW = new Worker("chip-worker.js?v=7"));
       chipErro = erro;
       var fim = function () {
         document.removeEventListener("visibilitychange", vis);
