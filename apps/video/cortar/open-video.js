@@ -1,7 +1,7 @@
 // Video editor, opening: the video picked here or in the Video list, and an unfinished export to continue.
 const CutOpen = (function () {
   "use strict";
-  const { $, t, video, bib, state, desenhar, miniaturas } = CutTimeline;
+  const { $, t, video, bib, state, desenhar, miniaturas, openIn } = CutTimeline;
   const { trabalhos, apagarTrabalho, orfaos } = CutJournal;
   const { painel, fecharPainel } = CutChip;
   const { exportar } = CutExport;
@@ -216,7 +216,6 @@ const CutOpen = (function () {
     $("nome").textContent = state.item.nome;
     document.title = t("{name} · Edit video", { name: state.item.nome });
     state.url = URL.createObjectURL(state.item.blob);
-    video.src = state.url;
     video.addEventListener(
       "loadedmetadata",
       function () {
@@ -230,7 +229,7 @@ const CutOpen = (function () {
       },
       { once: true },
     );
-    video.addEventListener("error", function () {
+    openIn(video, state.url, function () {
       painel(t("Could not open the video"), t("The browser cannot play this format."), null, [
         {
           texto: t("Back"),
