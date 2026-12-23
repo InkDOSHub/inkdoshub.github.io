@@ -26,20 +26,20 @@ python3 -m http.server 8000   # open http://127.0.0.1:8000/
 
 ## Where things are
 
-| Folder or file                          | What it is                                                                                                                                                                             |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.html`, `inicio/`                 | the home page: app list, launcher, guide, offline copy                                                                                                                                 |
-| `assets/`                               | code and styles every page shares: top bar, theme, language, icons, file manager, job list                                                                                             |
-| `apps/<name>/`                          | one folder per app of the Hub (video, photo, music, recorder, zip, security, ...), each with its `index.html`                                                                          |
-| `inkdos/apps/<name>/`                   | the office apps: Documents, Spreadsheets, Presentations, PDF, EPUB, Text. In each: `app.js` starts it, `io/` opens and saves files, `ui/` is the interface, `view/` draws the document |
-| `inkdos/shared/`                        | code the office apps share: translations, crash recovery, resume, full screen                                                                                                          |
-| `visualizadores/`                       | the viewers that open a file without an editor                                                                                                                                         |
-| `idiomas/`                              | translations of the Hub, one file per language                                                                                                                                         |
-| `terminal/`, `windows/`                 | the entry to the terminal, and the Windows page and its transfer program                                                                                                               |
-| `sw-portal.js`, `worker.js`, `_headers` | offline copy in the browser, the server side, and the response headers                                                                                                                 |
-| `testes/`                               | tests that run on the device, in the browser                                                                                                                                           |
-| `tests/`, `tools/testes/`               | tests that run on a computer or in CI                                                                                                                                                  |
-| `tools/`                                | scripts for whoever works on the code; nothing here is served to the apps                                                                                                              |
+| Folder or file | What it is |
+|---|---|
+| `index.html`, `inicio/` | the home page: app list, launcher, guide, offline copy |
+| `assets/` | code and styles every page shares: top bar, theme, language, icons, file manager, job list |
+| `apps/<name>/` | one folder per app of the Hub (video, photo, music, recorder, zip, security, ...), each with its `index.html` |
+| `inkdos/apps/<name>/` | the office apps: Documents, Spreadsheets, Presentations, PDF, EPUB, Text. In each: `app.js` starts it, `io/` opens and saves files, `ui/` is the interface, `view/` draws the document |
+| `inkdos/shared/` | code the office apps share: translations, crash recovery, resume, full screen |
+| `visualizadores/` | the viewers that open a file without an editor |
+| `idiomas/` | translations of the Hub, one file per language |
+| `terminal/`, `windows/` | the entry to the terminal, and the Windows page and its transfer program |
+| `sw-portal.js`, `worker.js`, `_headers` | offline copy in the browser, the server side, and the response headers |
+| `testes/` | tests that run on the device, in the browser |
+| `tests/`, `tools/testes/` | tests that run on a computer or in CI |
+| `tools/` | scripts for whoever works on the code; nothing here is served to the apps |
 
 Code of other projects is never edited here. The list is the `!` lines of `biome.json`.
 
