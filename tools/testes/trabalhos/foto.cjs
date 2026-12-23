@@ -7,8 +7,12 @@ const fs = require("fs"),
   http = require("http"),
   path = require("path");
 const [root, foto, modo, saida] = process.argv.slice(2);
-const editor = "editor.js";
-const html = `<!doctype html><body><div id="edicao"></div><script src="/apps/foto/${editor || "editor.js"}"></script></body>`;
+// the editor alone, without the Photos page: the same files in the same order as apps/foto/index.html loads them
+const photos = fs.readFileSync(path.join(root, "apps/foto/index.html"), "utf8");
+const scripts = [...photos.matchAll(/src="(edit[\w-]*\.js)/g)].map(
+  ([, file]) => `<script src="/apps/foto/${file}"></script>`,
+);
+const html = `<!doctype html><body><div id="edicao"></div>${scripts.join("")}</body>`;
 (async () => {
   const srv = http
     .createServer((q, r) => {

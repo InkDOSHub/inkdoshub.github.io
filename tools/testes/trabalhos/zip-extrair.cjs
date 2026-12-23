@@ -8,7 +8,8 @@ const fs = require("fs"),
   path = require("path"),
   crypto = require("crypto");
 const [root, arq, killAt] = process.argv.slice(2);
-(async () => {
+// serves the site folder
+function serveSite() {
   const T = {
     ".js": "text/javascript",
     ".html": "text/html",
@@ -17,7 +18,7 @@ const [root, arq, killAt] = process.argv.slice(2);
     ".wasm": "application/wasm",
     ".svg": "image/svg+xml",
   };
-  const srv = http
+  return http
     .createServer((q, r) => {
       let f = path.join(root, decodeURIComponent(q.url.split("?")[0]));
       if (f.endsWith("/")) f += "index.html";
@@ -31,6 +32,107 @@ const [root, arq, killAt] = process.argv.slice(2);
       });
     })
     .listen(8768);
+}
+// what the page says now
+const st = (p) =>
+  p.evaluate(
+    () =>
+      (document.getElementById("trab-texto") || {}).textContent + " | " + document.getElementById("msg").textContent,
+  );
+
+// after "Continue": prints the progress until the job ends
+async function followJob(p) {
+  for (
+    let i = 0;
+    i < 40 &&
+    !(await p.evaluate(
+      () =>
+        /extracted:|Ready:/.test(document.getElementById("pronto").textContent) ||
+        /incomplete|error|failed/i.test(document.getElementById("msg").textContent),
+    ));
+    i++
+  ) {
+    await p.waitForTimeout(i < 3 ? 10000 : 60000);
+    console.log(
+      "t",
+      i,
+      await st(p),
+      "| pronto:",
+      await p.evaluate(
+        () =>
+          document.getElementById("pronto").hidden + " " + document.getElementById("pronto").textContent.slice(0, 80),
+      ),
+    );
+  }
+}
+async function printAfter(p) {
+  console.log(
+    "after:",
+    await st(p),
+    "|",
+    await p.evaluate(() => document.getElementById("arq-info").textContent),
+    "| trab",
+    JSON.stringify(
+      await p.evaluate(async () => {
+        const o = [];
+        try {
+          for await (const [m, h] of (
+            await (await navigator.storage.getDirectory()).getDirectoryHandle("trabalhos")
+          ).entries())
+            o.push(m + " " + (await h.getFile()).size);
+        } catch (_) {}
+        return o;
+      }),
+    ),
+  );
+}
+// SHA-256 of every file that the page extracted
+async function extractedSums(p) {
+  return p.evaluate(async () => {
+    const r = await navigator.storage.getDirectory(),
+      z = await r.getDirectoryHandle("zip"),
+      out = [];
+    async function anda(d, pre) {
+      for await (const [n, h] of d.entries()) {
+        if (h.kind === "directory") await anda(h, pre + n + "/");
+        else {
+          const f = await h.getFile();
+          const x = new Uint8Array(await crypto.subtle.digest("SHA-256", await f.arrayBuffer()));
+          out.push([...x].map((v) => v.toString(16).padStart(2, "0")).join("") + "  ./" + pre + n);
+        }
+      }
+    }
+    for await (const [n, h] of z.entries()) await anda(h, "");
+    return out.sort((a, b) => a.slice(66).localeCompare(b.slice(66)));
+  });
+}
+function compareSums(sums) {
+  const want = fs
+    .readFileSync(path.join(path.dirname(arq), "sums.txt"), "utf8")
+    .trim()
+    .split("\n")
+    .sort((a, b) => a.slice(66).localeCompare(b.slice(66)));
+  const nz = (l) => l.replace(/  \.\//, "  "),
+    got = new Set(sums.map(nz)),
+    bad = want.map(nz).filter((l) => !got.has(l)); // the same 'hash  name' form on both sides
+  console.log(
+    "files",
+    sums.length,
+    "of",
+    want.length,
+    "all equal:",
+    sums.length === want.length && !bad.length,
+    bad.length
+      ? "differ: " +
+          bad
+            .slice(0, 5)
+            .map((l) => l.slice(66))
+            .join(", ")
+      : "",
+  );
+}
+(async () => {
+  const srv = serveSite();
   const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(require("os").tmpdir(), "tj-")), {});
   const b = ctx;
   await ctx.newPage();
@@ -40,11 +142,6 @@ const [root, arq, killAt] = process.argv.slice(2);
     window.showSaveFilePicker = undefined;
   });
   const U = "http://localhost:8768/apps/zip/";
-  const st = (p) =>
-    p.evaluate(
-      () =>
-        (document.getElementById("trab-texto") || {}).textContent + " | " + document.getElementById("msg").textContent,
-    );
   let p = await ctx.newPage();
   p.on("console", (m) => {
     if (m.type() === "error") console.log("console:", m.text().slice(0, 200));
@@ -85,47 +182,8 @@ const [root, arq, killAt] = process.argv.slice(2);
       console.log("asked to choose again");
       await fc.setFiles(arq);
     } else console.log("continued alone");
-    for (
-      let i = 0;
-      i < 40 &&
-      !(await p.evaluate(
-        () =>
-          /extracted:|Ready:/.test(document.getElementById("pronto").textContent) ||
-          /incomplete|error|failed/i.test(document.getElementById("msg").textContent),
-      ));
-      i++
-    ) {
-      await p.waitForTimeout(i < 3 ? 10000 : 60000);
-      console.log(
-        "t",
-        i,
-        await st(p),
-        "| pronto:",
-        await p.evaluate(
-          () =>
-            document.getElementById("pronto").hidden + " " + document.getElementById("pronto").textContent.slice(0, 80),
-        ),
-      );
-    }
-    console.log(
-      "after:",
-      await st(p),
-      "|",
-      await p.evaluate(() => document.getElementById("arq-info").textContent),
-      "| trab",
-      JSON.stringify(
-        await p.evaluate(async () => {
-          const o = [];
-          try {
-            for await (const [m, h] of (
-              await (await navigator.storage.getDirectory()).getDirectoryHandle("trabalhos")
-            ).entries())
-              o.push(m + " " + (await h.getFile()).size);
-          } catch (_) {}
-          return o;
-        }),
-      ),
-    );
+    await followJob(p);
+    await printAfter(p);
   }
   await p.waitForFunction(
     () =>
@@ -142,46 +200,7 @@ const [root, arq, killAt] = process.argv.slice(2);
     "| s",
     Math.round((Date.now() - t0) / 1000),
   );
-  const sums = await p.evaluate(async () => {
-    const r = await navigator.storage.getDirectory(),
-      z = await r.getDirectoryHandle("zip"),
-      out = [];
-    async function anda(d, pre) {
-      for await (const [n, h] of d.entries()) {
-        if (h.kind === "directory") await anda(h, pre + n + "/");
-        else {
-          const f = await h.getFile();
-          const x = new Uint8Array(await crypto.subtle.digest("SHA-256", await f.arrayBuffer()));
-          out.push([...x].map((v) => v.toString(16).padStart(2, "0")).join("") + "  ./" + pre + n);
-        }
-      }
-    }
-    for await (const [n, h] of z.entries()) await anda(h, "");
-    return out.sort((a, b) => a.slice(66).localeCompare(b.slice(66)));
-  });
-  const want = fs
-    .readFileSync(path.join(path.dirname(arq), "sums.txt"), "utf8")
-    .trim()
-    .split("\n")
-    .sort((a, b) => a.slice(66).localeCompare(b.slice(66)));
-  const nz = (l) => l.replace(/  \.\//, "  "),
-    got = new Set(sums.map(nz)),
-    bad = want.map(nz).filter((l) => !got.has(l)); // the same 'hash  name' form on both sides
-  console.log(
-    "files",
-    sums.length,
-    "of",
-    want.length,
-    "all equal:",
-    sums.length === want.length && !bad.length,
-    bad.length
-      ? "differ: " +
-          bad
-            .slice(0, 5)
-            .map((l) => l.slice(66))
-            .join(", ")
-      : "",
-  );
+  compareSums(await extractedSums(p));
   console.log(
     "trabalhos:",
     JSON.stringify(
