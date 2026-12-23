@@ -1,0 +1,40 @@
+name: VIDEO-CONTINUE the kept copy opens after Continue
+# In WebKit the copy of an unfinished export sometimes answered "Could not open the video" (runs 50153784424, 51169076872).
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/video-continue.yml', 'tools/testes/trabalhos/video-continue.cjs', 'apps/video/cortar/**',
+            'assets/trabalhos.js', 'assets/disco-worker.js']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  continue:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, chromium]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Playwright 1.65.1
+        timeout-minutes: 12
+        uses: ./.github/actions/playwright
+        with:
+          browsers: ${{ matrix.browser }}
+      - name: Video (the one of video-ffmpeg in trabalhos.yml)
+        run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          ffmpeg -v error -y -f lavfi -i testsrc2=size=1920x1080:rate=30 -f lavfi -i sine=f=300 -t 75 \
+            -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -shortest /tmp/v.mp4
+      - name: Continue [CI-${{ matrix.browser }}]
+        env: { BROWSER: '${{ matrix.browser }}', ROUNDS: '30' }
+        run: |
+          set -o pipefail
+          timeout 600 node tools/testes/trabalhos/video-continue.cjs "$PWD" /tmp/v.mp4 2>&1 | tee run.log
+      - name: Summary
+        if: always()
+        run: sed -n '/=== SUMMARY ===/,$p' run.log | tee -a "$GITHUB_STEP_SUMMARY"
