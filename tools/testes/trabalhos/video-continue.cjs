@@ -118,7 +118,8 @@ async function tapContinue(context, address, spoil) {
 }
 
 async function realRounds(context, address) {
-  let opened = 0;
+  let opened = 0,
+    rescued = 0;
   for (let round = 1; round <= ROUNDS; round++) {
     const result = await tapContinue(context, address, false);
     const { page } = result;
@@ -127,11 +128,12 @@ async function realRounds(context, address) {
     const errors = await page.evaluate(() => window.__errors);
     const good = /Exporting/.test(result.title);
     if (good) opened++;
+    if (good && errors.length) rescued++;
     console.log(`round ${round}: ${result.title}, ${result.ms} ms, player errors ${JSON.stringify(errors)}`);
     if (!good) console.log("  tried again:", JSON.stringify(await page.evaluate(tryAgain, { job: JOB, name: NAME })));
     await page.close();
   }
-  return opened;
+  return { opened, rescued };
 }
 
 (async () => {
@@ -148,8 +150,11 @@ async function realRounds(context, address) {
   const lines = [];
   const check = (good, text) => lines.push([good, `${good ? "OK  " : "FAIL"} ${text}`]);
 
-  const opened = await realRounds(context, address);
-  check(opened === ROUNDS, `real: the kept copy opened ${opened} of ${ROUNDS} times (bigger is better)`);
+  const { opened, rescued } = await realRounds(context, address);
+  check(
+    opened === ROUNDS,
+    `real: the kept copy opened ${opened} of ${ROUNDS} times (bigger is better), ${rescued} of them after another try`,
+  );
 
   const forced = await tapContinue(context, address, true);
   check(/Exporting/.test(forced.title), `forced: first load fails, then "${forced.title}" after ${forced.ms} ms`);
