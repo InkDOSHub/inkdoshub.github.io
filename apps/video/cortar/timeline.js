@@ -55,6 +55,25 @@ const CutTimeline = (function () {
     });
   }
 
+  /* ---------- Open a video in a player ---------- */
+  // WebKit for Linux now and then reads the wrong bytes of a good file and calls it invalid (MediaError 4); the next try
+  // reads it well. So a file is refused only after OPEN_TRIES tries. onRefused: what to do then, if anything.
+  const OPEN_TRIES = 5;
+  function openIn(player, address, onRefused) {
+    let tries = 1;
+    function failed() {
+      if (tries === OPEN_TRIES) {
+        if (onRefused) onRefused();
+        return;
+      }
+      setTimeout(function () {
+        if (player.onerror === failed) player.src = address; // unless the player got another video meanwhile
+      }, 200 * tries++);
+    }
+    player.onerror = failed;
+    player.src = address;
+  }
+
   /* ---------- Miniaturas na faixa ---------- */
   function miniaturas() {
     var c = $("miniaturas"),
@@ -70,9 +89,10 @@ const CutTimeline = (function () {
     v.muted = true;
     v.playsInline = true;
     v.preload = "auto";
-    v.src = state.url;
+    openIn(v, state.url);
     function proximo() {
       if (i >= n) {
+        v.onerror = null;
         v.removeAttribute("src");
         v.load();
         return;
@@ -86,7 +106,7 @@ const CutTimeline = (function () {
       i++;
       proximo();
     });
-    v.addEventListener("loadeddata", proximo, { once: true });
+    v.addEventListener("loadeddata", proximo); // again after a new try
   }
 
   /* ---------- Dragging the handles ---------- */
@@ -185,5 +205,5 @@ const CutTimeline = (function () {
     desenhar();
   });
 
-  return { $, t, video, bib, desenhar, miniaturas, state };
+  return { $, t, video, bib, desenhar, miniaturas, openIn, state };
 })();
