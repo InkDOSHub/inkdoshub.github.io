@@ -272,19 +272,146 @@
       fail("invalid-zip", "ZIP64 entry is missing its ZIP64 extra field");
     return {};
   }
+  function toArrayBuffer(buffer) {
+    return buffer instanceof ArrayBuffer
+      ? buffer
+      : buffer && buffer.buffer instanceof ArrayBuffer
+        ? buffer.buffer.slice(
+            buffer.byteOffset || 0,
+            (buffer.byteOffset || 0) + (buffer.byteLength || buffer.length || 0),
+          )
+        : null;
+  }
+  // The fields of an entry of the list at the end of the ZIP; p: its place.
+  function readCentralEntry(bytes, view, p, end) {
+    if (p + 46 > end || u32(view, p) !== 0x02014b50) fail("invalid-zip", "Invalid ZIP central directory entry");
+    const flags = u16(view, p + 8),
+      method = u16(view, p + 10),
+      crc = u32(view, p + 16),
+      rawCompSize = u32(view, p + 20),
+      rawSize = u32(view, p + 24),
+      nameLen = u16(view, p + 28),
+      extraLen = u16(view, p + 30),
+      commentLen = u16(view, p + 32),
+      rawDiskStart = u16(view, p + 34),
+      rawLocalOffset = u32(view, p + 42);
+    if (flags & 1) fail("encrypted", "Encrypted/DRM ZIP entries are not supported");
+    if (flags & 0x40) fail("encrypted", "Strong-encryption ZIP entries are not supported");
+    if (method !== 0 && method !== 8) fail("compression", "Unsupported ZIP compression method " + method);
+    if (p + 46 + nameLen + extraLen + commentLen > end)
+      fail("invalid-zip", "ZIP central entry exceeds directory bounds");
+    const need = {
+        size: rawSize === 0xffffffff,
+        compSize: rawCompSize === 0xffffffff,
+        localOffset: rawLocalOffset === 0xffffffff,
+        diskStart: rawDiskStart === 0xffff,
+      },
+      z = zip64EntryValues(bytes, view, p + 46 + nameLen, extraLen, need);
+    const compSize = need.compSize ? z.compSize : rawCompSize,
+      size = need.size ? z.size : rawSize,
+      localOffset = need.localOffset ? z.localOffset : rawLocalOffset,
+      diskStart = need.diskStart ? z.diskStart : rawDiskStart;
+    if (diskStart) fail("multidisk", "Multi-disk entry is not supported");
+    const centralName = decodedEntryName(bytes, view, p + 46, nameLen, p + 46 + nameLen, extraLen, flags),
+      rawName = centralName.rawName,
+      path = normalizePath(centralName.name),
+      isDirectory = centralName.name.endsWith("/");
+    return {
+      path,
+      rawName,
+      isDirectory,
+      flags,
+      method,
+      crc,
+      compSize,
+      size,
+      localOffset,
+      next: p + 46 + nameLen + extraLen + commentLen,
+    };
+  }
+  // The place of the data of an entry, after checking that the header in front of it says the same name
+  function locateData(bytes, view, { path, localOffset, compSize }, centralOffset) {
+    if (localOffset + 30 > centralOffset || u32(view, localOffset) !== 0x04034b50)
+      fail("invalid-zip", "ZIP local header is invalid for " + path);
+    const localFlags = u16(view, localOffset + 6),
+      localNameLen = u16(view, localOffset + 26),
+      localExtraLen = u16(view, localOffset + 28),
+      dataStart = localOffset + 30 + localNameLen + localExtraLen;
+    if (dataStart + compSize > centralOffset) fail("invalid-zip", "ZIP entry data overlaps central directory: " + path);
+    const localEntryName = decodedEntryName(
+        bytes,
+        view,
+        localOffset + 30,
+        localNameLen,
+        localOffset + 30 + localNameLen,
+        localExtraLen,
+        localFlags,
+      ),
+      localName = normalizePath(localEntryName.name);
+    if (localName !== path) fail("invalid-zip", "ZIP local/central path mismatch: " + path);
+    return dataStart;
+  }
+  // The files of the ZIP by path and in order. b: the limits (sizes, how much a file may grow).
+  function readEntries(bytes, view, { count, centralSize, centralOffset }, b, signal) {
+    const entries = new Map(),
+      ordered = [],
+      end = centralOffset + centralSize;
+    let p = centralOffset,
+      totalUncompressed = 0;
+    for (let i = 0; i < count; i++) {
+      abort(signal);
+      const entry = readCentralEntry(bytes, view, p, end),
+        { path, size, compSize } = entry;
+      if (entries.has(path)) fail("duplicate-path", "Duplicate normalized ZIP path: " + path);
+      if (size > b.maxEntryUncompressedBytes) fail("entry-budget", "ZIP entry exceeds single-entry budget: " + path);
+      totalUncompressed += size;
+      if (totalUncompressed > b.maxTotalUncompressedBytes)
+        fail("expanded-budget", "EPUB declared expanded bytes exceed provisional budget");
+      if (size > 1024 && compSize > 0 && size / compSize > b.maxCompressionRatio)
+        fail("compression-ratio", "Suspicious compression ratio in " + path);
+      const dataStart = locateData(bytes, view, entry, centralOffset),
+        rec = Object.freeze({
+          path,
+          rawName: entry.rawName,
+          method: entry.method,
+          flags: entry.flags,
+          crc32: entry.crc >>> 0,
+          compressedSize: compSize,
+          uncompressedSize: size,
+          localOffset: entry.localOffset,
+          dataStart,
+          isDirectory: entry.isDirectory,
+        });
+      entries.set(path, rec);
+      ordered.push(rec);
+      p = entry.next;
+    }
+    if (p !== end) fail("invalid-zip", "ZIP central directory size does not match parsed entries");
+    return { entries, ordered, totalUncompressed };
+  }
+  // read(path): the bytes of a file, checked and kept for the next time
+  function entryReader(bytes, entries, signal) {
+    const cache = new Map();
+    return async function read(path, readOptions = {}) {
+      abort(readOptions.signal || signal);
+      const safe = normalizePath(path),
+        rec = entries.get(safe);
+      if (!rec || rec.isDirectory) fail("missing-entry", "EPUB entry not found: " + safe);
+      if (cache.has(safe)) return cache.get(safe).slice();
+      const raw = bytes.slice(rec.dataStart, rec.dataStart + rec.compressedSize);
+      let out = rec.method === 0 ? raw : await inflateRaw(raw, readOptions.signal || signal, rec.uncompressedSize);
+      abort(readOptions.signal || signal);
+      if (out.length !== rec.uncompressedSize) fail("size-mismatch", "Uncompressed size mismatch for " + safe);
+      if (crc32(out) !== rec.crc32) fail("crc-mismatch", "CRC-32 mismatch for " + safe);
+      cache.set(safe, out.slice());
+      return out.slice();
+    };
+  }
   async function open(buffer, options = {}) {
     const signal = options.signal || null,
       b = { ...DEFAULT_BUDGETS, ...(options.budgets || {}) };
     abort(signal);
-    const ab =
-      buffer instanceof ArrayBuffer
-        ? buffer
-        : buffer && buffer.buffer instanceof ArrayBuffer
-          ? buffer.buffer.slice(
-              buffer.byteOffset || 0,
-              (buffer.byteOffset || 0) + (buffer.byteLength || buffer.length || 0),
-            )
-          : null;
+    const ab = toArrayBuffer(buffer);
     if (!ab) fail("invalid-input", "EPUB input must be an ArrayBuffer or typed array");
     if (ab.byteLength <= 0) fail("empty-file", "The selected file is empty");
     if (ab.byteLength > b.maxInputBytes)
@@ -298,104 +425,8 @@
     if (count < 1 || count > b.maxEntries) fail("entry-budget", "EPUB entry count exceeds the provisional budget");
     if (centralOffset + centralSize > eocd || centralOffset < 0)
       fail("invalid-zip", "ZIP central directory is out of bounds");
-    let p = centralOffset,
-      totalUncompressed = 0;
-    const entries = new Map(),
-      ordered = [];
-    for (let i = 0; i < count; i++) {
-      abort(signal);
-      if (p + 46 > centralOffset + centralSize || u32(view, p) !== 0x02014b50)
-        fail("invalid-zip", "Invalid ZIP central directory entry");
-      const flags = u16(view, p + 8),
-        method = u16(view, p + 10),
-        crc = u32(view, p + 16),
-        rawCompSize = u32(view, p + 20),
-        rawSize = u32(view, p + 24),
-        nameLen = u16(view, p + 28),
-        extraLen = u16(view, p + 30),
-        commentLen = u16(view, p + 32),
-        rawDiskStart = u16(view, p + 34),
-        rawLocalOffset = u32(view, p + 42);
-      if (flags & 1) fail("encrypted", "Encrypted/DRM ZIP entries are not supported");
-      if (flags & 0x40) fail("encrypted", "Strong-encryption ZIP entries are not supported");
-      if (method !== 0 && method !== 8) fail("compression", "Unsupported ZIP compression method " + method);
-      if (p + 46 + nameLen + extraLen + commentLen > centralOffset + centralSize)
-        fail("invalid-zip", "ZIP central entry exceeds directory bounds");
-      const need = {
-          size: rawSize === 0xffffffff,
-          compSize: rawCompSize === 0xffffffff,
-          localOffset: rawLocalOffset === 0xffffffff,
-          diskStart: rawDiskStart === 0xffff,
-        },
-        z = zip64EntryValues(bytes, view, p + 46 + nameLen, extraLen, need);
-      const compSize = need.compSize ? z.compSize : rawCompSize,
-        size = need.size ? z.size : rawSize,
-        localOffset = need.localOffset ? z.localOffset : rawLocalOffset,
-        diskStart = need.diskStart ? z.diskStart : rawDiskStart;
-      if (diskStart) fail("multidisk", "Multi-disk entry is not supported");
-      const centralName = decodedEntryName(bytes, view, p + 46, nameLen, p + 46 + nameLen, extraLen, flags),
-        rawName = centralName.rawName,
-        path = normalizePath(centralName.name),
-        isDirectory = centralName.name.endsWith("/");
-      if (entries.has(path)) fail("duplicate-path", "Duplicate normalized ZIP path: " + path);
-      if (size > b.maxEntryUncompressedBytes) fail("entry-budget", "ZIP entry exceeds single-entry budget: " + path);
-      totalUncompressed += size;
-      if (totalUncompressed > b.maxTotalUncompressedBytes)
-        fail("expanded-budget", "EPUB declared expanded bytes exceed provisional budget");
-      if (size > 1024 && compSize > 0 && size / compSize > b.maxCompressionRatio)
-        fail("compression-ratio", "Suspicious compression ratio in " + path);
-      if (localOffset + 30 > centralOffset || u32(view, localOffset) !== 0x04034b50)
-        fail("invalid-zip", "ZIP local header is invalid for " + path);
-      const localFlags = u16(view, localOffset + 6),
-        localNameLen = u16(view, localOffset + 26),
-        localExtraLen = u16(view, localOffset + 28),
-        dataStart = localOffset + 30 + localNameLen + localExtraLen;
-      if (dataStart + compSize > centralOffset)
-        fail("invalid-zip", "ZIP entry data overlaps central directory: " + path);
-      const localEntryName = decodedEntryName(
-          bytes,
-          view,
-          localOffset + 30,
-          localNameLen,
-          localOffset + 30 + localNameLen,
-          localExtraLen,
-          localFlags,
-        ),
-        localName = normalizePath(localEntryName.name);
-      if (localName !== path) fail("invalid-zip", "ZIP local/central path mismatch: " + path);
-      const rec = Object.freeze({
-        path,
-        rawName,
-        method,
-        flags,
-        crc32: crc >>> 0,
-        compressedSize: compSize,
-        uncompressedSize: size,
-        localOffset,
-        dataStart,
-        isDirectory,
-      });
-      entries.set(path, rec);
-      ordered.push(rec);
-      p += 46 + nameLen + extraLen + commentLen;
-    }
-    if (p !== centralOffset + centralSize)
-      fail("invalid-zip", "ZIP central directory size does not match parsed entries");
-    const cache = new Map();
-    async function read(path, readOptions = {}) {
-      abort(readOptions.signal || signal);
-      const safe = normalizePath(path),
-        rec = entries.get(safe);
-      if (!rec || rec.isDirectory) fail("missing-entry", "EPUB entry not found: " + safe);
-      if (cache.has(safe)) return cache.get(safe).slice();
-      const raw = bytes.slice(rec.dataStart, rec.dataStart + rec.compressedSize);
-      let out = rec.method === 0 ? raw : await inflateRaw(raw, readOptions.signal || signal, rec.uncompressedSize);
-      abort(readOptions.signal || signal);
-      if (out.length !== rec.uncompressedSize) fail("size-mismatch", "Uncompressed size mismatch for " + safe);
-      if (crc32(out) !== rec.crc32) fail("crc-mismatch", "CRC-32 mismatch for " + safe);
-      cache.set(safe, out.slice());
-      return out.slice();
-    }
+    const { entries, ordered, totalUncompressed } = readEntries(bytes, view, dir, b, signal),
+      read = entryReader(bytes, entries, signal);
     const mimeRec = entries.get("mimetype");
     if (!mimeRec || mimeRec.method !== 0 || mimeRec.localOffset !== 0)
       fail("epub-mimetype", "EPUB mimetype must be the first stored ZIP entry");

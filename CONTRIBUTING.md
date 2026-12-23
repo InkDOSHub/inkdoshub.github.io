@@ -69,6 +69,7 @@ node tools/style.mjs same              # for a pull request that only formats: p
 node tests/pages-same.mjs              # opens every page before and after the change and compares them (needs Playwright)
 node tests/apps-same.mjs [NAME]        # uses the apps (zip, InkTools, PDF security, video, photo, home) before and after
                                        # the change and compares every step; the scenarios are in app-scenarios.mjs
+node tests/office-same.mjs             # the same for the office apps: files read and written, and every button pressed
 ```
 
 ## Pull requests

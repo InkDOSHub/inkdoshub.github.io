@@ -1,0 +1,40 @@
+/* Office-style ribbon: groups with the name below. */
+#toolbar.toolstrip {
+  height: auto;
+  min-height: 44px;
+  align-items: stretch;
+  gap: 0;
+  padding-top: 4px;
+  padding-bottom: 2px;
+  background: var(--panel, var(--frame-panel, #fff));
+}
+#toolbar .grupo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  padding: 0 6px;
+}
+#toolbar .grupo-itens {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: 1;
+}
+#toolbar .grupo-nome {
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--muted, #6e6e73);
+  white-space: nowrap;
+  pointer-events: none;
+}
+#toolbar .tool-sep {
+  align-self: stretch;
+  height: auto;
+  margin: 0;
+}
+@media (max-width: 720px) {
+  #toolbar .grupo-nome {
+    display: none;
+  }
+}

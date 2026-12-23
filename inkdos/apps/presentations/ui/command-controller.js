@@ -132,7 +132,7 @@
       fileOpen.requestOpen();
       return true;
     }
-    function installCommands() {
+    function installFileCommands() {
       register("file.new", newPresentation);
       register("file.open", openPresentation);
       register(
@@ -170,6 +170,8 @@
         () => slideshow.open(true),
         () => session.active && session.sourceKind !== "view",
       );
+    }
+    function installHistoryCommands() {
       register(
         "history.undo",
         () => {
@@ -190,6 +192,8 @@
         },
         () => history.canRedo,
       );
+    }
+    function installSlideCommands() {
       register(
         "panel.toggle",
         () => {
@@ -245,6 +249,8 @@
         },
         structureEditable,
       );
+    }
+    function installTextCommands() {
       register(
         "edit.insertText",
         () => {
@@ -314,6 +320,8 @@
           }),
         textEditable,
       );
+    }
+    function installNavigationCommands() {
       register("navigation.to", navigateTo, () => session.active);
       register(
         "navigation.previous",
@@ -325,6 +333,13 @@
         () => execute("navigation.to", session.currentIndex + 1),
         () => session.active && session.currentIndex < session.slides.length - 1,
       );
+    }
+    function installCommands() {
+      installFileCommands();
+      installHistoryCommands();
+      installSlideCommands();
+      installTextCommands();
+      installNavigationCommands();
     }
     function bindClick(id, command, ...args) {
       const node = $(id);

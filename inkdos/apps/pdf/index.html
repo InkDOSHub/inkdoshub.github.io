@@ -86,10 +86,10 @@ html[data-ui-density="desktop"] .start-actions {
 <link rel="stylesheet" href="ui/zoom-menu.css">
 <link rel="stylesheet" href="view/page-turn.css">
   <link rel="stylesheet" href="ui/visual-system.css">
-  <script src="../../shared/ui-density.js"></script>
+  <script src="../../shared/ui-density.js?v=1"></script>
   <script src="../../shared/work-safety.js?v=3"></script>
   <script src="../../shared/tela-cheia.js?v=2" defer></script>
-  <script src="../../shared/tab-resume.js?v=11" data-ask="off" data-scroll="off"></script><script src="runtime/platform/file-launch.js?v=4"></script>
+  <script src="../../shared/tab-resume.js?v=12" data-ask="off" data-scroll="off"></script><script src="runtime/platform/file-launch.js?v=4"></script>
 <style id="faixaLook">
 /* Same look as the other editors: ribbon in named groups and highlighted page. */
 .editbar {
@@ -363,7 +363,9 @@ html[data-ui-density="desktop"] .start-actions {
   src="ui/zoom-controls.js"></script><script defer src="modes/mode-controller.js"></script><script defer
   src="io/file-open-controller.js?v=3"></script><script defer src="io/reading-resume.js?v=6"></script><script defer
   src="io/save-controller.js?v=3"></script><script defer src="ui/command-controller.js"></script><script defer
-  src="help/help.js"></script><script defer src="app.js?v=7"></script><script>
+    src="help/help.js"></script><script defer src="runtime/deferred-scripts.js?v=1"></script><script defer
+    src="runtime/marks-recovery.js?v=1"></script><script defer src="ui/edit-mode.js?v=1"></script><script defer
+    src="app.js?v=8"></script><script>
 (function () {
   "use strict";
   const gate = document.getElementById("pdfStartGate"),
