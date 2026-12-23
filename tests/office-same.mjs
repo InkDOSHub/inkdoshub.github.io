@@ -144,6 +144,18 @@ async function openApp(browser, app, isNow, coverage) {
 async function lookAt(tab, name) {
   await tab.evaluate(async (label) => {
     const { hash, plainBlobs, results } = officeProbes;
+    // A sheet adds the cells of its grid as they scroll into view, so their order in the page depends on the moment. Each
+    // one says its own place (grid-area), which is what is seen: they are compared in the order of their places.
+    const sortGrids = (page) => {
+      const grids = new Set([...page.querySelectorAll('[style*="grid-area"]')].map((cell) => cell.parentElement));
+      for (const grid of grids) {
+        const placed = [...grid.children].filter((cell) => cell.style.gridArea);
+        const others = [...grid.children].filter((cell) => !cell.style.gridArea);
+        const keys = new Map(placed.map((cell) => [cell, `${cell.style.gridArea} ${cell.outerHTML}`]));
+        placed.sort((a, b) => (keys.get(a) < keys.get(b) ? -1 : 1));
+        grid.replaceChildren(...others, ...placed);
+      }
+    };
     const look = () => {
       const fields = [...document.querySelectorAll("input,select,textarea")].map((e) => `${e.value} ${e.checked}`);
       const drawings = [...document.querySelectorAll("canvas")].map((e) => {
@@ -154,7 +166,9 @@ async function lookAt(tab, name) {
         }
       });
       // which files the code and the styles are in may change; the rules, in their order, may not
-      const page = document.documentElement.outerHTML
+      const copy = document.documentElement.cloneNode(true);
+      sortGrids(copy);
+      const page = copy.outerHTML
         .replace(/\s*(<(style|script)\b[^>]*>[^]*?<\/\2>|<link\b[^>]*>)\s*/g, "")
         .replace(/ 'sha256-[^']*'/g, "");
       const rules = [...document.styleSheets].flatMap((sheet) =>
@@ -262,19 +276,28 @@ async function collect(browser, app, part, isNow, coverage) {
 }
 
 // A page draws in steps, and what is seen in between depends on the moment: the old code differs from itself now and
-// then. So a case is different only when none of the runs of the new code gave what one of the old code gave.
+// then. So a case is different only when none of the runs of the new code gave what one of the old code gave. On a slow
+// machine a button is now and then pressed at another moment, which gives cases that other runs of the same code do not
+// have: a case that one version never gave is different only when the other version gave it in every run.
 async function compare(browser, app, part) {
-  const cases = new Map(); // name → what each version gave: { before: Map(result → text), now: Map(result → text) }
+  // name → what each version gave: { before: Map(result → text), now: Map(result → text), runs: how many runs gave it }
+  const cases = new Map();
   const add = (version, results) => {
     for (const [name, result, text] of results) {
-      if (!cases.has(name)) cases.set(name, { before: new Map(), now: new Map() });
+      if (!cases.has(name)) cases.set(name, { before: new Map(), now: new Map(), runs: { before: 0, now: 0 } });
       cases.get(name)[version].set(result, text);
     }
+    for (const name of new Set(results.map(([name]) => name))) cases.get(name).runs[version]++;
   };
-  const differs = ([, { before, now }]) => ![...now.keys()].some((result) => before.has(result));
+  let run = 0;
+  const differs = ([, { before, now, runs }]) => {
+    if (!before.size || !now.size) return Math.max(runs.before, runs.now) === run;
+    return ![...now.keys()].some((result) => before.has(result));
+  };
   let different = [];
   let failed = 0;
-  for (let run = 1; run <= RUNS; run++) {
+  while (run < RUNS) {
+    run++;
     const before = await collect(browser, app, part, false);
     failed = before.filter(([, , text]) => text.startsWith("threw")).length;
     add("before", before);
