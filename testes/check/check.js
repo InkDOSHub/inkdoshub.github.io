@@ -1,182 +1,17 @@
-/* Hub check (item HUB-CHECK): runs the heavy jobs of the Hub apps on the device and prints a result to copy.
-   Each step is saved in localStorage before it starts, so a tab that the system closes (out of memory) shows, when
-   opened again, the step where it stopped. Steps use the apps' own workers: apps/gravador/som-worker.js (sound in
-   pieces for the transcription), apps/video/cortar/cortar-worker.js (video export) and InkShell's inktools.js. */
-"use strict";
+// Hub check (item HUB-CHECK): runs the heavy jobs of the Hub apps on the device and prints a result to copy.
+// Each step is saved in localStorage before it starts, so a tab that the system closes (out of memory) shows, when
+// opened again, the step where it stopped. Steps use the apps' own workers: apps/gravador/som-worker.js (sound in
+// pieces for the transcription), apps/video/cortar/cortar-worker.js (video export) and InkShell's inktools.js.
 (function () {
-  const $ = (id) => document.getElementById(id);
-  const CHAVE = "inkdoshub-check";
-  const R = [];
-  let corrida = null;
+  "use strict";
+  const { $, R, state, salvar, ler, mb, seg, passo, aberturas, chamar, fechar, fecharTodos, pular, nota, gerar } =
+    CheckRunner;
 
-  const salvar = (o) => {
-    try {
-      localStorage.setItem(CHAVE, JSON.stringify(o));
-    } catch (_) {}
-  };
-  const ler = () => {
-    try {
-      return JSON.parse(localStorage.getItem(CHAVE) || "null");
-    } catch (_) {
-      return null;
-    }
-  };
-  const mb = (n) => (n / 1048576).toFixed(1) + " MB";
-  const seg = (ms) => (ms / 1000).toFixed(1) + " s";
+  // the media that the first steps make and the other steps use
+  let foto, som, video;
+  const IT = window.InkTools;
 
-  function linha(nome) {
-    const li = document.createElement("li");
-    li.className = "run";
-    li.innerHTML = '<span class="s">…</span><span class="n"></span><span class="v"></span>';
-    li.querySelector(".n").textContent = nome;
-    $("passos").appendChild(li);
-    return li;
-  }
-  async function passo(nome, fn) {
-    corrida.passo = nome;
-    salvar(corrida);
-    const li = linha(nome),
-      t0 = performance.now();
-    try {
-      const info = await fn();
-      const ms = performance.now() - t0;
-      li.className = "ok";
-      li.querySelector(".s").textContent = "✓";
-      li.querySelector(".v").textContent = seg(ms) + (info ? " · " + info : "");
-      R.push("OK   " + nome + ": " + seg(ms) + (info ? " · " + info : ""));
-    } catch (e) {
-      const pula = e && e.pular;
-      li.className = pula ? "run" : "fail";
-      li.querySelector(".s").textContent = pula ? "–" : "✗";
-      const msg = String((e && e.message) || e).slice(0, 200);
-      li.querySelector(".v").textContent = msg;
-      R.push((pula ? "SKIP " : "FAIL ") + nome + ": " + msg);
-    }
-  }
-  // HUB-CHECK v8: the iPhone (v5) could not open a new ffmpeg worker right after closing one ("loading the worker",
-  // 0.0 s), but ran 6 jobs in one worker fine. So each worker is opened once and reused (slot = one per core); a worker
-  // that dies is opened again, up to 3 times, 2 s apart. All are ended at the end of the run.
-  const fixos = {};
-  const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  const aberturas = [];
-  function chamar(url, msg, fim, slot = 0, limite = 0) {
-    const k = url + "#" + slot;
-    const vez = (fixos[k] = (fixos[k] || Promise.resolve())
-      .catch(() => {})
-      .then(async () => {
-        let ultimo;
-        for (let tent = 1; tent <= 3; tent++) {
-          try {
-            return await umaVez(k, url, msg, fim, limite);
-          } catch (e) {
-            ultimo = e;
-            if (!e.morreu) throw e;
-            aberturas.push(String(e.message).slice(0, 90));
-            await espera(2000);
-          }
-        }
-        throw ultimo;
-      }));
-    return vez;
-  }
-  const vivos = {};
-  function umaVez(k, url, msg, fim, limite) {
-    return new Promise((ok0, erro0) => {
-      // the time limit ends with this call (v10: it stayed armed, so a reused worker was killed 90 s after the call before
-      // it, in the middle of the next one: "round 3 ... no answer in 90 s (stuck)")
-      let tl = 0;
-      const ok = (v) => {
-          clearTimeout(tl);
-          ok0(v);
-        },
-        erro = (e) => {
-          clearTimeout(tl);
-          erro0(e);
-        };
-      if (limite)
-        tl = setTimeout(() => {
-          if (vivos[k]) {
-            vivos[k].terminate();
-            delete vivos[k];
-          }
-          erro(new Error("no answer in " + limite / 1000 + " s (stuck)"));
-        }, limite);
-      const novo = !vivos[k];
-      const w = vivos[k] || (vivos[k] = new Worker(url, { type: "module" })),
-        t0 = performance.now();
-      let fase = novo ? "loading the worker" : "reused worker";
-      const onde = () => " (phase: " + fase + ", after " + seg(performance.now() - t0) + ")";
-      w.onmessage = (e) => {
-        if (e.data && e.data.tipo === "fase") {
-          fase = e.data.fase;
-          return;
-        }
-        if (e.data && e.data.tipo === "progresso") fase = "working";
-        if (fim(e.data)) {
-          e.data.erro
-            ? erro(new Error(e.data.erro + onde()))
-            : e.data.tipo === "erro"
-              ? erro(new Error(e.data.texto + onde()))
-              : ok(e.data);
-        }
-      };
-      w.onerror = (e) => {
-        w.terminate();
-        delete vivos[k];
-        erro(Object.assign(new Error((e.message || "worker stopped with no message") + onde()), { morreu: true }));
-      };
-      w.postMessage(msg);
-    });
-  }
-  function fechar(url, slot = 0) {
-    const k = url + "#" + slot;
-    if (vivos[k]) {
-      vivos[k].terminate();
-      delete vivos[k];
-    }
-    delete fixos[k];
-  }
-  function fecharTodos() {
-    for (const k in vivos) {
-      vivos[k].terminate();
-      delete vivos[k];
-    }
-    for (const k in fixos) delete fixos[k];
-  }
-  const pular = (o, nome) => {
-    if (!o) throw Object.assign(new Error("skipped: no " + nome + " (an earlier step failed)"), { pular: true });
-  };
-  const nota = (antes) =>
-    aberturas.length > antes ? aberturas.length - antes + " worker reopened (" + aberturas[antes] + ")" : "";
-  const gerar = (args, out) =>
-    chamar("gerar-worker.js?v=3", { args, out }, () => true).then((r) => {
-      if (r.ret !== 0 || !r.blob.size) throw new Error("ffmpeg " + r.ret);
-      return r.blob;
-    });
-
-  async function rodar() {
-    $("ir").disabled = true;
-    $("copiar").disabled = true;
-    $("passos").innerHTML = "";
-    $("saida").value = "";
-    $("caiu").hidden = true;
-    R.length = 0;
-    corrida = { inicio: Date.now(), passo: "", fim: false };
-    salvar(corrida);
-    const nav = navigator,
-      est = nav.storage && nav.storage.estimate ? await nav.storage.estimate().catch(() => ({})) : {};
-    R.push("HUB-CHECK v8 · " + new Date().toISOString().slice(0, 16));
-    R.push("device: " + nav.userAgent);
-    R.push(
-      "cores " +
-        (nav.hardwareConcurrency || "?") +
-        " · isolated " +
-        self.crossOriginIsolated +
-        " · storage free " +
-        (est.quota ? mb(est.quota - (est.usage || 0)) : "?"),
-    );
-    let foto, fotoJpg, som, video;
-
+  async function photoSteps() {
     await passo("Photo: make a 12 MP JPEG", async () => {
       const c = document.createElement("canvas");
       c.width = 4000;
@@ -192,7 +27,7 @@
         g.fillStyle = "hsl(" + ((i * 37) % 360) + ",70%,50%)";
         g.fillRect((i * 997) % 4000, (i * 613) % 3000, 40, 40);
       }
-      fotoJpg = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.92));
+      const fotoJpg = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.92));
       c.width = c.height = 1;
       foto = new File([fotoJpg], "foto.jpg", { type: "image/jpeg" });
       return mb(foto.size);
@@ -216,6 +51,9 @@
       c.width = c.height = 1;
       return mb(b.size);
     });
+  }
+
+  async function soundSteps() {
     await passo("Make 20 min of sound (AAC, ffmpeg on this device)", async () => {
       som = new File(
         [
@@ -247,6 +85,9 @@
       if (Math.abs(s - 1200) > 2) throw new Error("read " + s.toFixed(1) + " s of 1200");
       return n + " pieces, " + s.toFixed(1) + " s of sound";
     });
+  }
+
+  async function makeVideo() {
     await passo("Make a 10 s 1080p video (H.264, ffmpeg on this device)", async () => {
       video = new File(
         [
@@ -284,6 +125,9 @@
       return mb(video.size);
     });
     fechar("gerar-worker.js?v=3"); // the media are made: its memory back before the exports
+  }
+
+  async function exportVideo() {
     await passo("Edit video: export 10 s to 720p (single-thread, reads the file in place)", async () => {
       pular(video, "video");
       const a = aberturas.length,
@@ -294,10 +138,13 @@
         );
       return [mb(r.blob.size), nota(a)].filter(Boolean).join(" · ");
     });
-    // HUB-CHECK v8: v6 timed the multithread runs with the worker opening, the 2 s pauses and the ffmpeg load inside, so
-    // it was unfair to 1 core. Now both builds run the same export in their own worker (opened once, reused) and only the
-    // ffmpeg time counts; 3 rounds in turn (1 core, 2 threads, 4 threads), median shown. 6 and 8 threads failed (v6).
     fechar("../../apps/video/cortar/cortar-worker.js?v=13"); // reopened for "extract the sound"
+  }
+
+  // HUB-CHECK v8: v6 timed the multithread runs with the worker opening, the 2 s pauses and the ffmpeg load inside, so
+  // it was unfair to 1 core. Now both builds run the same export in their own worker (opened once, reused) and only the
+  // ffmpeg time counts; 3 rounds in turn (1 core, 2 threads, 4 threads), median shown. 6 and 8 threads failed (v6).
+  async function compareThreads() {
     const MTW = "mt-worker.js?v=5",
       ms = { 1: [], 2: [], 4: [] },
       carga = {};
@@ -353,6 +200,9 @@
     });
     fechar(MTW, "st");
     fechar(MTW, "mt");
+  }
+
+  async function extractSound() {
     await passo("Video: extract the sound", async () => {
       pular(video, "video");
       const a = aberturas.length,
@@ -363,9 +213,9 @@
         );
       return [mb(r.blob.size), nota(a)].filter(Boolean).join(" · ");
     });
-    const IT = window.InkTools;
-    // HUB-MEM (owner 19/12: the tab holds ~1.9 GB): each section ends its workers before the next one opens more
-    fecharTodos();
+  }
+
+  async function inkToolsSteps() {
     await passo("InkTools: ImageMagick, photo to 50% + to PDF", async () => {
       if (!IT) throw new Error("inktools.js did not load");
       const r = await IT.run("magick", ["foto.jpg", "-resize", "50%", "meia.jpg"], { files: { "foto.jpg": foto } });
@@ -394,28 +244,32 @@
       return mb(r.files["t.zip"].size);
     });
     if (IT && IT.clear) IT.clear();
-    fecharTodos();
-    // CORES: the same jobs one at a time, then several at the same time. Each job has its own single-thread worker
-    // that reads the file in place and is ended right after (memory back), like the terminal does with its programs.
-    const cortar = (slot) =>
-      chamar(
-        "../../apps/video/cortar/cortar-worker.js?v=13",
-        { arquivo: video, ini: 0, fim: 5, som: true, soSom: false, altura: 720 },
-        (d) => d.tipo !== "progresso",
-        slot,
-      );
-    async function lote(juntos, jobs) {
-      // runs the jobs, at most `juntos` at the same time
-      let i = 0;
-      const fila = async (slot) => {
-        while (i < jobs.length) {
-          const j = jobs[i++];
-          await j(slot);
-        }
-      };
-      await Promise.all(Array.from({ length: juntos }, (_, slot) => fila(slot)));
-    }
-    const nucleos = Math.max(1, Math.min(4, nav.hardwareConcurrency || 1)),
+  }
+
+  // CORES: the same jobs one at a time, then several at the same time. Each job has its own single-thread worker
+  // that reads the file in place and is ended right after (memory back), like the terminal does with its programs.
+  const cortar = (slot) =>
+    chamar(
+      "../../apps/video/cortar/cortar-worker.js?v=13",
+      { arquivo: video, ini: 0, fim: 5, som: true, soSom: false, altura: 720 },
+      (d) => d.tipo !== "progresso",
+      slot,
+    );
+
+  async function lote(juntos, jobs) {
+    // runs the jobs, at most `juntos` at the same time
+    let i = 0;
+    const fila = async (slot) => {
+      while (i < jobs.length) {
+        const j = jobs[i++];
+        await j(slot);
+      }
+    };
+    await Promise.all(Array.from({ length: juntos }, (_, slot) => fila(slot)));
+  }
+
+  async function compareCores() {
+    const nucleos = Math.max(1, Math.min(4, navigator.hardwareConcurrency || 1)),
       tempos = {};
     // open the 4 export workers first, outside the timing (v6: reopen pauses were inside the times)
     if (video)
@@ -445,6 +299,10 @@
           .join(" · ");
       });
     }
+    await mixedJobs(nucleos);
+  }
+
+  async function mixedJobs(nucleos) {
     const mix = [
       cortar,
       (slot) => chamar("../../apps/gravador/som-worker.js?v=2", { arquivo: som, ini: 0, dur: 600 }, () => true, slot),
@@ -478,9 +336,45 @@
           .join(" · ");
       });
     if (IT && IT.clear) IT.clear();
+  }
+
+  async function rodar() {
+    $("ir").disabled = true;
+    $("copiar").disabled = true;
+    $("passos").innerHTML = "";
+    $("saida").value = "";
+    $("caiu").hidden = true;
+    R.length = 0;
+    state.corrida = { inicio: Date.now(), passo: "", fim: false };
+    foto = som = video = undefined;
+    salvar(state.corrida);
+    const nav = navigator,
+      est = nav.storage && nav.storage.estimate ? await nav.storage.estimate().catch(() => ({})) : {};
+    R.push("HUB-CHECK v8 · " + new Date().toISOString().slice(0, 16));
+    R.push("device: " + nav.userAgent);
+    R.push(
+      "cores " +
+        (nav.hardwareConcurrency || "?") +
+        " · isolated " +
+        self.crossOriginIsolated +
+        " · storage free " +
+        (est.quota ? mb(est.quota - (est.usage || 0)) : "?"),
+    );
+
+    await photoSteps();
+    await soundSteps();
+    await makeVideo();
+    await exportVideo();
+    await compareThreads();
+    await extractSound();
+    // HUB-MEM (owner 19/12: the tab holds ~1.9 GB): each section ends its workers before the next one opens more
+    fecharTodos();
+    await inkToolsSteps();
+    fecharTodos();
+    await compareCores();
     fecharTodos();
 
-    const total = (Date.now() - corrida.inicio) / 1000;
+    const total = (Date.now() - state.corrida.inicio) / 1000;
     if (aberturas.length)
       R.push("workers reopened: " + aberturas.length + " · errors: " + [...new Set(aberturas)].join(" | "));
     R.push(
@@ -490,8 +384,8 @@
         total.toFixed(0) +
         " s in all (time: smaller is better)",
     );
-    corrida.fim = true;
-    salvar(corrida);
+    state.corrida.fim = true;
+    salvar(state.corrida);
     $("saida").value = R.join("\n");
     $("ir").disabled = false;
     $("copiar").disabled = false;
@@ -500,9 +394,11 @@
 
   // ?auto=1 (owner 19/12: test on the iPhone with one tap): the run starts by itself; only "Copy result" is left to tap
   const AUTO = /[?&]auto=1(&|$)/.test(location.search);
+
   $("ir").onclick = () => {
     rodar();
   };
+
   $("copiar").onclick = () => {
     const txt = $("saida").value;
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(() => {
@@ -514,6 +410,7 @@
       $("copiar").textContent = "Copy result";
     }, 1500);
   };
+
   // the tab was closed in the middle of a run (out of memory or killed): say where
   const ant = ler();
   if (ant && !ant.fim && ant.passo) {

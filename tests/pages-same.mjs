@@ -6,33 +6,17 @@
 //   SHOTS=folder                          keeps the screenshots that differ
 //
 // Needs git and Playwright with Chromium. Only this checkout is served; other sites are not reached.
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { extname, join, matchesGlob } from "node:path";
+import { join, matchesGlob } from "node:path";
+import { BASE, git, readNow, readOld, serve, showCopy } from "./two-copies.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
-const BASE = process.env.BASE || "origin/main";
 const SCREENS = [
   { width: 390, height: 844 },
   { width: 1280, height: 800 },
 ];
 const SETTLE_MS = 1200;
-const TYPES = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript",
-  ".mjs": "text/javascript",
-  ".css": "text/css",
-  ".json": "application/json",
-  ".webmanifest": "application/manifest+json",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".wasm": "application/wasm",
-};
-
-const git = (...args) => spawnSync("git", args, { maxBuffer: 1 << 28 });
-
 function pagesToOpen(parts) {
   const { files } = JSON.parse(readFileSync("biome.json", "utf8"));
   const thirdParty = files.includes.filter((item) => item[0] === "!").map((item) => item.slice(1));
@@ -41,36 +25,6 @@ function pagesToOpen(parts) {
   if (!parts.length) return pages;
   return pages.filter((page) => parts.some((part) => (part === "home" ? page === "index.html" : page.includes(part))));
 }
-
-// ---- The two copies of the site, one at a time at the same address ----
-
-let readFile;
-function serve() {
-  const server = createServer((request, response) => {
-    let file = decodeURIComponent(new URL(request.url, "http://localhost").pathname).slice(1);
-    if (!file || file.endsWith("/")) file += "index.html";
-    const body = readFile(file);
-    const headers = { "Content-Type": TYPES[extname(file)] || "application/octet-stream", "Cache-Control": "no-store" };
-    // as in _headers: every page is isolated, except the home page
-    if (file !== "index.html") {
-      headers["Cross-Origin-Opener-Policy"] = "same-origin";
-      headers["Cross-Origin-Embedder-Policy"] = "require-corp";
-    }
-    response.writeHead(body ? 200 : 404, headers);
-    response.end(body || "not found");
-  });
-  return new Promise((done) => server.listen(0, "127.0.0.1", () => done(server)));
-}
-
-const oldFiles = new Map();
-function readOld(file) {
-  if (!oldFiles.has(file)) {
-    const { status, stdout } = git("show", `${BASE}:${file}`);
-    oldFiles.set(file, status === 0 ? stdout : null);
-  }
-  return oldFiles.get(file);
-}
-const readNow = (file) => (!file.includes("..") && existsSync(file) ? readFileSync(file) : null);
 
 // ---- What is compared ----
 
@@ -98,7 +52,7 @@ function readPage() {
 }
 
 async function open(browser, server, copy, page, viewport) {
-  readFile = copy;
+  showCopy(copy);
   const origin = `http://127.0.0.1:${server.address().port}`;
   const context = await browser.newContext({ viewport, serviceWorkers: "block", reducedMotion: "reduce" });
   try {
