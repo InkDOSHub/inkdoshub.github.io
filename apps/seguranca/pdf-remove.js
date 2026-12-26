@@ -69,7 +69,7 @@ const PdfRemove = (function () {
     if (window.InkTools) return Promise.resolve();
     return new Promise(function (ok, nao) {
       var sc = document.createElement("script");
-      sc.src = "../../InkShell/inktools/inktools.js?v=4";
+      sc.src = "https://inkterminal.github.io/InkShell/inktools/inktools.js?v=6";
       sc.onload = ok;
       sc.onerror = function () {
         nao(new Error(T("InkTools não carregou", "InkTools did not load")));

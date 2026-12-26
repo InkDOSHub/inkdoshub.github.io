@@ -8,7 +8,7 @@
   var RAIZ = new URL("../", script ? script.src : location.href).href;
 
   var APPS = [
-    { id: "terminal", nome: "Linux terminal", url: "InkShell/" },
+    { id: "terminal", nome: "Linux terminal", url: "https://inkterminal.github.io/InkShell/" },
     { id: "inktools", nome: "InkTools", url: "apps/inktools/" },
     { id: "zip", nome: "Zip", url: "apps/zip/" },
     { id: "foto", nome: "Photos", url: "apps/foto/" },
