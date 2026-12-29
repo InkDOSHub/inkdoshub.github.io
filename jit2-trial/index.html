@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+<head><script src="/assets/endereco.js?v=2"></script><script src="/assets/inkos-bridge.js?v=1"></script>
+<meta charset="utf-8">
+<meta name="inkshell-release" content="1.0 beta 1"><!-- item BETA-1: the name people see; app.js?v= stays the build
+  number the update check compares -->
+<meta name="viewport"
+  content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<link rel="icon" type="image/svg+xml" href="/assets/icones-inkdos/terminal.svg?v=3">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/icones-app/terminal-180.png?v=1"><!-- APP-ICONS: its own
+  Home Screen icon, not the Hub's. No manifest link: WebKit fetches it from the network on every load (boot4g: the
+  page must download nothing) -->
+<meta name="apple-mobile-web-app-title" content="Terminal">
+<title>Alpine Linux · InkDOS Hub</title>
+<script src="/assets/tema.js?v=1"></script>
+<link rel="stylesheet" href="/assets/barra.css?v=5">
+<script src="/assets/barra.js?v=5" defer></script>
+<script src="/assets/icones.js?v=2" defer></script>
+<link rel="stylesheet" href="vendor/xterm.css?v=1">
+<!-- The page's own style, after the Hub's bar and xterm.css: it changes some of their rules. -->
+<link rel="stylesheet" href="app/terminal.css?v=1">
+<link rel="stylesheet" href="app/settings.css?v=1">
+<link rel="stylesheet" href="app/files.css?v=1">
+</head>
+<body class="ink-app">
+<header class="ink-bar">
+  <a class="ink-home" href="/" data-icone="voltar">InkDOS Hub</a>
+  <span class="ink-title"><img src="/assets/icones-inkdos/terminal.svg?v=3" alt=""
+    style="width:22px;height:22px;vertical-align:-5px;margin-right:6px">Alpine Linux</span>
+  <button class="ink-btn" id="down" type="button">Files</button>
+  <button class="ink-btn" id="exp" type="button">Export (Linux → this device)</button>
+  <button class="ink-btn" id="imp" type="button">Import (this device → Linux)</button>
+  <button class="ink-btn" id="store" type="button">WASM programs</button>
+  <button class="ink-btn" id="mount" type="button">Mount a folder of this device</button>
+  <button class="ink-btn" id="msave" type="button" hidden>Save changes of mounted folders</button>
+  <button class="ink-btn" id="save" type="button">Save files now</button>
+  <button class="ink-btn" id="settings" type="button">Settings</button>
+  <button class="ink-btn" id="i" type="button">About</button>
+</header>
+<div id="ukbar" hidden></div>
+<div id="box"><div id="term"></div>
+</div>
+<div id="pad" hidden role="group" aria-label="Arrow keys">
+  <button data-k="esc">esc</button><button data-k="up" aria-label="Up">▲</button><button data-k="tab">tab</button>
+  <button data-k="left" aria-label="Left">◀</button><button data-k="enter" class="ok"
+    aria-label="Enter">⏎</button><button data-k="right" aria-label="Right">▶</button>
+  <button data-k="close" class="x" aria-label="Close the arrows">✕</button><button data-k="down"
+    aria-label="Down">▼</button><button data-k="^C">^C</button>
+</div>
+<div id="keys">
+  <button data-k="copy"
+    title="Copy the terminal text (all of it, for a bug report); if copying is not allowed, it is saved as a .txt file"
+    aria-label="Copy">copy</button><button data-k="paste" title="Paste from the clipboard"
+    aria-label="Paste">paste</button><button data-k="file"
+    title="Files: your Linux files (opens at ~/Output, where inkmenu saves its results); Select file there picks files of this device"
+    aria-label="Files">files</button><button data-k="esc">esc</button><button data-k="tab">tab</button><button
+    data-k="ctrl" id="ctrl">ctrl</button><button data-k="pad" id="padbtn"
+    title="Arrows: a cross of ↑ ↓ ← → with Enter in the middle (menus like Claude Code's)" aria-label="Arrows"
+    aria-expanded="false">✥</button>
+  <button data-k="^C">^C</button><button data-k="^D">^D</button>
+</div>
+<div id="panel" class="pg" hidden>
+<div class="barra"><b>Settings</b><button id="fechar" class="fechar" type="button" title="Back to the terminal"
+  aria-label="Back to the terminal"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"
+  stroke-linecap="round"><path d="M2 2l8 8M10 2l-8 8"/></svg></button></div>
+<div class="rolar"><div class="card">
+  <fieldset><legend>UPDATE</legend>
+    <div class="nota" id="upd-ver"></div>
+    <div class="nota">This page runs from the copy installed in this browser, with or without a network. A reload
+      downloads nothing; this page only asks, once per visit, for the version number (a few KB) to show a red dot on
+      Settings when a newer one exists.</div>
+    <div class="linha"><button id="upd-chk" type="button">Check for a new version</button> <button id="upd-btn"
+      type="button">Update now</button></div>
+    <div class="nota" id="upd-note"></div>
+  </fieldset>
+  <fieldset><legend>Distro</legend>
+    <label><input type="radio" name="sys" value="unkernel"><span><strong>Alpine Linux</strong> <span
+      class="nota">aarch64 · unkernel, a real Linux kernel in WebAssembly</span></span></label>
+    <div class="nota" id="engine-text">Engine: unkernel</div>
+  </fieldset>
+  <fieldset><legend>Memory and tests</legend>
+    <div class="nota" id="mem-text"></div>
+    <div class="nota" id="persist-n"></div>
+    <div class="linha"><button id="selftest" type="button">Quick memory test</button> <button id="st-copy"
+      type="button" hidden>Copy result</button></div>
+    <div class="nota" id="st-out" style="white-space:pre-wrap"></div>
+    <div class="linha"><button id="memlimit" type="button"
+      title="Types the memlimit command in the terminal; press Enter to run it (needs Internet, several minutes)">Memory
+      limit test (in the terminal)</button></div>
+    <div class="nota">Fills memory close to the limit with 5 programs at once, shows RAM, zram and swap live, and
+      checks every byte. On an iPhone 17 Pro Max: 6.9 GB checked on 304 MB of RAM.</div>
+  </fieldset>
+  <fieldset><legend>Network</legend>
+    <label class="chk"><input type="checkbox" id="net-on"><span><strong>Internet</strong> <span class="nota"
+      id="net-label">through a wisp relay</span></span></label>
+    <div class="nota" id="net-log" style="user-select:text;-webkit-user-select:text" hidden></div>
+<input type="checkbox" id="net-hub" hidden>
+<input type="checkbox" id="net-pub" hidden>
+  </fieldset>
+  <fieldset><legend>Your Linux</legend>
+    <div class="nota" id="data-text"></div>
+    <div class="nota">To start over, see <em>Erase and start from zero</em> in the danger zone below.</div>
+  </fieldset>
+  <fieldset id="danger" class="danger"><legend>Danger zone</legend>
+    <p class="aviso"><strong>The defaults are the tested ones.</strong> On iPhone, iPad, Safari and XeOS (WebKit) they
+      were measured for this device: 1 core, Linux RAM 1 GB on iPhone and 1.75 GB on iPad (320 MB elsewhere or when
+      the page is not cross-origin isolated), swap on with 8 GB. There the whole tab gets about 2 GB on iPhone and 3
+      GB on iPad (measured), and Safari closes it when it is passed. The page itself already uses about 0.8 GB more
+      than the Linux RAM: 320 MB peaks near 1.1 GB, 640 MB near 1.5 GB, 1 GB near 1.8 GB. More RAM runs bigger
+      programs without swap, but brings that moment closer (a 6.9 GB memory test passed with the defaults, through
+      swap). Memory goes up to what this device holds (iPhone 1 GB, iPad 2 GB). If a start fails, the next one goes
+      back to 320 MB.</p>
+    <p class="aviso">These controls are meant for desktop browsers (Chrome, Edge, Brave or Firefox on a Windows or
+      Linux PC), which give a page much more memory. Change them only if you know why, then press <em>Restart with
+      these settings</em>.</p>
+    <div id="res">
+    <div class="fila"><span>Cores</span><select id="cpu-r" aria-label="Cores"></select><span class="v" id="cpu-v"
+      hidden></span></div>
+    <div class="marcas" id="cpu-m" hidden></div>
+    <div class="nota" id="cpu-n"></div>
+    <div class="fila"><span>Memory</span><select id="mem-r" aria-label="Memory"></select><span class="v" id="mem-v"
+      hidden></span></div>
+    <div class="marcas" id="mem-m" hidden></div>
+    <div class="fila"><span>Disk</span><select id="disk-r" aria-label="Disk"></select><span class="v" id="disk-v"
+      hidden></span></div>
+    <div class="marcas" id="disk-m" hidden></div>
+    <div class="nota" id="disk-n">Space for your files in this browser. It only grows: a smaller size keeps the
+      current one.</div>
+    </div>
+    <label class="chk"><input type="checkbox" id="swap-on"><span><strong>Swap</strong> <span class="nota">memory on
+      the disk when programs need more than the RAM</span></span></label>
+    <div class="fila"><span>Swap size</span><select id="swap-gb" aria-label="Swap size"></select></div>
+    <div class="nota" id="swap-n"></div>
+    <div class="linha"><button id="selftest-full" type="button"
+      title="2 GB to 4 GB, about 9 GB written to this device's storage and erased, until Safari closes the tab">Up to
+      the limit</button></div>
+    <div class="nota">Writes about 9 GB to this device's storage and erases it, until Safari closes the tab.</div>
+    <div class="linha"><button id="erase" class="perigo" type="button">Erase and start from zero</button></div>
+  </fieldset>
+  <button id="apply" type="button" hidden>Restart with these settings</button>
+  <button id="start" type="button" hidden>Start</button>
+</div></div>
+</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="fo-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fa8f0"/><stop offset="1"
+      stop-color="#2f8de4"/></linearGradient>
+    <linearGradient id="fo-f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ccdfb"/><stop offset="1"
+      stop-color="#5fb3f6"/></linearGradient>
+    <linearGradient id="do-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1"
+      stop-color="#eef0f3"/></linearGradient>
+  </defs>
+  <symbol id="ic-folder" viewBox="0 0 64 64"><path
+    d="M6 15a4 4 0 0 1 4-4h14.5a4 4 0 0 1 2.9 1.2l2.6 2.8H54a4 4 0 0 1 4 4v29a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z"
+    fill="url(#fo-b)"/><path
+    d="M6 22.5a3.5 3.5 0 0 1 3.5-3.5h45a3.5 3.5 0 0 1 3.5 3.5V48a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z"
+    fill="url(#fo-f)"/><path d="M6.5 23.5h51" stroke="#b8e0fd" stroke-width="1" opacity=".8"/></symbol>
+  <symbol id="ic-file" viewBox="0 0 64 64"><path
+    d="M15 5h24l12 12v40a2.5 2.5 0 0 1-2.5 2.5h-33A2.5 2.5 0 0 1 13 57V7.5A2.5 2.5 0 0 1 15.5 5z" fill="url(#do-g)"
+    stroke="#c7ccd3" stroke-width="1.2"/><path d="M39 5v9.5a2.5 2.5 0 0 0 2.5 2.5H51" fill="#e3e6ea" stroke="#c7ccd3"
+    stroke-width="1.2" stroke-linejoin="round"/><path d="M20 24h22M20 29h22M20 34h22M20 39h14" stroke="#d3d7dd"
+    stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="ic-home" viewBox="0 0 20 20"><path d="M3 9.2 10 3l7 6.2V17a1 1 0 0 1-1 1h-3.6v-5H7.6v5H4a1 1 0 0 1-1-1z"
+    fill="none" stroke="#0a84ff" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="ic-disk" viewBox="0 0 20 20"><rect x="2.5" y="5" width="15" height="10" rx="2" fill="none"
+    stroke="#8e8e93" stroke-width="1.6"/><circle cx="14" cy="12" r="1" fill="#8e8e93"/></symbol>
+  <symbol id="ic-side-folder" viewBox="0 0 20 20"><path
+    d="M2.5 5.5a1.5 1.5 0 0 1 1.5-1.5h4l1.6 1.8H16a1.5 1.5 0 0 1 1.5 1.5v7.7a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5z"
+    fill="none" stroke="#0a84ff" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+</svg>
+<div id="about" class="pg" hidden>
+<div class="barra"><b>About</b><button class="fechar" id="about-x" type="button" title="Back to the terminal"
+  aria-label="Back to the terminal"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"
+  stroke-linecap="round"><path d="M2 2l8 8M10 2l-8 8"/></svg></button></div>
+<div class="rolar"><div class="card">
+  <fieldset><legend>Alpine Linux in the browser</legend>
+    <p>A Linux terminal that runs offline in this browser. It runs as root (the administrator): no user or password to
+      set up, and nothing asks for one. Your files stay in this browser between visits. Type <code>help</code> for the
+      guide.</p>
+    <p class="nota" id="about-ver"></p>
+    <p class="nota" id="about-engine"></p>
+    <p>Source code, issues and changes: <a href="https://github.com/InkDOSHub/InkShell" target="_blank"
+      rel="noopener">github.com/InkDOSHub/InkShell</a> (MIT).</p>
+  </fieldset>
+  <fieldset id="tutorial"><legend>How to use it (tap a title)</legend>
+    <details><summary>1. Getting started</summary>
+      <ul>
+        <li>The black area is the terminal. You type a command and press Enter (Return). The prompt looks like
+          <code>name:~$</code>; <code>~</code> is your home folder.</li>
+        <li>The row of keys under the terminal helps on a touch screen: <code>esc</code>, <code>tab</code> (completes
+          names), <code>ctrl</code> (tap it, then a letter), <code>^C</code> (stop a running program), <code>^D</code>
+          (end of input / log out). Older commands: <code>ctrl</code> then <code>p</code> (previous) or <code>n</code>
+          (next).</li>
+        <li><code>paste</code> pastes what you copied. On a keyboard use Ctrl+V or Cmd+V.</li>
+        <li>Try <code>ls</code> (list files), <code>pwd</code> (where am I), <code>cd folder</code> (go into it),
+          <code>cd ..</code> (go back). <code>help</code> prints a short guide.</li>
+      </ul>
+    </details>
+    <details><summary>2. Your files</summary>
+      <ul>
+        <li><strong>files</strong> (key row under the terminal) shows your folders as icons, opening at
+          <code>~/Output</code> (where <code>inkmenu</code> saves its results). <strong>Select file</strong> there
+          picks files of this device: they are copied to <code>~/Inbox</code> and their path is typed in the terminal.
+          Tap a file for: <strong>Save</strong> (download it to this device), <strong>Save to Files / Share</strong>
+          (the system sheet), <strong>View</strong> (open it in a viewer) and <strong>Edit</strong> (goes back to the
+          terminal with <code>nano 'the file'</code> already typed; press Enter).</li>
+        <li><strong>Import</strong> brings files from this device into the folder open in <strong>Files</strong> (else
+          your home folder). <strong>Export</strong> takes a file or folder out (a folder comes as a .tar); Import of
+          that .tar puts the folder back (files already there are kept).</li>
+        <li>Where files live: your home folder (<code>~</code>, or <code>/root</code> for root) and <code>/data</code>
+          are saved in this browser between visits. <code>/tmp</code> is temporary. <strong>Save files now</strong>
+          writes everything right away.</li>
+        <li><strong>Mount a folder of this device</strong> (iCloud Drive, On My iPad, a disk) shows it at
+          <code>/mnt/NAME</code>. The terminal prints the path. Where Safari does not let pages write to device
+          folders it is read-only: copy results to your home folder and use Export.</li>
+      </ul>
+    </details>
+    <details><summary>3. Editing a file</summary>
+      <ul>
+        <li><code>nano notes.txt</code> opens (or creates) a file. Type normally. Save: Ctrl+O then Enter. Exit:
+          Ctrl+X. On the touch keys: tap <code>ctrl</code>, then the letter <code>o</code> or <code>x</code>.</li>
+        <li>If it says <code>nano: not found</code>, run <code>apk add nano</code> first (a few seconds).</li>
+        <li>Also there: <code>vi</code> (always present; press <code>i</code> to type, Esc, then <code>:wq</code> and
+          Enter to save and quit) and <code>vim</code> from the WASM programs.</li>
+        <li><code>cat file</code> shows a file, <code>less file</code> scrolls it (q to quit).</li>
+      </ul>
+    </details>
+    <details><summary>4. Installing programs</summary>
+      <ul>
+        <li><code>apk add NAME</code> installs a program (for example <code>apk add python3</code>); <code>apk search
+          NAME</code> looks for one; <code>apk del NAME</code> removes it. Needs Internet (Settings).</li>
+        <li>Names marked [wasm] are WebAssembly builds: they run much faster here. The <strong>WASM programs</strong>
+          button lists them with an Install button; <code>apk add --all-wasm</code> (or <strong>Install all</strong>
+          there) installs every one of them.</li>
+        <li><code>inkdos-setup</code> installs everything the InkDOS Hub command menu needs (python3, ffmpeg,
+          ImageMagick, qpdf, 7-Zip). Run it once; it takes a few minutes.</li>
+      </ul>
+    </details>
+    <details><summary>5. The InkDOS menu (inkmenu)</summary>
+      <ul>
+        <li>Type <code>inkmenu</code>. It loads the InkDOS Hub menu from the Internet and shows numbered choices for
+          files, PDF, images and media. Type a number and press Enter. It asks for the folder every time: type a path
+          such as <code>/mnt/NAME</code>, or just press Enter to use the current folder.</li>
+        <li>First time: if python3 is missing, <code>inkmenu</code> runs <code>inkdos-setup</code> for you. You can
+          also paste the long <code>python3 -c "..."</code> line from the Hub commands page; it does the same.</li>
+        <li>Needs Internet (Settings, Network). To work on device files, use <strong>Mount a folder</strong> first.</li>
+      </ul>
+    </details>
+    <details><summary>6. Measuring speed</summary>
+      <ul>
+        <li><code>bench</code> runs a short test (CPU, memory, compression, files) and prints times in milliseconds.
+          Smaller is faster.</li>
+        <li><strong>Monitor</strong> (top bar of the machine) shows live CPU, memory, disk and network.</li>
+      </ul>
+    </details>
+    <details><summary>7. Starting over</summary>
+      <ul>
+        <li><strong>Settings, Erase and start from zero</strong> deletes your Linux user, all files saved in this
+          browser (home folder, <code>/data</code>), and every program you installed, then gives you a clean Alpine.
+          It cannot be undone. Export what you want to keep first.</li>
+        <li>Files in mounted device folders (<code>/mnt</code>) are not touched.</li>
+      </ul>
+    </details>
+        <details><summary>8. What fits and what does not</summary>
+          <ul>
+            <li>Good for: the shell, scripts, text tools, editing, <code>apk add</code>, files up to a few hundred MB,
+              reading big files from a mounted folder.</li>
+            <li>Slow: heavy CPU work (compressing, big builds) runs about 20-70 times slower than natively on the same
+              device.</li>
+            <li>Storage: this browser decides how much the site may keep. <code>cat /run/inksoc-room</code> shows the
+              room; past it a write stops with <code>No space left on device</code> and everything keeps working.</li>
+            <li>Programs stop when the tab closes or the device sleeps; your files stay. Measured numbers: <a
+              href="https://github.com/InkDOSHub/InkShell/blob/main/docs/LIMITS.md" target="_blank"
+              rel="noopener">docs/LIMITS.md</a>.</li>
+          </ul>
+        </details>
+        <details id="about-mem"><summary>9. How memory works</summary>
+          <p>Think of a hybrid car. <strong>RAM is the battery</strong>: fast, but small. <strong>Swap is the
+            gasoline</strong>: slower, but it keeps you going when the battery runs out. The tab has a hard limit,
+            about 1 GB on iPhone and iPad Safari, and Safari closes the page if it is passed.</p>
+          <ul>
+            <li><strong>Calibrate and tune</strong> (Settings, Memory; only when you press it) and
+              <code>memtest</code> measure what this device can take. Calibrate can only keep or lower the Linux RAM,
+              never raise it.</li>
+            <li><strong>Defaults</strong>: Linux gets 1 GB of RAM on iPhone and 1.75 GB on iPad (measured 19/12: the
+              page settles at about the Linux RAM plus a fixed part, and work garbage does not pile up), 320 MB in
+              other WebKit browsers. Past that, a compressed part in RAM (zram) comes first, then a swap disk in this
+              browser's private storage (OPFS). The page cleans up network garbage every 2 MB received.</li>
+            <li><strong>Trade-offs</strong>: the network relay's Turnstile check costs page memory; unused JavaScript
+              garbage builds up near 750 MB before Safari cleans it; WebAssembly memory never shrinks once grown; swap
+              makes room for Linux, but it does not give page memory back.</li>
+            <li><strong>Cores</strong>: 1 is the default. More cores only help parallel work: on an iPhone <code>bench
+              --par</code> was 1.7x faster with 2 cores and 2.4x with 4 (higher is better). An idle extra core costs
+              about 12% speed and 16 MB of RAM.</li>
+            <li><strong>Memory limit test</strong> (Settings, Memory): 4 programs fill memory to 85% of RAM + swap
+              while SQLite runs queries, with live bars and peaks, then every byte is read back. On an iPhone 17 Pro
+              Max: 6.9 GB checked on 304 MB of RAM, swap peak 6.7 GB, about 3 minutes.</li>
+            <li>Numbers and sources: <a href="https://github.com/InkDOSHub/InkShell/blob/main/docs/LIMITS.md"
+              target="_blank" rel="noopener">docs/LIMITS.md</a>.</li>
+          </ul>
+        </details>
+        <details id="about-claude"><summary>10. Claude Code (an AI coding agent)</summary>
+          <p>Claude Code runs here like on any Linux: it reads and edits files, runs commands, reads the errors and
+            tries again. It needs a Claude account (it asks you to log in the first time) and Internet (Settings,
+            Network).</p>
+          <ul>
+            <li><strong>Install, once</strong> (a few minutes): <code>apk add bash</code> (the WebAssembly bash,
+              fast), then <code>curl -fsSL https://claude.ai/install.sh | bash</code>. Claude Code needs bash for its
+              commands; Alpine comes with ash only. A <code>cd</code> outside the folder where you started Claude Code
+              is reset after each command: that is Claude Code's own rule.</li>
+            <li><strong>Start it</strong>: <code>SHELL=/bin/bash claude</code>. Or start it with a task:
+              <code>SHELL=/bin/bash claude "your request"</code>. Leave with <code>/exit</code>.</li>
+            <li><strong>Menus</strong>: the <strong>✥</strong> key opens arrows with Enter in the middle (the keyboard
+              steps aside while they are open). <code>esc</code> cancels.</li>
+            <li><strong>Reading back</strong>: scroll the terminal; <code>ctrl</code> then <code>o</code> shows the
+              whole conversation; <code>/export</code> saves it to a file (then <code>open FILE</code>).</li>
+            <li><strong>Good to know</strong>: python3, git, sqlite3 and clang here are WebAssembly builds (fast).
+              Tell Claude that python3 is WebAssembly (WASI: no fork, threads or <code>os.geteuid</code>) and that
+              clang builds WebAssembly programs; it then adapts. Plain Alpine packages and long shell loops run on an
+              emulated CPU, so they are slow. Programs it starts show their output inside Claude Code only in part: to
+              see a program's colors or animation, <code>/exit</code> and run it in the terminal.</li>
+            <li>Examples that worked on an iPhone: it compiled the Lua language from source (fixing three build errors
+              by itself), ran a Python library's 6,256 tests, and wrote the memory limit test.</li>
+          </ul>
+        </details>
+  </fieldset>
+  <fieldset><legend>Engine</legend>
+    <p><strong>unkernel</strong> (needs WebAssembly JSPI and memory64: Safari and iPadOS, Chrome and Edge): a real
+      Linux kernel compiled to WebAssembly, running Alpine Linux for aarch64. GPL-2.0,
+      github.com/pithings/unkernel.</p>
+  </fieldset>
+  <fieldset><legend>Menu</legend>
+    <p><strong>files</strong> (the key under the terminal) shows your folders, opening at <code>~/Output</code>, and
+      saves files to this device; <strong>Select file</strong> there brings files of this device in.
+      <strong>Import</strong> brings files from this device (into the folder open in Files, else your home folder);
+      <strong>Export</strong> takes a file or folder out (a folder comes as a .tar; Import of that .tar puts the
+      folder back, keeping files already there).</p>
+    <p><strong>WASM programs</strong> installs WebAssembly builds of programs (python3, ruby and more); on unkernel,
+      <code>apk add</code> also installs any native Alpine package. <strong>Mount a folder</strong> shows a folder of
+      this device (iCloud Drive, On My iPad, a disk) at <code>/mnt/NAME</code> (the terminal prints the path to copy;
+      paste it when the Hub command menu asks for the folder, or <code>cd</code> there and press Enter); what programs
+      change goes back into the real folder within two seconds where the browser allows it, otherwise the folder is
+      read-only and Export brings results out.</p>
+    <p><strong>Terminal commands like macOS</strong> (Safari needs one tap, so a button shows at the bottom of the
+      screen): <code>open FILE</code> opens Files with the file ready for <em>Save to Files / Share</em> (Photos,
+      AirDrop, any app); <code>open .</code> opens Files at the current folder; <code>open URL</code> opens a link in
+      a new tab. <code>get</code> brings files of this device into the current folder (or <code>get FOLDER</code>) and
+      prints their paths. <code>cat notes.txt | pbcopy</code> copies to the clipboard of this device (up to 4 MB);
+      <code>pbpaste &gt; notes.txt</code> pastes from it. The <strong>copy</strong> key copies the whole terminal
+      screen. <code>help</code> lists the commands of this terminal (<code>help files</code>, <code>help apk</code>…);
+      <code>man NAME</code> shows the full manual of a command (the first time it installs the manual with apk, so it
+      needs the network).</p>
+    <p><strong>Monitor</strong> shows guest RAM, CPU and the page memory. <strong>Settings</strong> chooses the
+      distro, cores, memory, disk and network.</p>
+    <p><strong>Swap</strong>: programs that need more memory than the guest RAM use swap: memory kept on the disk,
+      much slower than RAM but the page is not closed. On iPad, iPhone and Safari it is a swap disk in this browser's
+      private storage (8 GB by default, never more than this browser's storage quota allows: Settings &gt; Memory
+      shows the size really used and why) with a compressed part in RAM (zram) first, and Linux runs in a Web Worker;
+      elsewhere a swap file on your Linux disk. Settings &gt; Memory &gt; <em>Swap</em> turns it off or changes the
+      size (then restart Linux). To see it work, type <code>memtest 3G</code>: it fills 3 GB of memory and prints how
+      much went to zram and to the swap disk, and the speed; it ends with <code>memtest OK</code>.</p>
+  </fieldset>
+  <fieldset><legend>Licenses</legend>
+    <p class="nota">unkernel and its Linux kernel: GPL-2.0 (github.com/pithings/unkernel). BusyBox: GPL-2.0
+      (busybox.net). Alpine's packages keep their own licenses (alpinelinux.org). Network relay: wisp (the InkDOS Hub
+      relay, or a public one).</p>
+  </fieldset>
+</div></div>
+</div>
+<div id="find" role="search" hidden><input id="find-q" type="search" placeholder="Find"
+  aria-label="Find in the terminal" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><span
+  class="nf" id="find-n"></span><button id="find-prev" type="button"
+  aria-label="Previous match">&#8593;</button><button id="find-next" type="button"
+  aria-label="Next match">&#8595;</button><button id="find-x" type="button"
+  aria-label="Close find">&#10005;</button></div>
+<div id="dl" class="pg" hidden>
+<div class="barra"><button class="ink-btn" id="dl-pick" type="button"
+  title="Choose files of this device: copied to ~/Inbox, their path typed in the terminal">Select
+  file</button><b>Files</b><button class="fechar" id="dl-x" type="button" title="Back to the terminal"
+  aria-label="Back to the terminal"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"
+  stroke-linecap="round"><path d="M2 2l8 8M10 2l-8 8"/></svg></button></div>
+<div class="rolar">
+  <nav class="lado" id="dl-side"></nav>
+  <div class="main">
+    <div class="barrap"><button id="dl-up" type="button" title="Up" aria-label="Up">↑</button><div class="caminho"
+      id="dl-path"></div></div>
+    <div class="grade" id="dl-list"></div>
+    <div class="acoes" id="dl-acts" hidden></div>
+  </div>
+</div>
+<div id="dl-menu" hidden></div>
+</div>
+<div id="st" class="pg" hidden>
+<div class="barra"><b>WASM programs</b><button class="fechar" id="st-x" type="button" title="Back to the terminal"
+  aria-label="Back to the terminal"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"
+  stroke-linecap="round"><path d="M2 2l8 8M10 2l-8 8"/></svg></button></div>
+<div class="rolar"><div class="card">
+  <div class="nota">WebAssembly builds: they run directly in the browser, much faster than the Alpine (aarch64)
+    programs. Install is the same as <code>apk add NAME</code> in the terminal (your own entries go in
+    <code>/etc/inksoc/wasm-catalog.local</code>).</div>
+  <div class="linha"><button id="st-all" type="button"
+    title="Types apk add --all-wasm in the terminal; press Enter to run it">Install all (in the
+    terminal)</button></div>
+  <div class="nota">Same as typing <code>apk add --all-wasm</code>: every program above, one after another (a few
+    hundred MB and several minutes; needs Internet). One that fails does not stop the rest; run it again to retry only
+    those.</div>
+  <div id="st-list"></div>
+  <div class="nota" id="st-msg"></div>
+  <pre id="st-log"></pre>
+</div></div>
+</div>
+<input type="file" id="file" multiple hidden>
+<input type="file" id="mountdir" webkitdirectory multiple hidden>
+<script src="vendor/xterm.js?v=1"></script>
+<script src="vendor/xterm-addon-web-links.js?v=1"></script>
+<script src="vendor/xterm-addon-search.js?v=1"></script>
+<script src="roomlab.js?v=6"></script>
+<!-- The page's own code: plain scripts that share their top-level names, so the order matters. app.js is last: it starts Linux. -->
+<script src="app/lab-store.js?v=2"></script>
+<script src="app/terminal.js?v=2"></script>
+<script src="app/memory-plan.js?v=2"></script>
+<script src="app/start-safety.js?v=2"></script>
+<script src="app/settings.js?v=2"></script>
+<script src="app/self-test.js?v=2"></script>
+<script src="app/update.js?v=3"></script>
+<script src="app/erase.js?v=2"></script>
+<script src="app/notices.js?v=2"></script>
+<script src="app/keys.js?v=2"></script>
+<script src="app/file-transfer.js?v=2"></script>
+<script src="app/files.js?v=2"></script>
+<script src="app/mac-commands.js?v=2"></script>
+<script src="app/roomtest.js?v=2"></script>
+<script src="app/store.js?v=2"></script>
+<script src="app/mounts.js?v=3"></script>
+<script src="app/mount-changes.js?v=2"></script>
+<script src="app.js?v=528"></script>
+<script src="monitor.js?v=16"></script>
+</body>
+</html>
