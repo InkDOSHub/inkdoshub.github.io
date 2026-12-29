@@ -10,7 +10,6 @@ apps/video/cortar/ffmpeg-core/ffmpeg-core.wasm
 apps/video/cortar/ffmpeg-core-mt/ffmpeg-core.wasm
 visualizadores/bentopdf/libreoffice-wasm/soffice.data.gz
 visualizadores/bentopdf/libreoffice-wasm/soffice.wasm.gz
-jit2-trial/
 artcraft/wordcraft/wordcraft-web-bc9cdbc0b42827ee_bg.wasm
 artcraft/wordcraft/wordcraft-web-d5f8e062bd3e686e_bg.wasm
 artcraft/wordcraft/wordcraft-web-cbf2749e5f9ce197_bg.wasm
