@@ -1,0 +1,93 @@
+#!/bin/sh
+# help (alias of inksoc-help, item HELP-MAN): the commands of this terminal. help TOPIC = one section; help CMD = its --help.
+# man CMD shows the full manual page (installed on first use, needs the network).
+b=$(printf '\033[1m'); n=$(printf '\033[0m')
+[ -t 1 ] || { b=; n=; }
+sec() { # print section $1 (a line "@name" starts one; the text runs to the next "@")
+  awk -v s="$1" -v b="$b" -v n="$n" '/^@/ { on = ($2 == s); if (on) print b $3 " " $4 " " $5 " " $6 " " $7 " " $8 n; next } on' <<'T'
+@ start Alpine Linux in this browser
+  A real Linux kernel compiled to WebAssembly (unkernel) runs Alpine Linux (aarch64)
+  on this page. Your files stay in this browser's storage; nothing is sent anywhere.
+  The terminal's shell is BusyBox ash; scripts (#!/bin/sh) run with BusyBox sh too.
+  help TOPIC      one topic below          man CMD     the full manual of a command
+  CMD --help      the short help of most commands
+  Topics: files  clipboard  apk  wasm  network  speed  shell  keys
+@ files Files of this device
+  open FILE       Files panel with the file ready: Save to Files / Share (Photos, AirDrop, any app), Save, View
+  open .          Files panel at the current folder (open FOLDER: that folder)
+  open URL        a button at the bottom of the screen opens the link in a new tab
+  get [FOLDER]    a "Choose files" button: files of this device go to the current folder (or FOLDER),
+                  their paths are printed
+  files key       the Files panel: Select file brings files in (to ~/Inbox), tap a file to save it
+  Menu > Mount a folder   a folder of this device (iCloud Drive, On My iPad) appears at /mnt/NAME
+  Menu > Import / Export  bring a file in / take a file or folder out (a folder comes out as a .tar)
+  Safari asks for one tap before it shares, picks files or touches the clipboard: that is the button.
+@ clipboard Clipboard, voice, screen
+  COMMAND | pbcopy   copy the output to the clipboard of this device (up to 4 MB)
+  pbpaste            print the clipboard (pbpaste > notes.txt)
+  copy key           copy the whole terminal screen (the last 3000 lines)
+  Cmd+C / Cmd+V      with a keyboard: copy the selection / paste
+  say TEXT           speak it aloud with this device's voices (say -v pt-BR olá; echo hi | say)
+  caffeinate [CMD]   keep the screen on: until Ctrl-C, -t SECONDS, or while CMD runs
+@ mac Mac commands
+  open, pbcopy, pbpaste, say, caffeinate, ssh (apk add openssh-client), zsh (apk add zsh) work as on a Mac
+  md5 FILE / shasum -a 256 FILE   checksums, Mac output      sw_vers   system name and version
+  ditto SRC DST      copy a folder (dates and modes kept)       mdfind TEXT   find files in ~ by name or text
+  brew install X     = apk add X (also uninstall, search, upgrade)   softwareupdate -l / -i -a   Alpine updates
+  sed -i '' ...  stat -f %z FILE  date -v+1d  top -l 1   the Mac forms work when you type them
+  sips -Z 800 a.jpg  resize/convert images (ImageMagick)     textutil -convert txt a.docx   txt html rtf docx odt
+  afplay song.mp3    play a sound on this device              networkQuality   download/upload speed (through the relay)
+  defaults write/read DOMAIN KEY VALUE   settings in ~/Library/Preferences    plutil -p/-convert json a.plist
+  xattr -l FILE      extended attributes (attr package)       pmset -g   power: the browser gives none (use caffeinate)
+  osascript -e 'display notification "done"'   AppleScript basics (no Mac apps)   osascript -l JavaScript
+  screencapture a.png   picture of this terminal's screen      qlmanage -p FILE   preview (Files panel)
+  diskutil list / info /   the disks of this Linux           networksetup -getinfo "Browser network"
+@ apk Packages (apk)
+  apk add NAME       install a program (a WebAssembly build when the catalog has one, else Alpine's)
+  apk del NAME       remove it               apk search NAME    find one
+  apk upgrade        update the installed programs
+  apk add --no-mirror NAME   the WebAssembly build from its release page (not this site's copy)
+  inkdos-setup       the tools of the InkDOS Hub commands (python3, ffmpeg, ImageMagick, qpdf, 7-Zip)
+  Menu > WASM programs   the WebAssembly catalog with one-tap install
+@ wasm WebAssembly programs
+  Programs of the WebAssembly catalog run directly in the browser: much faster than the Alpine (aarch64)
+  builds, which run through an emulator. apk add NAME picks them; your own entries go in
+  /etc/inksoc/wasm-catalog.local. js FILE runs JavaScript; inkvideo uses the device's video hardware
+  (WebCodecs): inkvideo info | decode IN | transcode IN OUT.
+@ network Network
+  wget, curl, git, apk and ssh go out through a relay (Settings > Network). Servers inside this
+  terminal cannot be reached from outside.
+  dl URL [OUT]       download through the browser (faster; npm and PyPI hosts only)
+  ping HOST          time to the host: an HTTP request on port 80 (a browser has no ICMP); -c COUNT, Ctrl-C ends
+@ speed Speed and checks
+  bench              CPU, hashing, compression, sort, files: BusyBox vs the faster builds installed here
+  xbench             same speed test as on other terminals (a-Shell, macOS): compare against native
+  realbench          real-life tasks on the Lua source (git, clang, python, sqlite...): compare
+  inkcheck           reliability checklist with a score (reload the page, then inkcheck --after)
+  memtest 3G         fill memory, show how much went to zram and to the swap disk
+  roomtest           how much memory the browser still gives this page (nothing written; the tab may close)
+  Menu > Monitor     guest RAM, CPU and the page's memory
+@ shell Shell
+  inksh              which shell runs scripts: dash (default, fast) or BusyBox
+                     (sudo inksh busybox; sudo inksh dash undoes it)
+  sudo CMD           run one command as root (the console already is root)
+@ keys Keys and screen
+  Keys under the terminal: copy (the screen), paste, files (the Files panel), esc, tab, ctrl, ^C, ^D.
+  The menu (the machine icon at the top): WASM programs, Mount a folder, Import, Export, Monitor.
+  Settings: UPDATE (a red dot = a new version), distro, machine, memory, network, your Linux.
+  One Safari tab at a time: a second tab of this terminal gets a copy in memory, and its changes are not saved.
+T
+}
+case $1 in
+  '') for s in start files clipboard mac apk wasm network speed shell keys; do sec $s; echo; done ;;
+  -h|--help) echo "usage: help [TOPIC|COMMAND]   topics: files clipboard mac apk wasm network speed shell keys" ;;
+  start|files|clipboard|mac|apk|wasm|network|speed|shell|keys) sec "$1" ;;
+  open|get) sec files ;;
+  pbcopy|pbpaste|copy|say|caffeinate) sec clipboard ;;
+  md5|shasum|sw_vers|ditto|brew|softwareupdate|mdfind|sips|textutil|afplay|networkQuality|defaults|plutil|xattr|pmset|osascript|screencapture|qlmanage|diskutil|networksetup|macos) sec mac ;;
+  bench|xbench|realbench|inkcheck|memtest|roomtest) sec speed ;;
+  inksh|sudo) sec shell ;;
+  dl|ping) sec network ;;
+  *) if command -v "$1" > /dev/null 2>&1; then "$1" --help 2>&1 | head -n 60; echo "(full manual: man $1)"
+     else echo "help: no topic or command '$1'; topics: files clipboard mac apk wasm network speed shell keys" >&2; exit 1; fi ;;
+esac

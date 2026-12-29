@@ -1,0 +1,6 @@
+vendor/
+overlay/
+graphify-out/
+*.wasm
+*.tar
+*.tar.gz
